@@ -6,16 +6,21 @@ import { CHINA_VIDEO_MODELS } from '../src/chinaapi-video';
 import { BUDGET_VIDEO_MODELS } from '../src/budget-video-api';
 import { GENJUTSU_PRICES } from '../src/genjutsu';
 import { isRetiredVideoCallback, retiredVideoModelsGuard } from '../src/retired-video-models';
+import { MODEL_CONTROL_ITEMS } from '../src/model-availability';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
 assert(source.indexOf('bot.use(retiredVideoModelsGuard(') < source.indexOf('bot.start('));
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true);
 const priceFn = ast.statements.find(s => ts.isFunctionDeclaration(s) && s.name?.text === 'hargaText')!;
+const disabledPrices = new Set<string>();
 const prices = vm.createContext({
   CHINA_VIDEO_MODELS, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, GENJUTSU_PRICES,
+  modelAvailability: {
+    isEnabled: (key: string) => MODEL_CONTROL_ITEMS.some(item => item.key === key) && !disabledPrices.has(key),
+  },
   MODEL_PRICES: new Proxy({}, { get: () => 1000 }),
   formatRupiah: (n: number) => `Rp${n}`, octoberPromoText: () => '',
-  octoberPromoPrice: (_status: unknown, _model: string, price: number) => price,
+  octoberPromoPrice: (_model: string, price: number, _status: unknown) => price,
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   KLING_P4: { label: 'Kling P4' },
   ALRIZ_KLING_P5: { label: 'Kling P5' },
@@ -28,7 +33,9 @@ const tariff = vm.runInContext('hargaText()', prices);
 assert.doesNotMatch(tariff, /Wan v2|Wan 3\.0 \(30 detik · 480p\)|Seedance 2\.0 \(15 detik · 480p\)|HappyHorse/i);
 assert.match(tariff, /Wan 3\.0 \(hingga 30 detik · 1080p\)/);
 assert.match(tariff, /Seedance 2 Uncensored/);
-assert.match(tariff, /MiniMax H3 \(15 detik · 2K\)/);
+assert.match(tariff, /MiniMax H3 \(15 detik · hingga 1K\)/);
+disabledPrices.add('video_sora');
+assert.doesNotMatch(vm.runInContext('hargaText()', prices), /Sora 2/);
 
 async function exercise(session: any, callback?: string, text?: string) {
   let next = 0, reset = 0, ack = 0;

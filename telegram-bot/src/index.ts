@@ -99,6 +99,9 @@ import { PooledDeapiRenderer } from './deapi-pooled-renderer';
 import { DeapiEpisodeApi } from './episode-api';
 import { registerEpisode } from './episode-bot';
 import { generateBananaSnapgen } from './banana-snapgen';
+import {
+  filterModelRows, MODEL_CONTROL_ITEMS, ModelAvailabilityStore, modelControlKeyForCallback,
+} from './model-availability';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const RENDERFUL_API_KEY = process.env.RENDERFUL_API_KEY;
@@ -233,6 +236,8 @@ async function dbq<R extends import('pg').QueryResultRow = any>(
   }
   throw new Error('[db] unreachable');
 }
+
+const modelAvailability = new ModelAvailabilityStore(dbq);
 
 async function checkActiveSubscription(userId: number): Promise<boolean> {
   const res = await db.query(
@@ -1929,6 +1934,7 @@ type GenerationDraftKind =
   | 'budget_video';
 
 interface Session {
+  activeModelControlId?: string;
   genjutsuDraft?: GenjutsuDraft;
   seedanceAudioDraft?: SeedanceAudioDraft;
   mode: Mode;
@@ -2850,8 +2856,15 @@ const genjutsuFlow = createGenjutsuFlow({
 
 // ─── Keyboards ────────────────────────────────────────────────────────────────
 
-function videoModelRows() {
+function isKlingMotionControlAvailable(): boolean {
   return [
+    'video_kling_mc_p1', 'video_kling_mc_p2', 'video_kling_mc_p3',
+    'video_kling_mc_p4', 'video_kling_mc_p5', 'video_xclip_motion',
+  ].some(key => modelAvailability.isEnabled(key));
+}
+
+function videoModelRows() {
+  const rows = [
     ...Object.entries(BUDGET_VIDEO_MODELS).map(([key, config]) => [
       Markup.button.callback(`${config.label} · ${config.duration} detik · ${config.quality} · Rp500`, `mode_bvideo_${key}`),
     ]),
@@ -2899,10 +2912,14 @@ function videoModelRows() {
     [Markup.button.callback('✨ Gemini Omni', 'mode_gomni')],
     [Markup.button.callback('✨ Gemini Omni 1.2', 'mode_gomni12')],
   ];
+  return filterModelRows(
+    rows.filter(row => row[0].callback_data !== 'menu_kling_list' || isKlingMotionControlAvailable()),
+    key => modelAvailability.isEnabled(key),
+  );
 }
 
 function mainMenuKeyboard() {
-  return Markup.inlineKeyboard([
+  const rows = filterModelRows([
     // ── Akun & Saldo ──
     [
       Markup.button.callback('💳 Isi Saldo', 'menu_topup'),
@@ -2934,7 +2951,8 @@ function mainMenuKeyboard() {
     [Markup.button.callback('🍌 Nano Banana 2', 'mode_nb2')],
     [Markup.button.callback('🍌 Nano Banana 2.1', 'menu_banana21')],
     [Markup.button.callback('🍌 Nano Banana 2 Lite', 'mode_nb2lite')],
-  ]);
+  ], key => modelAvailability.isEnabled(key));
+  return Markup.inlineKeyboard(rows);
 }
 
 const SD_RATIO_MAP: Record<string, string> = {
@@ -3461,76 +3479,82 @@ const TOPUP_MAX = 2_000_000;
 
 function hargaText(promo: OctoberPromoStatus = { active: false, eligible: false }): string {
   const promoPrice = (model: string, normal: number) => octoberPromoPrice(model, normal, promo);
-  return (
-    '💵 *Tarif per generate:*\n\n' +
-    '🎬 *Video*\n' +
-    `• Sora 2 — ${formatRupiah(MODEL_PRICES.sora)}\n` +
-    `• Veo 3.1 Fast (Full HD) — ${formatRupiah(MODEL_PRICES.veo_fast)}\n` +
-    `• Veo 3.1 Lite (Full HD) — ${formatRupiah(MODEL_PRICES.veo_lite)}\n` +
-    `• Veo 3.1 Lite 720p (8 detik) — ${formatRupiah(MODEL_PRICES.picsart_veo31_4k)}\n` +
-    `• MiniMax H3 (15 detik · hingga 1K) — ${formatRupiah(promoPrice('minimax_h3', MODEL_PRICES.picsart_minimax_h3))}\n` +
-    `• Gemini Omni — ${formatRupiah(MODEL_PRICES.gemini_omni)}\n` +
-    `• Gemini Omni 1.2 (360p native · 10 detik) — ${formatRupiah(MODEL_PRICES.gemini_omni_12)}\n` +
-    `• Chat AI — ${formatRupiah(MODEL_PRICES.chat)}/pesan\n` +
-    `• Runway Gen-4.5 — ${formatRupiah(MODEL_PRICES.runway)}\n` +
-    `• Seedance 2.0 Mini 1080p — ${formatRupiah(promoPrice('seedance_2_mini', getPicsartI2vPrice('seedance_2_mini')))}\n` +
-    `• Seedance 2.0 Fast 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2_fast'))}\n` +
-    `• Seedance 2.0 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2'))}\n` +
-    `• Seedance 2.5 Teks / Gambar / Video / Audio (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}\n` +
-    `• Seedance 2.5 Flash Teks / Referensi (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}\n` +
-    `• Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}\n` +
-    `• Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}\n` +
-    `• Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(MODEL_PRICES.seedance25_p2)}\n` +
-    `• Seedance 2.5 P3 I2V dari foto (30 detik, 480p) — ${formatRupiah(MODEL_PRICES.edanbot_seedance25_p3)}\n` +
-    `• Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}\n` +
-    `• Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}\n` +
-    `• Creatify Boreal (20 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_creatify_boreal)}\n` +
-    `• LTX 2.5 PRO (10 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_ltx_pro)}\n` +
-    `• LTX 2.5 Fast (20 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_ltx_fast)}\n` +
-    `• Kling v3 Turbo — ${formatRupiah(MODEL_PRICES.picsart_i2v)}\n` +
-    `• Kling v2.6 Pro — ${formatRupiah(MODEL_PRICES.picsart_i2v)}\n` +
-    `• ${KLING_V3_PRO.label} (15 detik) — ${formatRupiah(MODEL_PRICES.picsart_i2v)}\n` +
-    `• Kling 4 1080p · Image to Video (10/15/30 detik) — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4', duration))}`).join(' / ')}\n` +
-    `• Kling 4 1080p · Text to Video (10/15/30 detik) — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_t2v', duration))}`).join(' / ')}\n` +
-    `• Kling 4 Pro 1080p · Image to Video / Start–End Frame — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_regular', duration))}`).join(' / ')}\n` +
-    `• Kling Omni (12 detik · 720p) — ${formatRupiah(MODEL_PRICES.picsart_kling_omni)}\n` +
-    `• Wan 3.0 (hingga 30 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_wan_v3)}\n` +
-    `• PixVerse v6 (15 detik · 720p) — ${formatRupiah(promoPrice('pixverse_v6', MODEL_PRICES.picsart_i2v))}\n` +
-    `• Kling 2.1 Pro (10 detik) — ${formatRupiah(promoPrice('kling_v21_pro', MODEL_PRICES.kling_21_pro))}\n` +
-    `• Kling 2.1 P2 (10 detik) — ${formatRupiah(MODEL_PRICES.kling_21_p2)}\n` +
-    `• Gemini Omni Flash 1.1 (10 detik · 1080p) — ${formatRupiah(MODEL_PRICES.gemini_omni_11_flora)}\n` +
-    `• MiniMax H3 Uncensored (15 detik · hingga 1K) — ${formatRupiah(MODEL_PRICES.flora_minimax_h3_480)}\n` +
-    `• Wan 3.0 Uncensored (30 detik · hingga 1K) — ${formatRupiah(MODEL_PRICES.flora_wan_v3_480)}\n` +
-    `• Seedance 2 Uncensored (15 detik · 1080p) — ${formatRupiah(MODEL_PRICES.flora_seedance_2_480)}\n` +
-    `• Seedance 2.5 Uncensored (1K · 10/15/30 detik) — ${formatRupiah(MODEL_PRICES.flora_seedance_2_5_480_per_second)}/detik\n` +
-    Object.entries(CHINA_VIDEO_MODELS).filter(([key]) => !isRetiredVideoCallback(`mode_china_${key}`)).map(([, config]) =>
-      `• ${config.label} (${config.duration} detik · ${config.resolution}) — ${formatRupiah(config.price)}`
-    ).join('\n') + '\n' +
-    `• Kling MC3.0 PRO — ${formatRupiah(MODEL_PRICES.kling_mc)} 🔥PROMO\n` +
-    `• Kling MC V3 PRO P2 — ${formatRupiah(MODEL_PRICES.kling_p2)} 🔥PROMO\n` +
-    `• Kling MC V3.0 PRO P3 — ${formatRupiah(MODEL_PRICES.kling_p3)} 🔥PROMO\n` +
-    `• ${KLING_P4.label} (1K/1080p) — ${formatRupiah(MODEL_PRICES.kling_p4)}\n` +
-    `• ${ALRIZ_KLING_P5.label} (1K/1080p) — ${formatRupiah(MODEL_PRICES.kling_v3_standard)}\n` +
-    `• Heygen Video (15 detik · 1080p) — ${formatRupiah(promoPrice('heygen', MODEL_PRICES.heygen))}\n` +
-    `• Xclip Motion (3–15 detik · 1080p) — ${formatRupiah(MODEL_PRICES.xclip_motion)}\n` +
-    `• Nano Banana 2.1 (teks/foto) — ${formatRupiah(MODEL_PRICES.banana21)}\n` +
-    `• ByteDance Upscaler 1K — ${formatRupiah(MODEL_PRICES.bytedance_upscale)}\n` +
-    `• AI Lipsync (semua model) — ${formatRupiah(MODEL_PRICES.lipsync)}\n\n` +
-    `• AI Audio (semua model) — ${formatRupiah(MODEL_PRICES.audio)}\n\n` +
-    Object.values(BUDGET_VIDEO_MODELS).map(config =>
-      `• ${config.label} (${config.duration} detik · ${config.quality}) — Rp500`
-    ).join('\n') + '\n\n' +
-    '🎨 *Gambar*\n' +
-    `• Seedream 2.7 4K — ${formatRupiah(MODEL_PRICES.seedream)} 🔥PROMO\n` +
-    `• GPT Image 2 — ${formatRupiah(MODEL_PRICES.gpt_image)} 🔥PROMO\n` +
-    `• GPT Image 2.5 Sunburst — ${formatRupiah(MODEL_PRICES.gpt_image_25)}\n` +
-    `• GPT Image 2.5 Flare — ${formatRupiah(MODEL_PRICES.gpt_image_25)}\n` +
-    `• Nano Banana Pro — ${formatRupiah(MODEL_PRICES.nb_pro)}\n` +
-    `• Nano Banana 2 — ${formatRupiah(MODEL_PRICES.nb_2)}\n` +
-    `• Nano Banana 2 Lite — ${formatRupiah(MODEL_PRICES.nb_2lite)}\n\n` +
+  const line = (key: string, text: string) => modelAvailability.isEnabled(key) ? `• ${text}` : '';
+  const videoLines = [
+    line('video_sora', `Sora 2 — ${formatRupiah(MODEL_PRICES.sora)}`),
+    line('video_veo_fast', `Veo 3.1 Fast (Full HD) — ${formatRupiah(MODEL_PRICES.veo_fast)}`),
+    line('video_veo_lite', `Veo 3.1 Lite (Full HD) — ${formatRupiah(MODEL_PRICES.veo_lite)}`),
+    line('video_veo_720', `Veo 3.1 Lite 720p (8 detik) — ${formatRupiah(MODEL_PRICES.picsart_veo31_4k)}`),
+    line('video_minimax_h3', `MiniMax H3 (15 detik · hingga 1K) — ${formatRupiah(promoPrice('minimax_h3', MODEL_PRICES.picsart_minimax_h3))}`),
+    line('video_gemini_omni', `Gemini Omni — ${formatRupiah(MODEL_PRICES.gemini_omni)}`),
+    line('video_gemini_omni12', `Gemini Omni 1.2 (360p native · 10 detik) — ${formatRupiah(MODEL_PRICES.gemini_omni_12)}`),
+    line('chat_ai', `Chat AI — ${formatRupiah(MODEL_PRICES.chat)}/pesan`),
+    line('video_runway', `Runway Gen-4.5 — ${formatRupiah(MODEL_PRICES.runway)}`),
+    line('video_seedance2_mini', `Seedance 2.0 Mini 1080p — ${formatRupiah(promoPrice('seedance_2_mini', getPicsartI2vPrice('seedance_2_mini')))}`),
+    line('video_seedance2_fast', `Seedance 2.0 Fast 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2_fast'))}`),
+    line('video_seedance2', `Seedance 2.0 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2'))}`),
+    line('video_seedance25_oneover', `Seedance 2.5 Teks / Gambar / Video / Audio (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}`),
+    line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
+    line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
+    line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
+    line('video_seedance25_p2', `Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(MODEL_PRICES.seedance25_p2)}`),
+    line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V dari foto (30 detik, 480p) — ${formatRupiah(MODEL_PRICES.edanbot_seedance25_p3)}`),
+    line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
+    line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
+    line('video_creatify', `Creatify Boreal (20 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_creatify_boreal)}`),
+    line('video_ltx_pro', `LTX 2.5 PRO (10 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_ltx_pro)}`),
+    line('video_ltx_fast', `LTX 2.5 Fast (20 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_ltx_fast)}`),
+    line('video_kling_turbo', `Kling v3 Turbo — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
+    line('video_kling26', `Kling v2.6 Pro — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
+    line('video_kling_v3', `${KLING_V3_PRO.label} (15 detik) — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
+    line('video_kling4_i2v', `Kling 4 1080p · Image to Video (10/15/30 detik) — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4', duration))}`).join(' / ')}`),
+    line('video_kling4_t2v', `Kling 4 1080p · Text to Video (10/15/30 detik) — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_t2v', duration))}`).join(' / ')}`),
+    line('video_kling4_pro', `Kling 4 Pro 1080p · Image to Video — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_regular', duration))}`).join(' / ')}`),
+    line('video_kling4_frames', `Kling 4 Pro 1080p · Start–End Frame — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_frames', duration))}`).join(' / ')}`),
+    line('video_kling_omni', `Kling Omni (12 detik · 720p) — ${formatRupiah(MODEL_PRICES.picsart_kling_omni)}`),
+    line('video_wan', `Wan 3.0 (hingga 30 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_wan_v3)}`),
+    line('video_pixverse', `PixVerse v6 (15 detik · 720p) — ${formatRupiah(promoPrice('pixverse_v6', MODEL_PRICES.picsart_i2v))}`),
+    line('video_kling21', `Kling 2.1 Pro (10 detik) — ${formatRupiah(promoPrice('kling_v21_pro', MODEL_PRICES.kling_21_pro))}`),
+    line('video_kling21_p2', `Kling 2.1 P2 (10 detik) — ${formatRupiah(MODEL_PRICES.kling_21_p2)}`),
+    line('video_gemini11', `Gemini Omni Flash 1.1 (10 detik · 1080p) — ${formatRupiah(MODEL_PRICES.gemini_omni_11_flora)}`),
+    line('video_minimax_uncensored', `MiniMax H3 Uncensored (15 detik · hingga 1K) — ${formatRupiah(MODEL_PRICES.flora_minimax_h3_480)}`),
+    line('video_wan_uncensored', `Wan 3.0 Uncensored (30 detik · hingga 1K) — ${formatRupiah(MODEL_PRICES.flora_wan_v3_480)}`),
+    line('video_seedance2_uncensored', `Seedance 2 Uncensored (15 detik · 1080p) — ${formatRupiah(MODEL_PRICES.flora_seedance_2_480)}`),
+    line('video_seedance25_uncensored', `Seedance 2.5 Uncensored (1K · 10/15/30 detik) — ${formatRupiah(MODEL_PRICES.flora_seedance_2_5_480_per_second)}/detik`),
+    ...Object.entries(CHINA_VIDEO_MODELS)
+      .filter(([key]) => !isRetiredVideoCallback(`mode_china_${key}`))
+      .map(([key, config]) => line(`video_china_${key}`, `${config.label} (${config.duration} detik · ${config.resolution}) — ${formatRupiah(config.price)}`)),
+    line('video_kling_mc_p1', `Kling MC3.0 PRO — ${formatRupiah(MODEL_PRICES.kling_mc)} 🔥PROMO`),
+    line('video_kling_mc_p2', `Kling MC V3 PRO P2 — ${formatRupiah(MODEL_PRICES.kling_p2)} 🔥PROMO`),
+    line('video_kling_mc_p3', `Kling MC V3.0 PRO P3 — ${formatRupiah(MODEL_PRICES.kling_p3)} 🔥PROMO`),
+    line('video_kling_mc_p4', `${KLING_P4.label} (1K/1080p) — ${formatRupiah(MODEL_PRICES.kling_p4)}`),
+    line('video_kling_mc_p5', `${ALRIZ_KLING_P5.label} (1K/1080p) — ${formatRupiah(MODEL_PRICES.kling_v3_standard)}`),
+    line('video_heygen', `Heygen Video (15 detik · 1080p) — ${formatRupiah(promoPrice('heygen', MODEL_PRICES.heygen))}`),
+    line('video_xclip_motion', `Xclip Motion (3–15 detik · 1080p) — ${formatRupiah(MODEL_PRICES.xclip_motion)}`),
+    line('image_banana21', `Nano Banana 2.1 (teks/foto) — ${formatRupiah(MODEL_PRICES.banana21)}`),
+    line('tool_bytedance_upscale', `ByteDance Upscaler 1K — ${formatRupiah(MODEL_PRICES.bytedance_upscale)}`),
+    line('audio_lipsync', `AI Lipsync (semua model) — ${formatRupiah(MODEL_PRICES.lipsync)}`),
+    line('audio_generation', `AI Audio (semua model) — ${formatRupiah(MODEL_PRICES.audio)}`),
+    ...Object.entries(BUDGET_VIDEO_MODELS).map(([key, config]) =>
+      line(`video_${key === 'deapi_ltx' ? 'ltx_budget' : key === 'deapi_h3' ? 'h3_budget' : key}`, `${config.label} (${config.duration} detik · ${config.quality}) — Rp500`)),
+  ].filter(Boolean);
+  const imageLines = [
+    line('image_seedream', `Seedream 2.7 4K — ${formatRupiah(MODEL_PRICES.seedream)} 🔥PROMO`),
+    line('image_gpt2', `GPT Image 2 — ${formatRupiah(MODEL_PRICES.gpt_image)} 🔥PROMO`),
+    line('image_gpt25_sunburst', `GPT Image 2.5 Sunburst — ${formatRupiah(MODEL_PRICES.gpt_image_25)}`),
+    line('image_gpt25_flare', `GPT Image 2.5 Flare — ${formatRupiah(MODEL_PRICES.gpt_image_25)}`),
+    line('image_banana_pro', `Nano Banana Pro — ${formatRupiah(MODEL_PRICES.nb_pro)}`),
+    line('image_banana2', `Nano Banana 2 — ${formatRupiah(MODEL_PRICES.nb_2)}`),
+    line('image_banana2_lite', `Nano Banana 2 Lite — ${formatRupiah(MODEL_PRICES.nb_2lite)}`),
+    line('image_flora', `AI Image Generation (semua model) — ${formatRupiah(MODEL_PRICES.flora_image)}`),
+  ].filter(Boolean);
+  const sections = [
+    videoLines.length ? `🎬 *Video*\n${videoLines.join('\n')}` : '',
+    imageLines.length ? `🎨 *Gambar*\n${imageLines.join('\n')}` : '',
+  ].filter(Boolean).join('\n\n');
+  return `💵 *Tarif per generate:*\n\n${sections}\n\n` +
     'Saldo hanya dipotong kalau hasilnya *berhasil terkirim*. Gagal = saldo balik.\n\n' +
-    'Ketik /topup untuk isi saldo · /saldo untuk cek.' + octoberPromoText(promo)
-  );
+    'Ketik /topup untuk isi saldo · /saldo untuk cek.' + octoberPromoText(promo);
 }
 
 function topupNominalKeyboard() {
@@ -3747,6 +3771,61 @@ const budgetVideoBot = createBudgetVideoBot({
   },
 });
 
+// Hidden feature control: never show model-off status or admin commands to users.
+// Disabled models disappear from menus and any in-progress draft is cancelled
+// before another message or stale inline button can continue it.
+bot.use(async (ctx, next) => {
+  if (!ctx.from) return next();
+  const userId = ctx.from.id;
+  const messageText = typeof (ctx.message as any)?.text === 'string' ? (ctx.message as any).text : '';
+  if (messageText.startsWith('/')) return next();
+
+  const callbackData = typeof (ctx.callbackQuery as any)?.data === 'string'
+    ? (ctx.callbackQuery as any).data as string
+    : undefined;
+  const beforeCallback = getSession(userId);
+  const inputWasActive = beforeCallback.generationDraft === true
+    || GENERATION_DRAFT_MODES.has(beforeCallback.mode)
+    || beforeCallback.mode === 'chat_session';
+  if (callbackData === 'back_main') {
+    setSession(userId, { activeModelControlId: undefined });
+  } else if (callbackData) {
+    const key = modelControlKeyForCallback(callbackData);
+    if (key) {
+      if (!modelAvailability.isEnabled(key)) {
+        await ctx.answerCbQuery('Pilihan tidak tersedia.').catch(() => {});
+        await ctx.reply('Model tidak tersedia. Pilih model lain dari /menu.').catch(() => {});
+        return;
+      }
+      // A rejected attempt to switch models must not relabel the existing draft;
+      // otherwise disabling its original model could be bypassed.
+      if (!inputWasActive || beforeCallback.activeModelControlId === key) {
+        setSession(userId, { activeModelControlId: key });
+      }
+    }
+  }
+
+  const session = getSession(userId);
+  const modelInputActive = session.generationDraft === true
+    || GENERATION_DRAFT_MODES.has(session.mode)
+    || session.mode === 'chat_session';
+  if (modelInputActive && session.activeModelControlId
+    && !modelAvailability.isEnabled(session.activeModelControlId)) {
+    setSession(userId, {
+      mode: 'idle',
+      generationDraft: false,
+      generationDraftKind: undefined,
+      activeModelControlId: undefined,
+      chatModel: undefined,
+      chatHistory: undefined,
+    });
+    if (ctx.callbackQuery) await ctx.answerCbQuery('Pilihan tidak tersedia.').catch(() => {});
+    await ctx.reply('Model tidak tersedia. Pilih model lain dari /menu.').catch(() => {});
+    return;
+  }
+  return next();
+});
+
 bot.use(async (ctx, next) => {
   if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('budget_video_')
     || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
@@ -3851,7 +3930,9 @@ bot.use(retiredSeedanceVideoEditGuard({
 }));
 
 bot.start(async (ctx) => {
-  setSession(ctx.from.id, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
+  setSession(ctx.from.id, {
+    mode: 'idle', generationDraft: false, generationDraftKind: undefined, activeModelControlId: undefined,
+  });
   // Deteksi link referral: t.me/<bot>?start=ref_<telegramId>
   const refMatch = ((ctx.message as any)?.text ?? '').match(/^\/start\s+ref_(\d+)/i);
   const refTgId = refMatch ? Number(refMatch[1]) : undefined;
@@ -3871,7 +3952,9 @@ bot.start(async (ctx) => {
 
 bot.command('menu', async (ctx) => {
   if (!await requireLogin(ctx)) return;
-  setSession(ctx.from.id, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
+  setSession(ctx.from.id, {
+    mode: 'idle', generationDraft: false, generationDraftKind: undefined, activeModelControlId: undefined,
+  });
   return ctx.reply('Pilih mode generasi:', mainMenuKeyboard());
 });
 
@@ -4775,8 +4858,59 @@ bot.command('removeflorakey', async (ctx) => {
   return ctx.reply('✅ Service key dinonaktifkan (dead).');
 });
 
+// Intentionally omitted from /help and Telegram's public command list.
+// Non-admin callers receive no response, so the control surface stays private.
+bot.command('modelctl', async (ctx) => {
+  if (ctx.chat?.type !== 'private') return;
+  if (!await requireLogin(ctx)) return;
+  const session = getSession(ctx.from.id);
+  if (!session.dbUserId || !(await isAdmin(session.dbUserId))) return;
+
+  const args = String((ctx.message as any)?.text ?? '').trim().split(/\s+/).slice(1);
+  const [action, key] = args;
+  if (!action || action === 'list') {
+    try {
+      await modelAvailability.reload();
+    } catch {
+      return ctx.reply('Kontrol model belum bisa membaca status. Coba lagi nanti.');
+    }
+    const lines = modelAvailability.list().map(item =>
+      `${item.enabled ? 'ON ' : 'OFF'} · ${item.key} · ${item.label}`
+    );
+    const header = 'Kontrol model (khusus admin)\n/modelctl off <key>\n/modelctl on <key>\n\n';
+    const chunks: string[] = [];
+    let current = header;
+    for (const line of lines) {
+      if (current.length + line.length + 1 > 3800) {
+        chunks.push(current);
+        current = '';
+      }
+      current += `${line}\n`;
+    }
+    if (current) chunks.push(current);
+    for (const chunk of chunks) await ctx.reply(chunk);
+    return;
+  }
+
+  if ((action !== 'off' && action !== 'on') || !key || args.length !== 2) {
+    return ctx.reply('Format: /modelctl list · /modelctl off <key> · /modelctl on <key>');
+  }
+  if (!MODEL_CONTROL_ITEMS.some(item => item.key === key)) {
+    return ctx.reply('Key model tidak ditemukan. Jalankan /modelctl list untuk melihat key yang tersedia.');
+  }
+  try {
+    await modelAvailability.setEnabled(key, action === 'on', ctx.from.id);
+    const item = MODEL_CONTROL_ITEMS.find(entry => entry.key === key)!;
+    return ctx.reply(`${item.label}: ${action === 'on' ? 'aktif' : 'nonaktif'}.`);
+  } catch {
+    return ctx.reply('Status model gagal disimpan. Coba lagi nanti.');
+  }
+});
+
 bot.command('cancel', (ctx) => {
-  setSession(ctx.from.id, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
+  setSession(ctx.from.id, {
+    mode: 'idle', generationDraft: false, generationDraftKind: undefined, activeModelControlId: undefined,
+  });
   return ctx.reply('✅ Dibatalkan.', mainMenuKeyboard());
 });
 
@@ -4949,11 +5083,12 @@ bot.on('callback_query', async (ctx) => {
 
   if (data === 'menu_kling_list') {
     if (!await requireLogin(ctx)) return;
+    if (!isKlingMotionControlAvailable()) return ctx.reply('Model tidak tersedia. Pilih model lain dari /menu.');
     return ctx.editMessageText(
       '🕹️ *Kling Motion Control*\n\nPilih model:',
       {
         parse_mode: 'Markdown',
-        ...Markup.inlineKeyboard([
+        ...Markup.inlineKeyboard(filterModelRows([
           [Markup.button.callback('🕹️ Kling MC3.0 PRO 🔥PROMO', 'mode_kling')],
           [Markup.button.callback('🎭 Kling MC V3 PRO P2 🔥PROMO', 'mode_klingp2')],
           [Markup.button.callback('🎭 Kling MC V3.0 PRO P3 🔥PROMO', 'mode_klingp3')],
@@ -4963,7 +5098,7 @@ bot.on('callback_query', async (ctx) => {
           [Markup.button.callback('Kembali ke Kling', 'menu_video_family_kling')],
           [Markup.button.callback('Daftar Model Video', 'menu_video')],
           [Markup.button.callback('Menu Utama', 'back_main')],
-        ]),
+        ], key => modelAvailability.isEnabled(key))),
       }
     );
   }
@@ -14408,6 +14543,12 @@ app.listen(PORT, () => {
     console.log('Microdrama admin storage ready');
   } catch {
     console.error('Microdrama storage initialization failed; feature disabled, details withheld');
+  }
+  try {
+    await modelAvailability.initialize();
+    console.log('✅ Kontrol ketersediaan model siap');
+  } catch {
+    console.error('Model availability storage failed; model starts are disabled until status is available.');
   }
   bot.launch({ allowedUpdates: ['message', 'callback_query'] });
   console.log('✅ Bot berjalan...');

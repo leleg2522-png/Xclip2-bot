@@ -9,17 +9,21 @@ import { buildVideoMenuScreen, VIDEO_FAMILIES, videoFamilyForCallback } from '..
 import { isRetiredVideoCallback } from '../src/retired-video-models';
 import { BUDGET_VIDEO_MODELS, isBudgetVideoModel } from '../src/budget-video-api';
 import { GENJUTSU_PRICES } from '../src/genjutsu';
+import { filterModelRows, modelControlKeyForCallback } from '../src/model-availability';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true);
-const functionNames = ['videoModelRows', 'mainMenuKeyboard',
+const functionNames = ['isKlingMotionControlAvailable', 'videoModelRows', 'mainMenuKeyboard',
   'generationDraftKindForStart', 'generationDraftKindForContinuation', 'isGenerationEntryCallback'];
 const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s)
   && functionNames.includes(s.name?.text || '')).map(s => s.getText(ast)).join('\n');
 assert.equal(functions.match(/function /g)?.length, functionNames.length);
+const disabledModelKeys = new Set<string>();
 const context = vm.createContext({
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
+  filterModelRows, modelControlKeyForCallback,
+  modelAvailability: { isEnabled: (key: string) => !disabledModelKeys.has(key) },
   MODEL_PRICES: { seedance25_p2: 8500, picsart_seedance_25_flash: 6000, edanbot_seedance25_p3: 6500, posbot_seedance25: 7000 },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
@@ -29,6 +33,19 @@ vm.runInContext(ts.transpileModule(functions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText, context);
 const modelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
+for (const button of modelRows.flat()) {
+  if (button.callback_data !== 'menu_kling_list') {
+    assert.ok(modelControlKeyForCallback(button.callback_data), button.callback_data);
+  }
+}
+disabledModelKeys.add('video_kling_mc_p2');
+const availableVideoRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
+assert(!availableVideoRows.flat().some((button: any) => button.callback_data === 'mode_klingp2'));
+assert(availableVideoRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
+for (const key of ['video_kling_mc_p1', 'video_kling_mc_p3', 'video_kling_mc_p4', 'video_kling_mc_p5', 'video_xclip_motion']) disabledModelKeys.add(key);
+const noMotionControlRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
+assert(!noMotionControlRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
+disabledModelKeys.clear();
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp8\.500/);
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text, /Rp6\.000/);
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text, /Seedance 2\.5 P3 · I2V · 30 detik · 480p · Rp6\.500/);
