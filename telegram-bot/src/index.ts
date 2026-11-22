@@ -100,7 +100,7 @@ import { DeapiEpisodeApi } from './episode-api';
 import { registerEpisode } from './episode-bot';
 import { generateBananaSnapgen } from './banana-snapgen';
 import {
-  filterModelRows, MODEL_CONTROL_ITEMS, ModelAvailabilityStore, modelControlKeyForCallback,
+  filterModelRows, isModelControlKey, MODEL_CONTROL_ITEMS, ModelAvailabilityStore, modelControlKeyForCallback,
 } from './model-availability';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -3783,6 +3783,7 @@ bot.use(async (ctx, next) => {
   const callbackData = typeof (ctx.callbackQuery as any)?.data === 'string'
     ? (ctx.callbackQuery as any).data as string
     : undefined;
+  if (callbackData?.startsWith('modelctl:')) return next();
   const beforeCallback = getSession(userId);
   const inputWasActive = beforeCallback.generationDraft === true
     || GENERATION_DRAFT_MODES.has(beforeCallback.mode)
@@ -4860,52 +4861,69 @@ bot.command('removeflorakey', async (ctx) => {
 
 // Intentionally omitted from /help and Telegram's public command list.
 // Non-admin callers receive no response, so the control surface stays private.
-bot.command('modelctl', async (ctx) => {
+const MODEL_CONTROL_GROUPS = ['Video', 'Gambar', 'Audio', 'Chat', 'Tools'] as const;
+type ModelControlGroup = typeof MODEL_CONTROL_GROUPS[number];
+const MODEL_CONTROL_PAGE_SIZE = 10;
+
+function modelControlHomeView() {
+  const items = modelAvailability.list();
+  const rows = MODEL_CONTROL_GROUPS.map(group => {
+    const groupItems = items.filter(item => item.group === group);
+    const enabled = groupItems.filter(item => item.enabled).length;
+    return [Markup.button.callback(
+      `${group} · ${enabled}/${groupItems.length} aktif`,
+      `modelctl:group:${group.toLowerCase()}:0`,
+    )];
+  });
+  return {
+    text: '⚙️ Kontrol model\nPilih kategori, lalu ketuk model untuk mengubah statusnya.',
+    keyboard: Markup.inlineKeyboard(rows),
+  };
+}
+
+function modelControlGroupForSlug(slug: string): ModelControlGroup | undefined {
+  return MODEL_CONTROL_GROUPS.find(group => group.toLowerCase() === slug);
+}
+
+function modelControlGroupView(group: ModelControlGroup, requestedPage = 0) {
+  const items = modelAvailability.list().filter(item => item.group === group);
+  const pageCount = Math.max(1, Math.ceil(items.length / MODEL_CONTROL_PAGE_SIZE));
+  const page = Math.min(Math.max(requestedPage, 0), pageCount - 1);
+  const start = page * MODEL_CONTROL_PAGE_SIZE;
+  const rows = items.slice(start, start + MODEL_CONTROL_PAGE_SIZE).map(item => [
+    Markup.button.callback(
+      `${item.enabled ? '✅' : '⛔'} ${item.label}`,
+      `modelctl:toggle:${item.key}:${page}`,
+    ),
+  ]);
+  const navigation = [];
+  if (page > 0) navigation.push(Markup.button.callback('‹ Sebelumnya', `modelctl:group:${group.toLowerCase()}:${page - 1}`));
+  if (page < pageCount - 1) navigation.push(Markup.button.callback('Berikutnya ›', `modelctl:group:${group.toLowerCase()}:${page + 1}`));
+  if (navigation.length) rows.push(navigation);
+  rows.push([Markup.button.callback('‹ Kategori', 'modelctl:home')]);
+  return {
+    text: `⚙️ ${group} · ${page + 1}/${pageCount}\nKetuk model untuk mengubah statusnya.`,
+    keyboard: Markup.inlineKeyboard(rows),
+  };
+}
+
+async function openModelControlPanel(ctx: any) {
   if (ctx.chat?.type !== 'private') return;
   if (!await requireLogin(ctx)) return;
   const session = getSession(ctx.from.id);
   if (!session.dbUserId || !(await isAdmin(session.dbUserId))) return;
-
-  const args = String((ctx.message as any)?.text ?? '').trim().split(/\s+/).slice(1);
-  const [action, key] = args;
-  if (!action || action === 'list') {
-    try {
-      await modelAvailability.reload();
-    } catch {
-      return ctx.reply('Kontrol model belum bisa membaca status. Coba lagi nanti.');
-    }
-    const lines = modelAvailability.list().map(item =>
-      `${item.enabled ? 'ON ' : 'OFF'} · ${item.key} · ${item.label}`
-    );
-    const header = 'Kontrol model (khusus admin)\n/modelctl off <key>\n/modelctl on <key>\n\n';
-    const chunks: string[] = [];
-    let current = header;
-    for (const line of lines) {
-      if (current.length + line.length + 1 > 3800) {
-        chunks.push(current);
-        current = '';
-      }
-      current += `${line}\n`;
-    }
-    if (current) chunks.push(current);
-    for (const chunk of chunks) await ctx.reply(chunk);
-    return;
-  }
-
-  if ((action !== 'off' && action !== 'on') || !key || args.length !== 2) {
-    return ctx.reply('Format: /modelctl list · /modelctl off <key> · /modelctl on <key>');
-  }
-  if (!MODEL_CONTROL_ITEMS.some(item => item.key === key)) {
-    return ctx.reply('Key model tidak ditemukan. Jalankan /modelctl list untuk melihat key yang tersedia.');
-  }
   try {
-    await modelAvailability.setEnabled(key, action === 'on', ctx.from.id);
-    const item = MODEL_CONTROL_ITEMS.find(entry => entry.key === key)!;
-    return ctx.reply(`${item.label}: ${action === 'on' ? 'aktif' : 'nonaktif'}.`);
+    await modelAvailability.reload();
+    const view = modelControlHomeView();
+    return ctx.reply(view.text, view.keyboard);
   } catch {
-    return ctx.reply('Status model gagal disimpan. Coba lagi nanti.');
+    return ctx.reply('Panel model sedang tidak tersedia. Coba lagi nanti.');
   }
-});
+}
+
+bot.command('model', openModelControlPanel);
+// Keep the previous hidden command as a shortcut to the same easy button panel.
+bot.command('modelctl', openModelControlPanel);
 
 bot.command('cancel', (ctx) => {
   setSession(ctx.from.id, {
@@ -4935,6 +4953,57 @@ bot.help((ctx) => {
 bot.on('callback_query', async (ctx) => {
   const data = (ctx.callbackQuery as any).data as string;
   const userId = ctx.from.id;
+  if (data.startsWith('modelctl:')) {
+    if (ctx.chat?.type !== 'private') {
+      await ctx.answerCbQuery().catch(() => {});
+      return;
+    }
+    if (!await requireLogin(ctx)) {
+      await ctx.answerCbQuery().catch(() => {});
+      return;
+    }
+    const adminSession = getSession(userId);
+    if (!adminSession.dbUserId || !(await isAdmin(adminSession.dbUserId))) {
+      await ctx.answerCbQuery().catch(() => {});
+      return;
+    }
+    try {
+      await modelAvailability.reload();
+      if (data === 'modelctl:home') {
+        const view = modelControlHomeView();
+        await ctx.answerCbQuery().catch(() => {});
+        return ctx.editMessageText(view.text, view.keyboard);
+      }
+      const [, action, value, pageText] = data.split(':');
+      if (action === 'group') {
+        const group = modelControlGroupForSlug(value);
+        const page = Number(pageText ?? 0);
+        if (!group || !Number.isSafeInteger(page) || page < 0) {
+          await ctx.answerCbQuery('Pilihan tidak tersedia.').catch(() => {});
+          return;
+        }
+        const view = modelControlGroupView(group, page);
+        await ctx.answerCbQuery().catch(() => {});
+        return ctx.editMessageText(view.text, view.keyboard);
+      }
+      if (action === 'toggle' && isModelControlKey(value)) {
+        const page = Number(pageText ?? 0);
+        const enabled = modelAvailability.isEnabled(value);
+        await modelAvailability.setEnabled(value, !enabled, userId);
+        await modelAvailability.reload();
+        const item = MODEL_CONTROL_ITEMS.find(entry => entry.key === value)!;
+        const group = item.group as ModelControlGroup;
+        const view = modelControlGroupView(group, Number.isSafeInteger(page) && page >= 0 ? page : 0);
+        await ctx.answerCbQuery(`${item.label}: ${enabled ? 'dinonaktifkan' : 'diaktifkan'}.`).catch(() => {});
+        return ctx.editMessageText(view.text, view.keyboard);
+      }
+      await ctx.answerCbQuery('Pilihan tidak tersedia.').catch(() => {});
+      return;
+    } catch {
+      await ctx.answerCbQuery('Status model gagal disimpan.').catch(() => {});
+      return;
+    }
+  }
   // answerCbQuery can time out on a flaky network (ETIMEDOUT). It's only a UI
   // loading-spinner ack, so a failure here must never abort the handler.
   await ctx.answerCbQuery().catch(() => {});

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   filterModelRows,
   isModelControlKey,
@@ -62,6 +63,15 @@ async function main() {
   await assert.rejects(afterRestart.setEnabled('unknown_model', false, 123), /UNKNOWN_KEY/);
   assert.equal(isModelControlKey('video_kling_mc_p2'), true);
   assert.equal(isModelControlKey('not_a_model'), false);
+
+  const botSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
+  assert.match(botSource, /bot\.command\('model', openModelControlPanel\)/);
+  const helpStart = botSource.indexOf('bot.help(');
+  const helpEnd = botSource.indexOf('// ─── Callback queries', helpStart);
+  assert(helpStart >= 0 && helpEnd > helpStart, 'public help handler is present');
+  assert.doesNotMatch(botSource.slice(helpStart, helpEnd), /\/model(?:ctl)?\b/,
+    'private controls stay out of public help');
+  assert.match(botSource, /async function openModelControlPanel\(ctx: any\)[\s\S]*?ctx\.chat\?\.type !== 'private'[\s\S]*?isAdmin\(session\.dbUserId\)/);
   console.log('Model availability passed: unique controls, callback mapping, hidden menu rows, persisted toggles and fail-closed defaults.');
 }
 
