@@ -1,31 +1,23 @@
 ---
 name: Kling Motion package routing and Edanbot
-description: P1 uses Picsart, P2/P3 use Edanbot Motion 2.6 Pro up to 30s, and P4/P5 remain Alriz-native.
+description: P1/P2/P3 use Picsart Motion Control; P4/P5 remain Alriz-native.
 ---
 
 # Current Kling Motion routing
 
-P1 uses Picsart Motion Control and remains limited to 16-second reference
-videos. P2/P3 use Edanbot's `kling-motion-26-pro` contract and accept up to
-30-second references. Keep their public package labels and prices separate.
-The Edanbot request uploads both files, sends the full uploaded asset objects,
-actual reference duration, `character_orientation: "video"`, and
-`keep_original_sound: true`, then polls the accepted job. P4/P5 use Alriz
-`mc-kling-2.6-pro` and the same database key pool; keep the customer-facing P5
-name **Kling MC V3 Pro P5**. P4/P5 deliver the native Alriz result directly
-without Renderful finishing.
+P1/P2/P3 use Picsart Motion Control (`v26`). P1 remains limited to 16-second
+reference videos; P2/P3 accept up to 30 seconds and retain their separate public
+labels and Rp4,000 prices. P4/P5 use Alriz `mc-kling-2.6-pro` and the same
+database key pool; keep the customer-facing P5 name **Kling MC V3 Pro P5**.
+P4/P5 deliver the native Alriz result directly without Renderful finishing.
 
-**Why:** The owner later provided an Edanbot HAR and requested that P2/P3 use
-its Kling Motion Control backend. That newer direction supersedes the earlier
-request to share P1's Picsart route. The user separately requested Alriz for
-P4/P5 and clarified that those packages need no Renderful finishing.
+**Why:** The owner explicitly asked to return P2/P3 to Picsart on 2026-11-26,
+superseding the earlier Edanbot route.
 
-**How to apply:** Keep P2/P3 on Edanbot with their 30-second cap and separate
-labels/prices. Use the managed Edanbot cookie pool; never copy session cookies
-from HAR files into source. Rotate only after explicit pre-acceptance 401/403
-responses, preserve full refunds on generation/delivery failure, and never
-replay ambiguous or accepted paid submissions. Do not add finishing back to
-P4/P5. Keep Xclip Motion's separate finishing policy unchanged.
+**How to apply:** Keep P2/P3 on Picsart's shared Motion Control flow with the
+30-second cap, separate labels/prices, and existing full-refund behavior. Do
+not change P1 or P4/P5 while editing P2/P3. Keep Xclip Motion's separate
+finishing policy unchanged.
 
 ## Alriz credential management
 
@@ -73,16 +65,15 @@ from a mocked generation test or replay an already accepted paid job to check.
 
 **Hard rule:** never let any user-facing string (reply/caption/error/filename) leak `edanbot`/`roboneo`/`wavespeed`/`openart`/`meitu`/`meitudata`, and never send the raw `result_url` as a link — always re-upload bytes.
 
-Edanbot serves the separate Kling v3 Pro image-to-video flow and Kling Motion
-P2/P3; those products use distinct model requests.
+Edanbot serves separate Kling v3 Pro image-to-video and Seedance flows. Kling
+Motion P2/P3 use Picsart, not Edanbot.
 
-**Why:** P2/P3's Edanbot route is based on the owner's supplied Motion Control
-HAR; the existing Kling v3 Pro image-to-video flow remains separate.
+**Why:** Similar product names do not imply a shared provider contract, and the
+owner has explicitly returned Motion P2/P3 to Picsart.
 
-**How to apply:** Keep Edanbot cookie-pool and direct no-proxy handling shared
-as appropriate, but preserve separate request builders and model identifiers.
-Do not change P1's Picsart route or P4/P5's Alriz route when editing either
-Edanbot flow.
+**How to apply:** Keep Edanbot cookie-pool and direct no-proxy handling for
+Edanbot-backed products, with separate request builders and model identifiers.
+Do not route Kling Motion P2/P3 through the Edanbot Motion contract.
 
 ## Edanbot API flow
 - Auth: `EDANBOT_COOKIE` secret. It is the value of a Flask **signed** `session=` cookie. Normalize: prepend `session=` if missing (users often paste only the value → 401 without the prefix).

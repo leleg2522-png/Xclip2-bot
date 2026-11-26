@@ -121,7 +121,7 @@ const BRIDGE_PUBLIC_URL = (process.env.BRIDGE_PUBLIC_URL
 
 if (!BOT_TOKEN) throw new Error('TELEGRAM_BOT_TOKEN is required');
 if (!DATABASE_URL) throw new Error('RAILWAY_DATABASE_URL is required');
-if (!RENDERFUL_API_KEY) console.warn('⚠️ RENDERFUL_API_KEY tidak diset — backend Renderful nonaktif (Kling MC P1 memakai Picsart; P2/P3 memakai Edanbot).');
+if (!RENDERFUL_API_KEY) console.warn('⚠️ RENDERFUL_API_KEY tidak diset — backend Renderful nonaktif (Kling MC P1/P2/P3 memakai Picsart).');
 if (!SNAPGEN_API_KEY) console.warn('⚠️ SNAPGEN_API_KEY tidak diset — backend SnapGen nonaktif (Veo 3.1 Fast/Lite dan Banana Pro/2/Lite).');
 
 // Decodo rotating proxy — set DECODO_PROXY_URL=http://user:pass@gate.decodo.com:port
@@ -265,8 +265,8 @@ const MODEL_PRICES = {
   flora_seedance_2_5_480_per_second: 1500,
   chat: 100,           // Chat AI per pesan
   kling_mc: 3500,      // Kling MC3.0 PRO (Picsart Motion Control)
-  kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Edanbot Kling Motion 2.6 Pro)
-  kling_p2: 4000,      // Kling MC V3 PRO P2 (Edanbot Kling Motion 2.6 Pro)
+  kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Picsart Motion Control)
+  kling_p2: 4000,      // Kling MC V3 PRO P2 (Picsart Motion Control)
   seedance25_p2: 8500, // Seedance 2.5 P2: Picsart P1 route with mandatory 1080p finishing.
   edanbot_seedance25_p3: 6500, // Public Seedance 2.5 P3 I2V via Edanbot; native 480p, 30s.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
@@ -342,8 +342,8 @@ function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration: Kling4D
 
 // Batas durasi video referensi Kling Motion Control (detik).
 const KLING_MAX_REF_SECONDS = 16;
-// P2/P3 use Edanbot's Kling Motion 2.6 Pro API and accept clips up to 30s.
-const KLING_P2_P3_MAX_REF_SECONDS = KLING_MOTION_EDAN.maxReferenceSeconds;
+// P2/P3 share Picsart's Motion Control backend and accept reference clips up to 30s.
+const KLING_P2_P3_MAX_REF_SECONDS = 30;
 
 // Deskripsi error yang tahan banting untuk logging/notif admin: message kosong,
 // axios error (status + body), atau nilai non-Error tetap menghasilkan info berguna.
@@ -11000,7 +11000,7 @@ async function runKlingMotionEdan(
   }
 }
 
-// Keep separate package prices and customer-facing names on the shared Edanbot route.
+// P2/P3 share P1's Picsart Motion Control backend but keep separate prices and labels.
 async function runKlingP2(
   chatId: number,
   userId: number,
@@ -11011,18 +11011,19 @@ async function runKlingP2(
   videoDuration: number | undefined,
   prompt: string = ''
 ) {
-  return runKlingMotionEdan(
+  return runKlingMotionControl(
     chatId,
     userId,
     dbUserId,
     statusMsgId,
-    characterUrl,
     videoFileId,
+    characterUrl,
     prompt,
     {
       label: 'Kling MC V3 PRO P2',
       price: MODEL_PRICES.kling_p2,
       icon: '🎭',
+      maxReferenceSeconds: KLING_P2_P3_MAX_REF_SECONDS,
     },
     videoDuration,
   );
@@ -11038,18 +11039,19 @@ async function runKlingP3(
   videoDuration: number | undefined,
   prompt: string = ''
 ) {
-  return runKlingMotionEdan(
+  return runKlingMotionControl(
     chatId,
     userId,
     dbUserId,
     statusMsgId,
-    characterUrl,
     videoFileId,
+    characterUrl,
     prompt,
     {
       label: 'Kling MC V3.0 PRO P3',
       price: MODEL_PRICES.kling_p3,
       icon: '🎭',
+      maxReferenceSeconds: KLING_P2_P3_MAX_REF_SECONDS,
     },
     videoDuration,
   );
