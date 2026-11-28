@@ -7,6 +7,7 @@ import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPro
 import { PICSART_I2V_MODELS } from '../src/picsart';
 import { HAR_MODELS } from '../src/picsart-har-models';
 import { GENJUTSU_PRICES } from '../src/genjutsu';
+import { seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText } from '../src/seedance25-weekend-promo';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
 const promoSource = readFileSync(new URL('../src/october-topup-promo.ts', import.meta.url), 'utf8');
@@ -180,6 +181,8 @@ async function main() {
   assert.match(octoberPromoText({ active: true, eligible: false }), /harga normal/);
   const priceTableContext = vm.createContext({
     octoberPromoPrice, octoberPromoText, GENJUTSU_PRICES,
+    seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText,
+    modelAvailability: { isEnabled: () => true },
     POSBOT_SEEDANCE25_PRICE: 7000,
     formatRupiah: (amount: number) => 'Rp' + amount.toLocaleString('id-ID'),
     KLING4_DURATIONS: [10, 15, 30], CHINA_VIDEO_MODELS: {}, BUDGET_VIDEO_MODELS: {},
@@ -199,6 +202,8 @@ async function main() {
     assert.ok(promoTable.split('\n').some((line: string) => line.startsWith(`• ${label} `) && line.includes('Rp1.500')), label);
   assert.match(priceTableContext.hargaText({ active: true, eligible: false }), /Kling 2\.1 Pro \(10 detik\) — Rp3\.500/);
   assert.match(priceTableContext.hargaText({ active: false, eligible: false }), /MiniMax H3 \(15 detik · hingga 1K\) — Rp4\.000/);
+  assert.match(priceTableContext.hargaText(active, { active: true, eligible: true }),
+    /Seedance 2\.5 P2 .* — Rp6\.500/);
   await testSqlEligibility();
   await testExplicitStop();
   console.log('Top-up promo: SQL eligibility, preserved activation, no expiry, explicit stop, all five charge/refund paths and exclusions passed.');

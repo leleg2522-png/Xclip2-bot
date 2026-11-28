@@ -28,6 +28,10 @@ const context = vm.createContext({
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
   getPicsartI2vPrice: () => 5000,
+  getSession: () => ({ dbUserId: 77 }),
+  seedance25P2WeekendPromoStatus: async () => ({ active: false, eligible: false }),
+  seedance25P2WeekendPromoPrice: (_model: string, normal: number) => normal,
+  db: {},
 });
 vm.runInContext(ts.transpileModule(functions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -47,6 +51,8 @@ const noMotionControlRows = JSON.parse(JSON.stringify(vm.runInContext('videoMode
 assert(!noMotionControlRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
 disabledModelKeys.clear();
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp8\.500/);
+const promoModelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows(6500)', context)));
+assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp6\.500.*PROMO/);
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text, /Rp6\.000/);
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text, /Seedance 2\.5 P3 · I2V · 30 detik · 480p · Rp6\.500/);
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_r2v').text, /Rp7\.000/);
@@ -130,7 +136,7 @@ function visit(node: ts.Node) {
 }
 visit(ast);
 assert(navigationBranch, 'New navigation callback is wired into the bot');
-vm.runInContext(`async function navigate(ctx, data) ${navigationBranch!.getText(ast)}`, context);
+vm.runInContext(`async function navigate(ctx, data) { const userId = 1; ${navigationBranch!.getText(ast)} }`, context);
 async function mainTest() {
   for (const data of ['menu_video', ...VIDEO_FAMILIES.map(f => `menu_video_family_${f.id}`), 'menu_video_family_invalid']) {
     let edits = 0; let replies = 0;

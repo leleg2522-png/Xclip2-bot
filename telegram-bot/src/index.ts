@@ -29,6 +29,11 @@ import crypto from 'crypto';
 import * as picsart from './picsart';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
+import {
+  activateSeedance25P2WeekendPromo, seedance25P2WeekendPromoStatus,
+  seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText,
+  type Seedance25P2WeekendPromoStatus,
+} from './seedance25-weekend-promo';
 import * as oneover from './oneover';
 import {
   FLORA_480_VIDEO_MODELS,
@@ -444,6 +449,7 @@ async function ensureBalanceSchema(): Promise<void> {
     `CREATE TABLE IF NOT EXISTS bot_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`
   );
   await activateOctoberPromo(db);
+  await activateSeedance25P2WeekendPromo(db);
   await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER`);
   await db.query(`
     CREATE TABLE IF NOT EXISTS autoapp_key_pool (
@@ -2863,7 +2869,7 @@ function isKlingMotionControlAvailable(): boolean {
   ].some(key => modelAvailability.isEnabled(key));
 }
 
-function videoModelRows() {
+function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
   const rows = [
     ...Object.entries(BUDGET_VIDEO_MODELS).map(([key, config]) => [
       Markup.button.callback(`${config.label} · ${config.duration} detik · ${config.quality} · Rp500`, `mode_bvideo_${key}`),
@@ -2876,7 +2882,7 @@ function videoModelRows() {
     [Markup.button.callback('🌊 Seedance 2.5 • Teks / Gambar / Video / Audio', 'mode_oneover_seedance25')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · 30 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`Genjutsu · 15s ${formatRupiah(GENJUTSU_PRICES[15])} · 30s ${formatRupiah(GENJUTSU_PRICES[30])}`, 'mode_genjutsu')],
-    [Markup.button.callback(`Seedance 2.5 P2 · Gambar / Video / Audio · 30s · 1080p · ${formatRupiah(MODEL_PRICES.seedance25_p2)}`, 'mode_seedance25_p2')],
+    [Markup.button.callback(`Seedance 2.5 P2 · Gambar / Video / Audio · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
     [Markup.button.callback(`Seedance 2.5 P3 · I2V · 30 detik · 480p · ${formatRupiah(MODEL_PRICES.edanbot_seedance25_p3)}`, 'mode_posbot_s25_i2v')],
     [Markup.button.callback(`Seedance 2.5 P3 · R2V · 30 detik · ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`, 'mode_posbot_s25_r2v')],
     [Markup.button.callback('🌌 Grok Imagine Video', 'mode_pi2v_grok_imagine')],
@@ -3477,7 +3483,10 @@ const IMG_RATIO_MAP: Record<string, string> = {
 const TOPUP_MIN = 25000;
 const TOPUP_MAX = 2_000_000;
 
-function hargaText(promo: OctoberPromoStatus = { active: false, eligible: false }): string {
+function hargaText(
+  promo: OctoberPromoStatus = { active: false, eligible: false },
+  weekendPromo: Seedance25P2WeekendPromoStatus = { active: false, eligible: false },
+): string {
   const promoPrice = (model: string, normal: number) => octoberPromoPrice(model, normal, promo);
   const line = (key: string, text: string) => modelAvailability.isEnabled(key) ? `• ${text}` : '';
   const videoLines = [
@@ -3497,7 +3506,7 @@ function hargaText(promo: OctoberPromoStatus = { active: false, eligible: false 
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
-    line('video_seedance25_p2', `Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(MODEL_PRICES.seedance25_p2)}`),
+    line('video_seedance25_p2', `Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
     line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V dari foto (30 detik, 480p) — ${formatRupiah(MODEL_PRICES.edanbot_seedance25_p3)}`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
     line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
@@ -3554,7 +3563,8 @@ function hargaText(promo: OctoberPromoStatus = { active: false, eligible: false 
   ].filter(Boolean).join('\n\n');
   return `💵 *Tarif per generate:*\n\n${sections}\n\n` +
     'Saldo hanya dipotong kalau hasilnya *berhasil terkirim*. Gagal = saldo balik.\n\n' +
-    'Ketik /topup untuk isi saldo · /saldo untuk cek.' + octoberPromoText(promo);
+    'Ketik /topup untuk isi saldo · /saldo untuk cek.' +
+    octoberPromoText(promo) + seedance25P2WeekendPromoText(weekendPromo);
 }
 
 function topupNominalKeyboard() {
@@ -3660,7 +3670,8 @@ async function reconcileTopupOrder(
       await bot.telegram.sendMessage(
         credited.telegramId,
         `✅ Pembayaran diterima!\n\n💰 Saldo +${formatRupiah(credited.amount)}\nSaldo sekarang: *${formatRupiah(credited.newSaldo)}*\n\nKetik /menu untuk mulai generate.` +
-          octoberPromoText(await octoberPromoStatus(db, credited.dbUserId)),
+          octoberPromoText(await octoberPromoStatus(db, credited.dbUserId)) +
+          seedance25P2WeekendPromoText(await seedance25P2WeekendPromoStatus(db, credited.dbUserId)),
         { parse_mode: 'Markdown' }
       ).catch(() => {});
     }
@@ -3836,7 +3847,13 @@ bot.use(async (ctx, next) => {
 
 const seedance25P2Bot = createSeedance25P2Bot({
   getSession, setSession,
-  price: () => MODEL_PRICES.seedance25_p2,
+  quote: async (dbUserId) => {
+    const promo = await seedance25P2WeekendPromoStatus(db, dbUserId);
+    return {
+      price: seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, promo),
+      notice: seedance25P2WeekendPromoText(promo),
+    };
+  },
   cooldown: getCooldownRemainingMs,
   download: async (fileId, maxBytes) => {
     const url = await bot.telegram.getFileLink(fileId);
@@ -3989,7 +4006,12 @@ bot.command('saldo', async (ctx) => {
 
 bot.command('harga', async (ctx) => {
   if (!await requireLogin(ctx)) return;
-  return ctx.reply(hargaText(await octoberPromoStatus(db, getSession(ctx.from.id).dbUserId!)), { parse_mode: 'Markdown' });
+  const dbUserId = getSession(ctx.from.id).dbUserId!;
+  const [promo, weekendPromo] = await Promise.all([
+    octoberPromoStatus(db, dbUserId),
+    seedance25P2WeekendPromoStatus(db, dbUserId),
+  ]);
+  return ctx.reply(hargaText(promo, weekendPromo), { parse_mode: 'Markdown' });
 });
 
 bot.command('endchat', async (ctx) => {
@@ -4062,7 +4084,8 @@ bot.command('topup', async (ctx) => {
   setSession(ctx.from.id, { mode: 'idle' });
   return ctx.reply(
     '💳 *Isi Saldo (QRIS)*\n\nPilih nominal top-up:' +
-      octoberPromoText(await octoberPromoStatus(db, getSession(ctx.from.id).dbUserId!)),
+      octoberPromoText(await octoberPromoStatus(db, getSession(ctx.from.id).dbUserId!)) +
+      seedance25P2WeekendPromoText(await seedance25P2WeekendPromoStatus(db, getSession(ctx.from.id).dbUserId!)),
     { parse_mode: 'Markdown', ...topupNominalKeyboard() }
   );
 });
@@ -5059,7 +5082,8 @@ bot.on('callback_query', async (ctx) => {
     setSession(userId, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
     return ctx.reply(
       '💳 *Isi Saldo (QRIS)*\n\nPilih nominal top-up:' +
-        octoberPromoText(await octoberPromoStatus(db, getSession(userId).dbUserId!)),
+        octoberPromoText(await octoberPromoStatus(db, getSession(userId).dbUserId!)) +
+        seedance25P2WeekendPromoText(await seedance25P2WeekendPromoStatus(db, getSession(userId).dbUserId!)),
       { parse_mode: 'Markdown', ...topupNominalKeyboard() }
     );
   }
@@ -5077,7 +5101,12 @@ bot.on('callback_query', async (ctx) => {
 
   if (data === 'menu_harga') {
     if (!await requireLogin(ctx)) return;
-    return ctx.reply(hargaText(await octoberPromoStatus(db, getSession(userId).dbUserId!)), { parse_mode: 'Markdown' });
+    const dbUserId = getSession(userId).dbUserId!;
+    const [promo, weekendPromo] = await Promise.all([
+      octoberPromoStatus(db, dbUserId),
+      seedance25P2WeekendPromoStatus(db, dbUserId),
+    ]);
+    return ctx.reply(hargaText(promo, weekendPromo), { parse_mode: 'Markdown' });
   }
 
   if (data === 'menu_referral') {
@@ -5145,7 +5174,13 @@ bot.on('callback_query', async (ctx) => {
   }
 
   if (data === 'menu_video' || data.startsWith('menu_video_family_')) {
-    const screen = buildVideoMenuScreen(data, videoModelRows());
+    const dbUserId = getSession(userId).dbUserId;
+    if (!dbUserId) return ctx.reply('Akun belum siap. Kirim /start lalu buka menu video lagi.');
+    const weekendPromo = await seedance25P2WeekendPromoStatus(db, dbUserId);
+    const seedanceP2Price = seedance25P2WeekendPromoPrice(
+      'seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo,
+    );
+    const screen = buildVideoMenuScreen(data, videoModelRows(seedanceP2Price));
     if (!screen) return ctx.reply('Menu model tidak ditemukan. Gunakan /menu untuk membuka daftar terbaru.');
     return ctx.editMessageText(screen.text, Markup.inlineKeyboard(screen.rows));
   }
@@ -11060,10 +11095,13 @@ async function runKlingP3(
 // ─── Background: Picsart Image-to-Video ───────────────────────────────────────
 
 async function runSeedance25P2(job: P2Job) {
-  // Keep P2's reference-only wizard and Rp8.500 tariff, but reuse P1's
+  // Keep P2's reference-only wizard and regular tariff, but reuse P1's
   // Picsart generation, mandatory upscale, delivery, and refund path.
   const { chatId, userId, dbUserId, statusMsgId, prompt, ratio, refs } = job;
-  const PRICE = MODEL_PRICES.seedance25_p2;
+  const weekendPromo = await seedance25P2WeekendPromoStatus(db, dbUserId);
+  const PRICE = seedance25P2WeekendPromoPrice(
+    'seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo,
+  );
   const imageUrls: string[] = [];
   const videoRefs: Seedance25ResolvedMedia[] = [];
   const audioRefs: Seedance25ResolvedMedia[] = [];

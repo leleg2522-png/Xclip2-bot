@@ -21,7 +21,7 @@ type State = { mode: string; dbUserId?: number; seedance25P2?: P2Draft };
 type Dependencies = {
   getSession(id: number): State;
   setSession(id: number, patch: { mode: P2Mode | 'idle'; seedance25P2?: P2Draft }): void;
-  price(): number;
+  quote(dbUserId: number): Promise<{ price: number; notice: string }>;
   cooldown(id: number): number;
   download(fileId: string, maxBytes: number): Promise<Buffer>;
   inspect(bytes: Buffer, kind: 'image' | 'video' | 'audio'): Promise<{ duration?: number }>;
@@ -41,13 +41,17 @@ export function createSeedance25P2Bot(deps: Dependencies) {
   async function callback(ctx: any, data: string) {
     const userId = ctx.from.id;
     if (data === 'mode_seedance25_p2') {
+      const dbUserId = deps.getSession(userId).dbUserId;
+      if (!dbUserId) return ctx.reply('Akun belum siap. Kirim /start lalu pilih model lagi.');
+      const quote = await deps.quote(dbUserId);
       const id = randomUUID();
       deps.setSession(userId, {
         mode: 's25p2_wait_ratio', seedance25P2: { id, refs: [], pending: [] },
       });
       return ctx.editMessageText(
         `${SEEDANCE25_P2.label} · 30 detik · 1080p melalui upscale\n` +
-        `Harga Rp${deps.price().toLocaleString('id-ID')} per video. Pilih rasio:`,
+        `Harga Rp${quote.price.toLocaleString('id-ID')} per video.` +
+        `${quote.notice ? `\n\n${quote.notice.replace(/\*/g, '')}` : ''}\nPilih rasio:`,
         Markup.inlineKeyboard(SEEDANCE25_P2.ratios.map(r =>
           [Markup.button.callback(r, `s25p2_ratio_${r.replace(':', '')}:${id}`)])),
       );

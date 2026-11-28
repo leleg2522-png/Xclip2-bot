@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import { execFileSync } from 'node:child_process';
 import { inspectSeedance25Media } from '../src/seedance25-media';
 import { createSeedance25P2Bot } from '../src/seedance25-edan-bot';
+import { seedance25P2WeekendPromoPrice } from '../src/seedance25-weekend-promo';
 import {
   SEEDANCE25_P2, generateSeedance25P2, seedance25P2Request, validateP2References,
   type P2ProviderDeps, type P2Reference,
@@ -97,6 +98,7 @@ function uiHarness() {
   const sessions = new Map<number, any>([[1, { mode: 'idle', dbUserId: 77 }], [2, { mode: 'idle', dbUserId: 88 }]]);
   const jobs: any[] = [], replies: string[] = [], downloads: number[] = [];
   let bytes = Buffer.from('file'), duration = 15.104, gate = Promise.resolve(), badFile = false;
+  let quote = { price: 6500, notice: 'Promo weekend: harga khusus.' };
   const context = vm.createContext({
     sessions, generating: new Map(), MAX_PARALLEL_GENERATIONS_PER_USER: 3,
     GENERATION_DRAFT_MODES: new Set(['s25p2_wait_ratio', 's25p2_wait_media', 's25p2_wait_prompt']),
@@ -107,7 +109,8 @@ function uiHarness() {
     vm.runInContext(fn(name), context);
   }
   const ui = createSeedance25P2Bot({
-    getSession: context.getSession, setSession: context.setSession, price: () => 8500, cooldown: () => 0,
+    getSession: context.getSession, setSession: context.setSession,
+    quote: async (dbUserId) => { assert.equal(dbUserId, 77); return quote; }, cooldown: () => 0,
     download: async (_id, max) => { downloads.push(max); await gate; if (badFile) throw Error('private URL'); return bytes; },
     inspect: async (_bytes, kind) => kind === 'video' ? { duration } : {},
     run: async job => { jobs.push(job); },
@@ -142,6 +145,7 @@ function uiHarness() {
     callback: (data: string, userId = 1) => update(undefined, data, userId),
     message: (message: any, userId = 1) => update(message, undefined, userId),
     body: (b: Buffer) => { bytes = b; },
+    quote: (value: { price: number; notice: string }) => { quote = value; },
     duration: (d: number) => { duration = d; },
     bad: () => { badFile = true; },
     block: () => { let release!: () => void; gate = new Promise<void>(r => { release = r; }); return release; },
@@ -152,7 +156,8 @@ function uiHarness() {
 
 async function uiTests() {
   const h = uiHarness(); await h.start();
-  assert.match(h.replies.join(' '), /8\.500/);
+  assert.match(h.replies.join(' '), /6\.500/);
+  assert.match(h.replies.join(' '), /Promo weekend: harga khusus/);
   const draftId = h.token();
   await h.callback('mode_oneover_seedance25'); // Actual shared reservation blocks switching mid-draft.
   assert.equal(h.token(), draftId);
@@ -203,9 +208,13 @@ async function uiTests() {
 async function billingTests() {
   const calls: any[][] = [], replies: string[] = [];
   let linkFailure = false;
+  let weekendPromo = { active: true, eligible: true };
   const context = vm.createContext({
     ...referenceLabels, SEEDANCE25_P2, validateP2References, validateSeedance25Prompt,
     MODEL_PRICES: { seedance25_p2: 8500 },
+    db: {},
+    seedance25P2WeekendPromoStatus: async () => weekendPromo,
+    seedance25P2WeekendPromoPrice,
     retryTelegramFileRead: async (read: () => Promise<any>) => read(),
     runPicsartSeedance25: async (...args: any[]) => { calls.push(args); },
     bot: { telegram: {
@@ -232,21 +241,29 @@ async function billingTests() {
     url: 'https://telegram.example.test/video', mime: 'video/mp4', duration: 15.104,
   }]);
   assert.deepEqual(JSON.parse(JSON.stringify(args[8])), []);
-  assert.equal(args[9], 8500, 'P2 uses its updated charge on the P1 provider route');
+  assert.equal(args[9], 6500, 'Eligible accounts get the weekend P2 price on the P1 provider route');
   assert.equal(args[10], 'Seedance 2.5 P2');
+
+  weekendPromo = { active: true, eligible: false };
+  await context.runSeedance25P2({
+    chatId: 1, userId: 1, dbUserId: 77, statusMsgId: 9,
+    prompt: 'move', ratio: '16:9', refs,
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1][9], 8500, 'Ineligible accounts retain the regular P2 price');
 
   await context.runSeedance25P2({
     chatId: 1, userId: 1, dbUserId: 77, statusMsgId: 9,
     prompt: 'move', ratio: '16:9', refs: [],
   });
-  assert.equal(calls.length, 1, 'invalid references must not reach the paid P1 runner');
+  assert.equal(calls.length, 2, 'invalid references must not reach the paid P1 runner');
   assert.match(replies.join(' '), /Saldo tidak dipotong/);
   linkFailure = true;
   await context.runSeedance25P2({
     chatId: 1, userId: 1, dbUserId: 77, statusMsgId: 9,
     prompt: 'move', ratio: '16:9', refs,
   });
-  assert.equal(calls.length, 1, 'Telegram download-link failures must happen before charge');
+  assert.equal(calls.length, 2, 'Telegram download-link failures must happen before charge');
   const runner = fn('runSeedance25P2');
   assert.match(runner, /runPicsartSeedance25/);
   assert.doesNotMatch(runner, /generateSeedance25P2|edanbot|720p|upscaleGeneratedVideo/);
@@ -321,6 +338,6 @@ async function adapterTests() {
 
 async function main() {
   await providerTests(); await uiTests(); await tenPlusTenTests(); await billingTests(); await adapterTests();
-  console.log('PASS Seedance 2.5 P2: mixed references/TXT, Picsart P1 route, Rp8500/30s, mandatory 1080p finishing and full refunds.');
+  console.log('PASS Seedance 2.5 P2: mixed references/TXT, Picsart route, regular Rp8500 / promo Rp6500, 1080p finishing and full refunds.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

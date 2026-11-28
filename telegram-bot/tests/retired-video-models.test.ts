@@ -7,6 +7,7 @@ import { BUDGET_VIDEO_MODELS } from '../src/budget-video-api';
 import { GENJUTSU_PRICES } from '../src/genjutsu';
 import { isRetiredVideoCallback, retiredVideoModelsGuard } from '../src/retired-video-models';
 import { MODEL_CONTROL_ITEMS } from '../src/model-availability';
+import { seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText } from '../src/seedance25-weekend-promo';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
 assert(source.indexOf('bot.use(retiredVideoModelsGuard(') < source.indexOf('bot.start('));
@@ -21,6 +22,7 @@ const prices = vm.createContext({
   MODEL_PRICES: new Proxy({}, { get: () => 1000 }),
   formatRupiah: (n: number) => `Rp${n}`, octoberPromoText: () => '',
   octoberPromoPrice: (_model: string, price: number, _status: unknown) => price,
+  seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText,
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   KLING_P4: { label: 'Kling P4' },
   ALRIZ_KLING_P5: { label: 'Kling P5' },
