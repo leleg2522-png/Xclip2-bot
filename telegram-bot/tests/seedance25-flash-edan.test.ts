@@ -12,13 +12,15 @@ assert(declaration, 'runSeedance25P3I2v exists');
 const calls: any[][] = [];
 const errors: string[] = [];
 const context = vm.createContext({
-  SEEDANCE25_P3_I2V_MAX_IMAGES: 9,
+  SEEDANCE25_P3_I2V_MAX_IMAGES: 10,
+  SEEDANCE25_P2: { maxVideos: 10, maxAudios: 10 },
+  SEEDANCE25_MAX_REFERENCE_SECONDS: 30,
   SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
   SEEDANCE25_RATIOS: ['16:9', '9:16'],
   MODEL_PRICES: { seedance25_p3_i2v: 9999 },
   validateSeedanceImageMentions: (prompt: string, count: number) => {
-    assert.equal(prompt, 'Animate the subject in @1.');
-    assert.equal(count, 2);
+    if (count > 0) assert.equal(prompt, 'Animate the subject in @1.');
+    else assert.equal(prompt, 'Use the audio reference.');
   },
   retryTelegramFileRead: async (read: () => Promise<unknown>) => read(),
   bot: { telegram: {
@@ -33,7 +35,12 @@ vm.runInContext(ts.transpile(declaration.getText(ast), {
 }), context);
 
 async function main() {
-  await context.runSeedance25P3I2v(1, 2, 3, 4, 'Animate the subject in @1.', ['photo-1', 'photo-2'], '9:16');
+  const videoFiles = [{ fileId: 'video-1', mime: 'video/mp4', duration: 6 }];
+  const audioFiles = [{ fileId: 'audio-1', mime: 'audio/ogg', duration: 4 }];
+  await context.runSeedance25P3I2v(
+    1, 2, 3, 4, 'Animate the subject in @1.',
+    ['photo-1', 'photo-2'], videoFiles, audioFiles, '9:16',
+  );
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].slice(0, 5), [1, 2, 3, 4, 'Animate the subject in @1.']);
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0][5])), [
@@ -47,14 +54,29 @@ async function main() {
     audio: true,
     ratio: '9:16',
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][7])), []);
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][8])), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][7])), [
+    { url: 'https://telegram.example/video-1', mime: 'video/mp4', duration: 6 },
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][8])), [
+    { url: 'https://telegram.example/audio-1', mime: 'audio/ogg', duration: 4 },
+  ]);
   assert.equal(calls[0][9], 9999);
   assert.equal(calls[0][10], 'Seedance 2.5 P3 I2V');
   assert.deepEqual(errors, []);
 
-  await context.runSeedance25P3I2v(1, 2, 3, 4, 'bad', [], '4:3');
-  assert.equal(calls.length, 1, 'invalid references must not reach the paid Picsart route');
+  await context.runSeedance25P3I2v(
+    1, 2, 3, 4, 'Use the audio reference.', [],
+    [], [{ fileId: 'audio-only', mime: 'audio/ogg', duration: 8 }], '16:9',
+  );
+  assert.equal(calls.length, 2, 'P3 accepts P2-style audio-only references');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1][5])), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1][7])), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1][8])), [
+    { url: 'https://telegram.example/audio-only', mime: 'audio/ogg', duration: 8 },
+  ]);
+
+  await context.runSeedance25P3I2v(1, 2, 3, 4, 'bad', [], [], [], '4:3');
+  assert.equal(calls.length, 2, 'invalid references must not reach the paid Picsart route');
   assert.match(errors.join(' '), /Saldo tidak dipotong/);
 
   assert.match(source, /seedance25_p3_i2v: 9999/);
@@ -66,7 +88,7 @@ async function main() {
   assert.match(source, /mode_posbot_s25_i2v\s*:\s*'seedance25_flash'/);
   assert.match(source, /MODEL_PRICES\.posbot_seedance25\)\}`, 'mode_posbot_s25_r2v'/);
   assert.doesNotMatch(source, /runEdanbotSeedance25Flash|edanbot_seedance25_p3/);
-  console.log('Seedance 2.5 P3 I2V uses Picsart plus mandatory 1080p finishing at Rp9.999; R2V route is unchanged.');
+  console.log('Seedance 2.5 P3 I2V routes image, video and audio references through Picsart and 1080p finishing at Rp9.999.');
 }
 
 main().catch(error => {

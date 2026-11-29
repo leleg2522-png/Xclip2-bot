@@ -483,6 +483,7 @@ async function checkFlashMediaIntake() {
     'async function handleSeedance25Reference(',
   );
   const replies: string[] = [];
+  let inspectedVideoDuration = 4;
   let session: any = {
     mode: 'seedance25_flash_wait_media',
     seedance25FlashDraftId: 'draft-1',
@@ -497,6 +498,8 @@ async function checkFlashMediaIntake() {
     SEEDANCE25_MAX_REFERENCE_SECONDS: 30,
     SEEDANCE25_MAX_VIDEOS: 10,
     SEEDANCE25_MAX_AUDIOS: 10,
+    SEEDANCE25_P3_I2V_MAX_IMAGES: 10,
+    SEEDANCE25_P2: { maxVideos: 10, maxAudios: 10 },
     picsart: {
       SEEDANCE25_FLASH_MAX_IMAGES: 10,
       SEEDANCE25_FLASH_MAX_VIDEOS: 5,
@@ -505,9 +508,10 @@ async function checkFlashMediaIntake() {
     getSession: () => session,
     setSession: (_userId: number, patch: any) => { session = { ...session, ...patch }; },
     seedance25FlashInputKeyboard: () => ({ keyboard: true }),
+    seedance25P3I2vInputKeyboard: () => ({ keyboard: true, p3: true }),
     retryTelegramFileRead: async (read: () => Promise<any>) => read(),
     telegramHttp: { get: async () => ({ data: Buffer.from('valid-test-media') }) },
-    inspectSeedance25Media: async (_buffer: Buffer, kind: string) => kind === 'video' ? 4 : 3,
+    inspectSeedance25Media: async (_buffer: Buffer, kind: string) => kind === 'video' ? inspectedVideoDuration : 3,
     seedanceAudioMime: () => 'audio/ogg',
   });
   vm.runInContext(compile(handlers), context);
@@ -543,6 +547,36 @@ async function checkFlashMediaIntake() {
     file_id: 'video-6', file_size: 2048, mime_type: 'video/mp4', duration: 1,
   });
   assert(replies.some(text => text.includes('Maksimal 5 referensi video')));
+
+  inspectedVideoDuration = 1;
+  session = {
+    mode: 'seedance25_flash_wait_media',
+    seedance25FlashDraftId: 'p3-draft',
+    seedance25FlashProvider: 'p3_i2v',
+    seedance25Ratio: '16:9',
+    seedance25FlashImageFileIds: [],
+    seedance25FlashVideos: [],
+    seedance25FlashAudios: [],
+    seedance25FlashPendingUploads: 0,
+  };
+  for (let i = 0; i < 10; i++) {
+    await context.handleSeedance25FlashMedia(ctx, 'video', {
+      file_id: `p3-video-${i}`, file_size: 2048, mime_type: 'video/mp4', duration: 1,
+    });
+    await context.handleSeedance25FlashMedia(ctx, 'audio', {
+      file_id: `p3-audio-${i}`, file_size: 2048, mime_type: 'audio/ogg', duration: 3,
+    });
+  }
+  assert.equal(session.seedance25FlashVideos.length, 10);
+  assert.equal(session.seedance25FlashAudios.length, 10);
+  await context.handleSeedance25FlashMedia(ctx, 'video', {
+    file_id: 'p3-video-11', file_size: 2048, mime_type: 'video/mp4', duration: 1,
+  });
+  await context.handleSeedance25FlashMedia(ctx, 'audio', {
+    file_id: 'p3-audio-11', file_size: 2048, mime_type: 'audio/ogg', duration: 3,
+  });
+  assert(replies.some(text => text.includes('Maksimal 10 referensi video')));
+  assert(replies.some(text => text.includes('Maksimal 10 referensi audio')));
 }
 
 async function checkFlashContinuationDraftGuard() {
