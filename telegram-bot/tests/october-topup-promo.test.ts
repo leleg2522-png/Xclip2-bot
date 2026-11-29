@@ -32,14 +32,14 @@ function functionCode(name: string): string {
 
 const active = { active: true, eligible: true };
 const prices = {
-  heygen: 2500, picsart_minimax_h3: 4000, kling_21_pro: 3500,
+  heygen: 2500, picsart_minimax_h3: 4000, kling_21_pro: 1999,
   picsart_seedance_2_mini: 3500, picsart_i2v: 3000,
 };
 
 async function testBilling(model: string, eligible: boolean, insufficient = false) {
   const charges: number[] = [], refunds: number[] = [];
   let released = 0, downloads = 0;
-  const normal = model === 'heygen' ? 2500 : model === 'minimax_h3' ? 4000
+  const normal = model === 'kling_v21_pro' ? 1999 : model === 'heygen' ? 2500 : model === 'minimax_h3' ? 4000
     : model === 'pixverse_v6' ? 3000 : 3500;
   const expected = eligible ? 1500 : normal;
   const context = vm.createContext({
@@ -200,7 +200,7 @@ async function main() {
   assert.match(promoTable, /Genjutsu 30 detik .*— Rp8\.000/);
   for (const label of ['Kling 2.1 Pro', 'Heygen Video', 'PixVerse v6', 'MiniMax H3', 'Seedance 2.0 Mini'])
     assert.ok(promoTable.split('\n').some((line: string) => line.startsWith(`• ${label} `) && line.includes('Rp1.500')), label);
-  assert.match(priceTableContext.hargaText({ active: true, eligible: false }), /Kling 2\.1 Pro \(10 detik\) — Rp3\.500/);
+  assert.match(priceTableContext.hargaText({ active: true, eligible: false }), /Kling 2\.1 Pro \(10 detik\) — Rp1\.999/);
   assert.match(priceTableContext.hargaText({ active: false, eligible: false }), /MiniMax H3 \(15 detik · hingga 1K\) — Rp4\.000/);
   assert.match(priceTableContext.hargaText(active, { active: true, eligible: true }),
     /Seedance 2\.5 P2 .* — Rp6\.500/);
