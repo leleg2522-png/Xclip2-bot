@@ -16,7 +16,7 @@ const imageMedia = { buffer: Buffer.from('image'), name: 'character.png', mime: 
 const videoMedia = { buffer: Buffer.from('video'), name: 'driver.mp4', mime: 'video/mp4' };
 
 const request = klingMotionEdanRequest('follow the reference', image, video, 14.3);
-assert.equal(request.model, 'kling-motion-26-pro');
+assert.equal(request.model, 'kling-motion-26-pro--secondary');
 assert.match(request.request_id, /^[\da-f-]{36}$/i);
 assert.deepEqual(request.fields, {
   prompt: 'follow the reference',
@@ -48,7 +48,7 @@ async function providerTests() {
     },
     submit: async (_cookie, body) => {
       state.submits++;
-      assert.equal(body.model, 'kling-motion-26-pro');
+      assert.equal(body.model, 'kling-motion-26-pro--secondary');
       assert.equal(body.fields.reference_video_duration, 14.3);
       return 'accepted-job';
     },

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 export const KLING_MOTION_EDAN = {
-  model: 'kling-motion-26-pro',
+  model: 'kling-motion-26-pro--secondary',
   minReferenceSeconds: 3,
   maxReferenceSeconds: 30,
 } as const;

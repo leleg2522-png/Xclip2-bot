@@ -1,23 +1,24 @@
 ---
 name: Kling Motion package routing and Edanbot
-description: P1/P2/P3 use Picsart Motion Control; P4/P5 remain Alriz-native.
+description: P2/P3 use Edanbot Kling Motion 2.6 Pro; P1 stays Picsart and P4/P5 stay Alriz.
 ---
 
 # Current Kling Motion routing
 
-P1/P2/P3 use Picsart Motion Control (`v26`). P1 remains limited to 16-second
-reference videos; P2/P3 accept up to 30 seconds and retain their separate public
-labels and Rp4,000 prices. P4/P5 use Alriz `mc-kling-2.6-pro` and the same
-database key pool; keep the customer-facing P5 name **Kling MC V3 Pro P5**.
-P4/P5 deliver the native Alriz result directly without Renderful finishing.
+P1 uses Picsart Motion Control (`v26`) and remains limited to 16-second
+reference videos. P2/P3 use Edanbot's `kling-motion-26-pro--secondary` model,
+accept up to 30-second references, and retain their separate public labels and
+Rp4,000 prices. P4/P5 use Alriz `mc-kling-2.6-pro` and the same database key
+pool; keep the customer-facing P5 name **Kling MC V3 Pro P5**. P4/P5 deliver
+the native Alriz result directly without Renderful finishing.
 
-**Why:** The owner explicitly asked to return P2/P3 to Picsart on 2026-11-26,
-superseding the earlier Edanbot route.
+**Why:** The user requested moving P2/P3 to Edanbot. The supplied HAR shows a
+successful Kling Motion 2.6 Pro [S8] job with this exact model key.
 
-**How to apply:** Keep P2/P3 on Picsart's shared Motion Control flow with the
-30-second cap, separate labels/prices, and existing full-refund behavior. Do
-not change P1 or P4/P5 while editing P2/P3. Keep Xclip Motion's separate
-finishing policy unchanged.
+**How to apply:** Keep P2/P3 on the shared Edanbot Motion Control flow with the
+30-second cap, separate labels/prices, and existing full-refund/no-replay
+behavior. Do not change P1 or P4/P5 while editing P2/P3. Keep Xclip Motion's
+separate finishing policy unchanged.
 
 ## Alriz credential management
 
@@ -65,15 +66,16 @@ from a mocked generation test or replay an already accepted paid job to check.
 
 **Hard rule:** never let any user-facing string (reply/caption/error/filename) leak `edanbot`/`roboneo`/`wavespeed`/`openart`/`meitu`/`meitudata`, and never send the raw `result_url` as a link — always re-upload bytes.
 
-Edanbot serves separate Kling v3 Pro image-to-video and Seedance flows. Kling
-Motion P2/P3 use Picsart, not Edanbot.
+Edanbot serves Kling Motion P2/P3, a separate Kling v3 Pro image-to-video
+product, and Seedance flows. Kling Motion P1 remains on Picsart; P4/P5 remain
+on Alriz.
 
-**Why:** Similar product names do not imply a shared provider contract, and the
-owner has explicitly returned Motion P2/P3 to Picsart.
+**Why:** Similar product names do not imply a shared provider contract; the
+uploaded HAR confirms a distinct Edanbot Kling Motion model and input contract.
 
 **How to apply:** Keep Edanbot cookie-pool and direct no-proxy handling for
 Edanbot-backed products, with separate request builders and model identifiers.
-Do not route Kling Motion P2/P3 through the Edanbot Motion contract.
+Use the verified Edanbot Motion contract for P2/P3 without rerouting P1/P4/P5.
 
 ## Edanbot API flow
 - Auth: `EDANBOT_COOKIE` secret. It is the value of a Flask **signed** `session=` cookie. Normalize: prepend `session=` if missing (users often paste only the value → 401 without the prefix).

@@ -126,7 +126,7 @@ const BRIDGE_PUBLIC_URL = (process.env.BRIDGE_PUBLIC_URL
 
 if (!BOT_TOKEN) throw new Error('TELEGRAM_BOT_TOKEN is required');
 if (!DATABASE_URL) throw new Error('RAILWAY_DATABASE_URL is required');
-if (!RENDERFUL_API_KEY) console.warn('⚠️ RENDERFUL_API_KEY tidak diset — backend Renderful nonaktif (Kling MC P1/P2/P3 memakai Picsart).');
+if (!RENDERFUL_API_KEY) console.warn('⚠️ RENDERFUL_API_KEY tidak diset — backend Renderful nonaktif (Kling MC P1 memakai Picsart).');
 if (!SNAPGEN_API_KEY) console.warn('⚠️ SNAPGEN_API_KEY tidak diset — backend SnapGen nonaktif (Veo 3.1 Fast/Lite dan Banana Pro/2/Lite).');
 
 // Decodo rotating proxy — set DECODO_PROXY_URL=http://user:pass@gate.decodo.com:port
@@ -347,7 +347,7 @@ function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration: Kling4D
 
 // Batas durasi video referensi Kling Motion Control (detik).
 const KLING_MAX_REF_SECONDS = 16;
-// P2/P3 share Picsart's Motion Control backend and accept reference clips up to 30s.
+// P2/P3 use Edanbot Motion Control and accept reference clips up to 30s.
 const KLING_P2_P3_MAX_REF_SECONDS = 30;
 
 // Deskripsi error yang tahan banting untuk logging/notif admin: message kosong,
@@ -11035,7 +11035,8 @@ async function runKlingMotionEdan(
   }
 }
 
-// P2/P3 share P1's Picsart Motion Control backend but keep separate prices and labels.
+// P2/P3 share Edanbot's Kling Motion 2.6 Pro backend while keeping separate
+// customer-facing names and the existing package prices.
 async function runKlingP2(
   chatId: number,
   userId: number,
@@ -11046,19 +11047,18 @@ async function runKlingP2(
   videoDuration: number | undefined,
   prompt: string = ''
 ) {
-  return runKlingMotionControl(
+  return runKlingMotionEdan(
     chatId,
     userId,
     dbUserId,
     statusMsgId,
-    videoFileId,
     characterUrl,
+    videoFileId,
     prompt,
     {
       label: 'Kling MC V3 PRO P2',
       price: MODEL_PRICES.kling_p2,
       icon: '🎭',
-      maxReferenceSeconds: KLING_P2_P3_MAX_REF_SECONDS,
     },
     videoDuration,
   );
@@ -11074,19 +11074,18 @@ async function runKlingP3(
   videoDuration: number | undefined,
   prompt: string = ''
 ) {
-  return runKlingMotionControl(
+  return runKlingMotionEdan(
     chatId,
     userId,
     dbUserId,
     statusMsgId,
-    videoFileId,
     characterUrl,
+    videoFileId,
     prompt,
     {
       label: 'Kling MC V3.0 PRO P3',
       price: MODEL_PRICES.kling_p3,
       icon: '🎭',
-      maxReferenceSeconds: KLING_P2_P3_MAX_REF_SECONDS,
     },
     videoDuration,
   );
