@@ -11881,7 +11881,7 @@ async function runPicsartSeedance25Flash(
     );
     if (!finalVideo.upscaled || !finalVideo.url) throw Error('SEEDANCE25_FLASH_1080_FINISH_FAILED');
     let deliveryUrl = finalVideo.url;
-    let audioLabel = references.taskType === 'edit' || references.audios.length ? 'audio aktif' : 'tanpa audio';
+    let audioLabel = 'audio aktif';
     if (sourceAudioVideo) {
       const response = await telegramHttp.get(finalVideo.url, {
         responseType: 'arraybuffer', timeout: 300_000, maxContentLength: 250 * 1024 * 1024,

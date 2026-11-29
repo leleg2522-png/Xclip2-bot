@@ -2326,7 +2326,7 @@ export async function generateSeedance25Flash(
     }
     const aspectRatio = taskType === 'edit' ? 'adaptive' : SEEDANCE25_FLASH_RATIO;
     const duration = taskType === 'edit' ? -1 : SEEDANCE25_FLASH_DURATION_SECONDS;
-    const generateAudio = input.generateAudio ?? (taskType === 'edit' || audioUrls.length > 0);
+    const generateAudio = input.generateAudio ?? true;
     const params = {
       prompt,
       resolution: SEEDANCE25_FLASH_RESOLUTION,

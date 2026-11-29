@@ -131,7 +131,7 @@ async function checkSuccessfulContract() {
   assert.equal(h.calls.posts[0].body.params.params.duration, 30);
   assert.equal(h.calls.posts[0].body.params.params.resolution, '480p');
   assert.equal(h.calls.posts[0].body.params.params.aspectRatio, '16:9');
-  assert.equal(h.calls.posts[0].body.params.params.generateAudio, false);
+  assert.equal(h.calls.posts[0].body.params.params.generateAudio, true);
   assert.equal(h.calls.posts[0].body.params.params.omniReferenceTaskType, 'auto');
   assert.equal(h.calls.posts[1].url, 'https://picsart.test/gw-v2/workflows/v1/models/submit');
   assert.equal(h.calls.posts[1].body.params.options.drive.folder.path, 'AI Playground');
@@ -160,6 +160,7 @@ async function checkDocumentedReferenceSubtasks() {
       assert.equal(request.body.params.model, 'seedance-2.5-flash');
       const params = request.body.params.params;
       assert.equal(params.omniReferenceTaskType, 'reference');
+      assert.equal(params.generateAudio, true, 'Flash reference videos should request generated audio');
       assert.equal(params.duration, 30);
       assert.equal(params.aspectRatio, '16:9');
       assert.equal(params.resolution, '480p');
@@ -171,6 +172,7 @@ async function checkDocumentedReferenceSubtasks() {
   const reference = harness();
   await reference.generate('New scene', { images: [image], videos: [video], taskType: 'reference' });
   assert.equal(reference.calls.posts[0].body.params.params.duration, 30);
+  assert.equal(reference.calls.posts[0].body.params.params.generateAudio, true);
   assert.equal(reference.calls.posts[0].body.params.params.omniReferenceTaskType, 'reference');
 
   for (const duration of [0, 3.999, 30.01, NaN, Infinity]) {
@@ -404,7 +406,7 @@ async function checkBotBillingDeliveryAndRefund() {
   assert.equal(providerCalls, 1);
   assert.equal(deliveries.length, 1);
   assert.equal(providerInput.taskType, 'edit');
-  assert.equal(providerInput.generateAudio, undefined, 'Ordinary Flash keeps its existing audio settings');
+  assert.equal(providerInput.generateAudio, undefined, 'Ordinary Flash lets the provider enable generated audio by default');
   assert.equal(deliveries[0][1], 'https://result.test/video-1080.mp4');
   assert.match(deliveries[0][2], /edit · durasi mengikuti video sumber · 1080p · audio aktif/);
   assert.doesNotMatch(deliveries[0][2], /upscal|renderful|480p|native/i);
@@ -436,7 +438,7 @@ async function checkBotBillingDeliveryAndRefund() {
   });
   assert.equal(deliveries.length, 2, 'Failed delivery does not retry with the native source');
   assert.equal(deliveries[1][1], 'https://result.test/video-1080.mp4');
-  assert.match(deliveries[1][2], /30 detik · 16:9 · 1080p/);
+  assert.match(deliveries[1][2], /30 detik · 16:9 · 1080p · audio aktif/);
   assert.deepEqual(refunds, [6000, 6000, 6000], 'Failed final delivery also refunds');
   assert.deepEqual(releases, [3, 3, 3, 3]);
   const callsBeforeProviderFailure = finishingCalls;

@@ -38,3 +38,9 @@ The customer flow accepts optional image, video, and audio references (including
 **Why:** The user explicitly requested “hasil nya di upscale ke renderfull ai dan tulisan di bot jadi 1080p”. This supersedes Flash's earlier direct-native-delivery requirement, not its provider, duration rules, or Rp6,000 price.
 
 **How to apply:** Require a successful finishing pass before sending any Flash result. Do not deliver native 480p as a fallback; refund the full price if finishing or delivery fails. Reuse the existing Renderful key pool and never repeat the original generation after a finishing failure.
+
+The bot should request generated audio by default for ordinary Seedance 2.5 Flash text-to-video and reference-to-video jobs, including image-only I2V. Genjutsu remains separate: it disables generated audio and restores the source video's audio.
+
+**Why:** The user clarified that the missing audio is in the generated video output, including text-to-video and image-to-video, rather than the ability to upload audio references.
+
+**How to apply:** Keep `generateAudio` enabled by default for ordinary Flash generation and describe the result as audio-enabled. Do not change Genjutsu's source-audio restoration behavior. A request flag is not proof that the delivered video contains audible sound; verify with an authorized live result before claiming that.
