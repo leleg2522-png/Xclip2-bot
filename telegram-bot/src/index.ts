@@ -95,7 +95,6 @@ import {
 } from './kling4-pro-prompt';
 import { generateKlingV3Pro, KLING_V3_PRO } from './kling-v3-pro-edan';
 import { generateKlingMotionEdan, KLING_MOTION_EDAN } from './kling-motion-edan';
-import { generateSeedance25FlashEdan, SEEDANCE25_FLASH_EDAN } from './seedance25-flash-edan';
 import { PgDramaStore } from './microdrama-store';
 import { registerMicrodrama } from './microdrama-bot';
 import { DeapiKeyPool } from './deapi-key-pool';
@@ -273,7 +272,7 @@ const MODEL_PRICES = {
   kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Picsart Motion Control)
   kling_p2: 4000,      // Kling MC V3 PRO P2 (Picsart Motion Control)
   seedance25_p2: 8500, // Seedance 2.5 P2: Picsart P1 route with mandatory 1080p finishing.
-  edanbot_seedance25_p3: 6500, // Public Seedance 2.5 P3 I2V via Edanbot; native 480p, 30s.
+  seedance25_p3_i2v: 9999, // Seedance 2.5 P3 I2V: Picsart native 480p with mandatory 1080p finishing.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
   kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz native)
   kling_v3_standard: 2500, // Kling MC V3 Pro P5 (Alriz native)
@@ -349,6 +348,8 @@ function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration: Kling4D
 const KLING_MAX_REF_SECONDS = 16;
 // P2/P3 use Edanbot Motion Control and accept reference clips up to 30s.
 const KLING_P2_P3_MAX_REF_SECONDS = 30;
+const SEEDANCE25_P3_I2V_LABEL = 'Seedance 2.5 P3 I2V';
+const SEEDANCE25_P3_I2V_MAX_IMAGES = 10;
 
 // Deskripsi error yang tahan banting untuk logging/notif admin: message kosong,
 // axios error (status + body), atau nilai non-Error tetap menghasilkan info berguna.
@@ -2098,7 +2099,7 @@ interface Session {
   seedance25Settings?: Seedance25Settings;
   seedance25Step?: 'mode' | 'audio' | 'ratio' | 'media' | 'prompt';
   seedance25FlashDraftId?: string;
-  seedance25FlashProvider?: 'picsart' | 'edanbot';
+  seedance25FlashProvider?: 'picsart' | 'p3_i2v';
   seedance25FlashImageFileIds?: string[];
   seedance25FlashVideos?: Seedance25Media[];
   seedance25FlashAudios?: Seedance25Media[];
@@ -2883,7 +2884,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · 30 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`Genjutsu · 15s ${formatRupiah(GENJUTSU_PRICES[15])} · 30s ${formatRupiah(GENJUTSU_PRICES[30])}`, 'mode_genjutsu')],
     [Markup.button.callback(`Seedance 2.5 P2 · Gambar / Video / Audio · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
-    [Markup.button.callback(`Seedance 2.5 P3 · I2V · 30 detik · 480p · ${formatRupiah(MODEL_PRICES.edanbot_seedance25_p3)}`, 'mode_posbot_s25_i2v')],
+    [Markup.button.callback(`${SEEDANCE25_P3_I2V_LABEL} · 30 detik · 1080p · ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}`, 'mode_posbot_s25_i2v')],
     [Markup.button.callback(`Seedance 2.5 P3 · R2V · 30 detik · ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`, 'mode_posbot_s25_r2v')],
     [Markup.button.callback('🌌 Grok Imagine Video', 'mode_pi2v_grok_imagine')],
     [Markup.button.callback('🎬 Creatify Boreal • 20 detik • 1080p', 'mode_pi2v_creatify_boreal')],
@@ -3507,7 +3508,7 @@ function hargaText(
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
     line('video_seedance25_p2', `Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
-    line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V dari foto (30 detik, 480p) — ${formatRupiah(MODEL_PRICES.edanbot_seedance25_p3)}`),
+    line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V dari foto (30 detik, 1080p melalui upscale) — ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
     line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
     line('video_creatify', `Creatify Boreal (20 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_creatify_boreal)}`),
@@ -5786,10 +5787,10 @@ bot.on('callback_query', async (ctx) => {
 
   if (data === 'mode_seedance25_flash' || data === 'mode_seedance25_flash_edanbot'
     || data === 'mode_posbot_s25_i2v') {
-    const edanbotFlash = data !== 'mode_seedance25_flash';
+    const p3I2v = data !== 'mode_seedance25_flash';
     setSession(userId, {
       mode: 'seedance25_flash_wait_media',
-      seedance25FlashProvider: edanbotFlash ? 'edanbot' : 'picsart',
+      seedance25FlashProvider: p3I2v ? 'p3_i2v' : 'picsart',
       oneoverImageUrl: undefined,
       seedance25ImageFileIds: undefined,
       seedance25Videos: undefined,
@@ -5807,11 +5808,12 @@ bot.on('callback_query', async (ctx) => {
       seedance25FlashPendingUploads: 0,
     });
     return ctx.editMessageText(
-      edanbotFlash
-        ? `⚡ *${SEEDANCE25_FLASH_EDAN.label}*\n\n` +
-          `Video *30 detik* • *480p* • *16:9* · ${formatRupiah(MODEL_PRICES.edanbot_seedance25_p3)} per video\n` +
-          `Kirim 1–${SEEDANCE25_FLASH_EDAN.maxImages} gambar referensi (maksimal 19MB per gambar, 100MB total), ` +
-          'lalu tekan tombol lanjut ke prompt.\n\nJika proses gagal, saldo dikembalikan.'
+      p3I2v
+        ? `⚡ *${SEEDANCE25_P3_I2V_LABEL}*\n\n` +
+          `Video *30 detik* • *1080p melalui upscale* • *pilih rasio* · ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)} per video\n` +
+          `Pilih rasio, lalu kirim 1–${SEEDANCE25_P3_I2V_MAX_IMAGES} gambar referensi ` +
+          '(maksimal 19MB per gambar, 100MB total). Setelah selesai, lanjutkan ke prompt teks atau file TXT UTF-8.\n\n' +
+          'Jika proses gagal, saldo dikembalikan.'
         : `⚡ *Seedance 2.5 Flash*\n\n` +
           `Output text-to-video: *30 detik* • *1080p* • *16:9*\n` +
           `Jika mengirim gabungan gambar + video, mode edit mengikuti durasi dan rasio video sumber (minimal 4 detik).\n` +
@@ -5822,7 +5824,23 @@ bot.on('callback_query', async (ctx) => {
           'Boleh dicampur; tanpa referensi akan menjadi text-to-video.\n' +
           'Batas per file 19MB, total referensi 100MB, dan total video/audio 30 detik per jenis.\n\n' +
           'Setelah referensi selesai, tekan tombol lanjut ke prompt.',
-      { parse_mode: 'Markdown', ...seedance25FlashInputKeyboard() }
+      { parse_mode: 'Markdown', ...(p3I2v ? seedance25P3I2vInputKeyboard() : seedance25FlashInputKeyboard()) }
+    );
+  }
+
+  if (data.startsWith('seedance25_p3_i2v_ratio_')) {
+    const draft = getSession(userId);
+    const key = data.slice('seedance25_p3_i2v_ratio_'.length);
+    const ratio = SEEDANCE25_RATIOS.find(value => value.replace(':', '') === key);
+    if (draft.mode !== 'seedance25_flash_wait_media' || draft.seedance25FlashProvider !== 'p3_i2v'
+      || !draft.seedance25FlashDraftId || !ratio) {
+      return ctx.reply('Pilihan rasio sudah tidak aktif. Mulai lagi dari /menu.');
+    }
+    setSession(userId, { seedance25Ratio: ratio });
+    return ctx.editMessageText(
+      `${SEEDANCE25_P3_I2V_LABEL} · ${ratio} · 30 detik · 1080p melalui upscale\n\n` +
+      `Kirim 1–${SEEDANCE25_P3_I2V_MAX_IMAGES} gambar referensi, lalu tekan lanjut ke prompt.`,
+      seedance25P3I2vInputKeyboard(ratio),
     );
   }
 
@@ -5837,12 +5855,15 @@ bot.on('callback_query', async (ctx) => {
     const images = draft.seedance25FlashImageFileIds?.length ?? 0;
     const videos = draft.seedance25FlashVideos?.length ?? 0;
     const audios = draft.seedance25FlashAudios?.length ?? 0;
-    if (draft.seedance25FlashProvider === 'edanbot'
-      && (images < 1 || images > SEEDANCE25_FLASH_EDAN.maxImages || videos > 0 || audios > 0)) {
+    if (draft.seedance25FlashProvider === 'p3_i2v' && !draft.seedance25Ratio) {
+      return ctx.reply('Pilih rasio 16:9 atau 9:16 sebelum lanjut ke prompt.', seedance25P3I2vInputKeyboard());
+    }
+    if (draft.seedance25FlashProvider === 'p3_i2v'
+      && (images < 1 || images > SEEDANCE25_P3_I2V_MAX_IMAGES || videos > 0 || audios > 0)) {
       return ctx.reply(
-        `Seedance 2.5 P3 480p memerlukan 1–${SEEDANCE25_FLASH_EDAN.maxImages} gambar saja. ` +
+        `${SEEDANCE25_P3_I2V_LABEL} memerlukan 1–${SEEDANCE25_P3_I2V_MAX_IMAGES} gambar saja. ` +
         'Tambahkan gambar atau hapus referensi video/audio sebelum lanjut.',
-        seedance25FlashInputKeyboard(),
+        seedance25P3I2vInputKeyboard(draft.seedance25Ratio),
       );
     }
     if (images > 0 && videos > 0 && !draft.seedance25FlashVideos?.some(video =>
@@ -5857,9 +5878,9 @@ bot.on('callback_query', async (ctx) => {
     return ctx.editMessageText(
       `✅ Referensi siap: ${images} gambar, ${videos} video, ${audios} audio.\n` +
       (images ? 'Urutan gambar dipertahankan sebagai urutan upload.\n' : '') +
-      `\nKirim prompt teks maksimal 20.000 karakter.\n\n` +
-      (draft.seedance25FlashProvider === 'edanbot'
-        ? 'Mode: gambar + prompt, video 30 detik, 480p, 16:9.'
+      `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' ? ' atau file .txt UTF-8' : ''} maksimal 20.000 karakter.\n\n` +
+      (draft.seedance25FlashProvider === 'p3_i2v'
+        ? `Mode: gambar + prompt, video 30 detik, 1080p melalui upscale, ${draft.seedance25Ratio}.`
         : images > 0 && videos > 0
         ? 'Mode edit karakter: hasil 1080p mengikuti durasi dan rasio video sumber.'
         : images + videos + audios
@@ -7293,6 +7314,17 @@ function seedance25FlashInputKeyboard() {
   ]);
 }
 
+function seedance25P3I2vInputKeyboard(selectedRatio?: string) {
+  return Markup.inlineKeyboard([
+    SEEDANCE25_RATIOS.map(ratio => Markup.button.callback(
+      `${selectedRatio === ratio ? '✓ ' : ''}${ratio}`,
+      `seedance25_p3_i2v_ratio_${ratio.replace(':', '')}`,
+    )),
+    [Markup.button.callback('✅ Selesai Referensi • Lanjut ke Prompt', 'seedance25_flash_refs_done')],
+    [Markup.button.callback('Menu Utama', 'back_main')],
+  ]);
+}
+
 function floraSeedance25VideoChoiceKeyboard() {
   return Markup.inlineKeyboard([
     [Markup.button.callback('📹 Tambah video referensi', 'flora480_seedance25_video_add')],
@@ -7344,14 +7376,14 @@ async function submitSeedance25FlashPrompt(
   }
   const dbUserId = activeDraft.dbUserId;
   const draftId = activeDraft.seedance25FlashDraftId;
-  const edanbotFlash = activeDraft.seedance25FlashProvider === 'edanbot';
+  const p3I2v = activeDraft.seedance25FlashProvider === 'p3_i2v';
   const imageFileIds = [...(activeDraft.seedance25FlashImageFileIds ?? [])];
   const videoFiles = [...(activeDraft.seedance25FlashVideos ?? [])];
   const audioFiles = [...(activeDraft.seedance25FlashAudios ?? [])];
-  if (edanbotFlash && (imageFileIds.length < 1 || imageFileIds.length > SEEDANCE25_FLASH_EDAN.maxImages
+  if (p3I2v && (imageFileIds.length < 1 || imageFileIds.length > SEEDANCE25_P3_I2V_MAX_IMAGES
     || videoFiles.length > 0 || audioFiles.length > 0)) {
     return ctx.reply(
-      `Seedance 2.5 P3 480p memerlukan 1–${SEEDANCE25_FLASH_EDAN.maxImages} gambar saja. ` +
+      `${SEEDANCE25_P3_I2V_LABEL} memerlukan 1–${SEEDANCE25_P3_I2V_MAX_IMAGES} gambar saja. ` +
       'Tambahkan gambar atau mulai ulang tanpa video/audio. Saldo belum dipotong.',
       seedance25FlashInputKeyboard(),
     );
@@ -7458,24 +7490,19 @@ async function submitSeedance25FlashPrompt(
     ));
   }
   if (getSession(userId).mode !== 'idle' && getSession(userId).seedance25FlashDraftId !== draftId) return;
-  const selectedLabel = edanbotFlash ? SEEDANCE25_FLASH_EDAN.label : displayLabel;
+  const selectedLabel = p3I2v ? SEEDANCE25_P3_I2V_LABEL : displayLabel;
   const statusMsg = await retryTelegramRateLimit<{ message_id: number }>(() => ctx.reply(
-    edanbotFlash
-      ? `⏳ ${selectedLabel} sedang menyiapkan video 480p. Hasil akan dikirim otomatis...`
+    p3I2v
+      ? `⏳ ${selectedLabel} sedang menyiapkan video 1080p. Hasil akan dikirim otomatis...`
       : references.taskType === 'edit'
         ? `⏳ ${selectedLabel} sedang menyiapkan edit video 1080p. Hasil akan dikirim otomatis...`
         : `⏳ ${selectedLabel} sedang menyiapkan video 1080p. Hasil akan dikirim otomatis...`
   ));
-  if (edanbotFlash) {
-    runEdanbotSeedance25Flash(
-      ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt,
-      references.images.map((image, index) => ({
-        ...image,
-        name: image.name ?? `reference-image-${index + 1}.jpg`,
-        mime: image.mime ?? 'image/jpeg',
-      })),
-      selectedLabel,
-    ).catch((error: any) => console.error(`[${userId}] Seedance Flash error: ${describeError(error)}`));
+  if (p3I2v) {
+    runSeedance25P3I2v(
+      ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, imageFileIds,
+      activeDraft.seedance25Ratio as typeof SEEDANCE25_RATIOS[number],
+    ).catch((error: any) => console.error(`[${userId}] Seedance 2.5 P3 I2V error: ${describeError(error)}`));
     return;
   }
   runPicsartSeedance25Flash(
@@ -7589,25 +7616,66 @@ async function handleSeedance25Txt(ctx: any) {
   return submitSeedance25Prompt(ctx, prompt, draft.seedance25Settings);
 }
 
+async function handleSeedance25P3I2vTxt(ctx: any) {
+  const userId = ctx.from.id;
+  const draft = getSession(userId);
+  if (draft.mode !== 'seedance25_flash_wait_prompt' || draft.seedance25FlashProvider !== 'p3_i2v'
+    || !draft.seedance25FlashDraftId) return;
+  const doc = ctx.message.document;
+  try {
+    validateSeedance25TxtDocument(doc);
+  } catch (error: any) {
+    return ctx.reply(error.message);
+  }
+  const draftId = draft.seedance25FlashDraftId;
+  let buffer: Buffer;
+  try {
+    const link = await retryTelegramFileRead<{ href: string }>(() => ctx.telegram.getFileLink(doc.file_id));
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer', timeout: 30_000, maxContentLength: SEEDANCE25_MAX_TXT_BYTES,
+    });
+    buffer = Buffer.from(response.data);
+  } catch {
+    const current = getSession(userId);
+    if (current.mode === 'seedance25_flash_wait_prompt' && current.seedance25FlashDraftId === draftId) {
+      return ctx.reply('File TXT tidak bisa diunduh atau terlalu besar. Kirim ulang UTF-8, maksimal 20.000 karakter.');
+    }
+    return;
+  }
+  const current = getSession(userId);
+  if (current.mode !== 'seedance25_flash_wait_prompt' || current.seedance25FlashDraftId !== draftId
+    || current.seedance25FlashProvider !== 'p3_i2v') return;
+  let prompt: string;
+  try {
+    prompt = decodeSeedance25Txt(buffer);
+  } catch (error: any) {
+    return ctx.reply(error.message);
+  }
+  return submitSeedance25FlashPrompt(ctx, prompt);
+}
+
 async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: number) {
   const userId = ctx.from.id;
   const draft = getSession(userId);
   if (draft.mode !== 'seedance25_flash_wait_media' || !draft.seedance25FlashDraftId) return;
   const images = draft.seedance25FlashImageFileIds ?? [];
-  const maxImages = draft.seedance25FlashProvider === 'edanbot'
-    ? SEEDANCE25_FLASH_EDAN.maxImages : picsart.SEEDANCE25_FLASH_MAX_IMAGES;
+  const maxImages = draft.seedance25FlashProvider === 'p3_i2v'
+    ? SEEDANCE25_P3_I2V_MAX_IMAGES : picsart.SEEDANCE25_FLASH_MAX_IMAGES;
   if (fileSize && fileSize > SEEDANCE25_MAX_MEDIA_BYTES) return ctx.reply('Maksimal 19MB per gambar referensi.');
   if (images.includes(fileId)) return ctx.reply('Gambar referensi ini sudah diterima.');
   if (images.length >= maxImages) {
     return ctx.reply(`Maksimal ${maxImages} gambar referensi.`, seedance25FlashInputKeyboard());
   }
   setSession(userId, { seedance25FlashImageFileIds: [...images, fileId] });
+  const keyboard = draft.seedance25FlashProvider === 'p3_i2v'
+    ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
+    : seedance25FlashInputKeyboard();
   return ctx.reply(
     `✅ Gambar referensi ${images.length + 1}/${maxImages} diterima.\n` +
-    (draft.seedance25FlashProvider === 'edanbot'
+    (draft.seedance25FlashProvider === 'p3_i2v'
       ? 'Kirim gambar lain atau lanjut ke prompt.'
       : 'Kirim gambar, video, atau audio lain; atau lanjut ke prompt.'),
-    seedance25FlashInputKeyboard(),
+    keyboard,
   );
 }
 
@@ -7622,8 +7690,11 @@ async function handleSeedance25FlashMedia(
   if (draft.mode !== 'seedance25_flash_wait_media' || !draftId) {
     return ctx.reply('Pilih Seedance 2.5 Flash atau P3 dari /menu untuk menambahkan referensi.');
   }
-  if (draft.seedance25FlashProvider === 'edanbot') {
-    return ctx.reply('Seedance 2.5 P3 480p menerima gambar saja. Kirim foto atau lanjut ke prompt.');
+  if (draft.seedance25FlashProvider === 'p3_i2v') {
+    return ctx.reply(
+      `${SEEDANCE25_P3_I2V_LABEL} menerima gambar saja. Kirim foto atau lanjut ke prompt.`,
+      seedance25P3I2vInputKeyboard(draft.seedance25Ratio),
+    );
   }
   const key = kind === 'video' ? 'seedance25FlashVideos' : 'seedance25FlashAudios';
   const max = kind === 'video' ? picsart.SEEDANCE25_FLASH_MAX_VIDEOS : picsart.SEEDANCE25_FLASH_MAX_AUDIOS;
@@ -10231,6 +10302,9 @@ bot.on('document', async (ctx) => {
   if (session.mode === 'picsart_i2v_wait_image' && ['kling_v4', 'kling_v4_omni', 'wan_v3'].includes(session.picsartI2vModel ?? '')
     && doc.mime_type?.startsWith('image/')) return handleKling4ReferencePhoto(ctx, doc.file_id);
 
+  if (session.mode === 'seedance25_flash_wait_prompt' && session.seedance25FlashProvider === 'p3_i2v') {
+    return handleSeedance25P3I2vTxt(ctx);
+  }
   if (session.mode === 'oneover_wait_prompt') return handleSeedance25Txt(ctx);
   if (session.mode === 'picsart_i2v_wait_prompt'
     && ['kling_v4_regular', 'kling_v4_frames'].includes(session.picsartI2vModel ?? '')) return handleKling4ProTxt(ctx);
@@ -11608,71 +11682,51 @@ async function runPicsartSeedance25(
   }
 }
 
-// ─── Public Seedance 2.5 P3 I2V via Edanbot's native 480p Flash model ──────────
+// ─── Public Seedance 2.5 P3 I2V on the Picsart + 1080p finish route ────────────
 
-async function runEdanbotSeedance25Flash(
+async function runSeedance25P3I2v(
   chatId: number,
   userId: number,
   dbUserId: number,
   statusMsgId: number,
   prompt: string,
-  images: { buffer: Buffer; name: string; mime: string }[],
-  label: string = SEEDANCE25_FLASH_EDAN.label,
+  imageFileIds: string[],
+  ratio: typeof SEEDANCE25_RATIOS[number],
 ) {
-  const price = MODEL_PRICES.edanbot_seedance25_p3;
-  const charge = await beginCharge(dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER);
-  if (!charge.ok) {
-    await bot.telegram.editMessageText(chatId, statusMsgId, undefined, chargeFailMsg(charge.reason, price)).catch(() => {});
+  const imageUrls: string[] = [];
+  try {
+    if (imageFileIds.length < 1 || imageFileIds.length > SEEDANCE25_P3_I2V_MAX_IMAGES
+      || new Set(imageFileIds).size !== imageFileIds.length
+      || !SEEDANCE25_RATIOS.includes(ratio)) {
+      throw new Error('SEEDANCE25_P3_I2V_INVALID_REFERENCES');
+    }
+    validateSeedanceImageMentions(prompt, imageFileIds.length);
+    for (const fileId of imageFileIds) {
+      const link = await retryTelegramFileRead<{ href: string }>(
+        () => bot.telegram.getFileLink(fileId)
+      );
+      imageUrls.push(link.href);
+    }
+  } catch {
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined,
+      'Referensi gambar tidak bisa dibaca atau tidak valid. Saldo tidak dipotong. /menu untuk mulai ulang.'
+    ).catch(() => {});
     return;
   }
-  let refund = true;
-  let stage = 'upload';
-  try {
-    const result = await generateSeedance25FlashEdan(prompt, images, {
-      cookies: getAvailableEdanbotCookies,
-      markDead: markEdanbotCookieDead,
-      upload: (cookie, image) => uploadToEdanbot(cookie, image.buffer, image.name, image.mime),
-      submit: async (cookie, body) => {
-        const response = await edanbotHttp.post('https://edanbot.digital/api/generate', body, {
-          headers: { cookie, origin: 'https://edanbot.digital', referer: 'https://edanbot.digital/dashboard' },
-        });
-        return response.data?.job_id;
-      },
-      poll: (cookie, jobId) => pollEdanbotJob(cookie, jobId, EDANBOT_JOB_TIMEOUT_MS),
-      onStatus: providerStage => {
-        stage = providerStage;
-        const message = providerStage === 'upload'
-          ? 'mengunggah gambar referensi...'
-          : providerStage === 'submit'
-            ? 'mengirim permintaan video...'
-            : 'membuat video 480p...';
-        bot.telegram.editMessageText(chatId, statusMsgId, undefined, `⏳ ${label}: ${message}`).catch(() => {});
-      },
-    });
-    const delivered = await sendResult(
-      chatId,
-      result.url,
-      `⚡ ${label} (30 detik · 16:9 · 480p)\n\n/menu untuk buat lagi`,
-      true,
-    );
-    if (!delivered) throw new Error('EDANBOT_SEEDANCE25_FLASH_DELIVERY_FAILED');
-    refund = false;
-    const newCount = await incrementKlingUsage(dbUserId);
-    markGenSuccess(userId);
-    await bot.telegram.deleteMessage(chatId, statusMsgId).catch(() => {});
-    console.log(`[edanbot-s25-flash] user=${userId} done usage=${newCount} job=${result.jobId}`);
-  } catch (error) {
-    console.error(`[edanbot-s25-flash] user=${userId} stage=${stage} error=${describeError(error)}`);
-    await notifyGenerationFailure(chatId, statusMsgId, error, stage);
-  } finally {
-    if (refund) {
-      await addSaldo(dbUserId, price).catch(() => {});
-      await bot.telegram.sendMessage(
-        chatId, `↩️ Saldo ${formatRupiah(price)} dikembalikan (generate tidak berhasil).`
-      ).catch(() => {});
-    }
-    releaseGenerating(dbUserId);
-  }
+  return runPicsartSeedance25(
+    chatId,
+    userId,
+    dbUserId,
+    statusMsgId,
+    prompt,
+    imageUrls,
+    { provider: 'picsart', mode: 'reference', resolution: 1080, audio: true, ratio },
+    [],
+    [],
+    MODEL_PRICES.seedance25_p3_i2v,
+    SEEDANCE25_P3_I2V_LABEL,
+  );
 }
 
 // ─── Shared delivery: ordinary Flash or standard Seedance Genjutsu, 1080p ───

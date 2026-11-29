@@ -668,7 +668,8 @@ async function main() {
   assert.doesNotMatch(flashMenuRow!, /480p/);
   const entry = fragment(botSource, "  if (data === 'mode_seedance25_flash' || data === 'mode_seedance25_flash_edanbot'",
     "  if (data === 'seedance25_flash_refs_done') {");
-  assert.match(entry, /edanbotFlash \?/);
+   assert.match(entry, /p3I2v \?/);
+   assert.match(entry, /seedance25_p3_i2v/);
   assert.match(entry, /Output text-to-video: \*30 detik\* • \*1080p\* • \*16:9\*/);
   const flashPriceRow = botSource.split('\n').find(line => line.includes('Flash Teks / Referensi'));
   assert.match(flashPriceRow!, /1080p/);

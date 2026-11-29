@@ -124,6 +124,20 @@ the shared Picsart route with P2's price override. Preserve mandatory finishing
 and full refunds on generation, finishing, or delivery failure. Do not send
 public P2 jobs to the legacy Edan endpoint.
 
+### P3 I2V route
+
+Public Seedance 2.5 P3 I2V uses the same Picsart 480p generation and mandatory
+1080p finishing path as P2, but remains an image-only product with its own
+Rp9,999 tariff. It keeps P2's two ratio choices, 10-image limit, and text/TXT
+prompt options. P3 R2V remains on Posbot and is not part of this route.
+
+**Why:** The user asked to switch P3 I2V to P2's route and keep its own price at
+Rp9,999.
+
+**How to apply:** Keep P3 I2V photo-only with the separate price while reusing
+P2's ratio choices, image cap, text/TXT prompts, Picsart generation, mandatory
+finishing, and full-refund behavior. Do not change P3 R2V.
+
 For P2, “dua jalur” means two prompt-input methods after reference uploads:
 an ordinary text message or a UTF-8 TXT file. Both still require references;
 it is not approval for reference-free text-to-video.

@@ -79,6 +79,7 @@ async function main() {
   const ast=ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true);
   const delegates: Record<string,string> = {
     runKlingP4:'runKlingV3Standard',runKlingP2:'runKlingMotionEdan',runKlingP3:'runKlingMotionEdan',
+    runSeedance25P3I2v:'runPicsartSeedance25',
     runSeedance25P2:'runPicsartSeedance25',runSeedanceMiniVideoEdit:'runSeedanceVideoEdit',
     runSeedanceFastVideoEdit:'runSeedanceVideoEdit',runSeedance2VideoEdit:'runSeedanceVideoEdit',
     runKling21Pro:'runPicsartI2v',
