@@ -88,11 +88,11 @@ function harness(options: Options = {}) {
   return {
     events,
     run: (draft = settings, count = draft.mode === 't2v' ? 0 : 1, id = 1, videos = 0, audios = 0,
-      priceOverride?: number, displayLabel?: string) =>
+      priceOverride?: number, displayLabel?: string, duration: 15 | 30 = 30) =>
       context.runPicsartSeedance25(id, id, id, 10, 'Epic action', Array(count).fill('https://example.test/ref.jpg'), draft,
         Array.from({ length: videos }, () => ({ url: 'https://example.test/v.mp4', mime: 'video/mp4', duration: 3 })),
         Array.from({ length: audios }, () => ({ url: 'https://example.test/a.mp3', mime: 'audio/mpeg', duration: 3 })),
-        priceOverride, displayLabel),
+        priceOverride, displayLabel, duration),
   };
 }
 
@@ -105,7 +105,7 @@ async function checkAcceptedJobBinding() {
     const context = vm.createContext({
       console: { log() {}, warn() {}, error() {} },
       MAX_ACCOUNT_ATTEMPTS: 2, ERR_INSUFFICIENT_CREDITS: 'PICSART_INSUFFICIENT_CREDITS',
-      SEEDANCE_MIN_CREDITS: { '480p': { 30: 130 } },
+       SEEDANCE_MIN_CREDITS: { '480p': { 15: 70, 30: 130 } },
       SEEDANCE_MAX_REF_IMAGES: 30, SEEDANCE_MAX_REF_VIDEOS: 10, SEEDANCE_MAX_REF_AUDIOS: 10,
       q: async () => ({ rows: [{ n: 2 }] }),
       acquireAccount: async (_: number, pool: unknown, tried: number[]) => {
@@ -177,7 +177,7 @@ async function checkMultiReferenceUploads() {
   let submitted: any, creditBalance = 500, accepted = 0;
   const context = vm.createContext({
     console: { log() {}, warn() {}, error() {} },
-    SEEDANCE_MIN_CREDITS: { '480p': { 30: 130 } },
+    SEEDANCE_MIN_CREDITS: { '480p': { 15: 70, 30: 130 } },
     SEEDANCE_MAX_REF_IMAGES: 30, SEEDANCE_MAX_REF_VIDEOS: 10, SEEDANCE_MAX_REF_AUDIOS: 10,
     ERR_INSUFFICIENT_CREDITS: 'PICSART_INSUFFICIENT_CREDITS',
     runWithAccount: async (_: number, pool: unknown, callback: any) => { assert.equal(pool, null); return callback(7); },
@@ -215,6 +215,9 @@ async function checkMultiReferenceUploads() {
   assert.equal(accepted, 1);
   await context.generateSeedance({ ...input, images: [], videos: [], audios: [audio] });
   assert.equal(submitted.imageUrls.length, 0); assert.equal(submitted.videoUrls.length, 0); assert.equal(submitted.audioUrls.length, 1);
+  await context.generateSeedance({ ...input, duration: 15 });
+  assert.equal(submitted.duration, 15, '15-second output duration is sent to Picsart');
+  assert.equal(accepted, 3);
 }
 
 async function main() {
@@ -264,6 +267,16 @@ async function main() {
   assert.equal(p2.events.inputs[0].generateAudio, true);
   assert.match(p2.events.deliveries[0].caption, /Seedance 2\.5 P2.*1080p/);
   assert.equal(p2.events.deliveries[0].url, 'https://example.test/9-1080.mp4');
+  const p3Short = harness();
+  await p3Short.run(settings, 1, 12, 1, 1, 5500, 'Seedance 2.5 P3 I2V', 15);
+  assert.deepEqual(p3Short.events.charges, [5500]);
+  assert.deepEqual(p3Short.events.refunds, []);
+  assert.equal(p3Short.events.inputs[0].duration, 15);
+  assert.match(p3Short.events.deliveries[0].caption, /Seedance 2\.5 P3 I2V.*15 detik.*1080p/);
+  const p3ShortFinishFailure = harness({ finishingFails: true });
+  await p3ShortFinishFailure.run(settings, 1, 13, 0, 0, 5500, 'Seedance 2.5 P3 I2V', 15);
+  assert.deepEqual(p3ShortFinishFailure.events.refunds, [5500]);
+  assert.deepEqual(p3ShortFinishFailure.events.deliveries, []);
   const p2FinishFailure = harness({ finishingFails: true });
   await p2FinishFailure.run(settings, 1, 10, 1, 0, 8500, 'Seedance 2.5 P2');
   assert.deepEqual(p2FinishFailure.events.charges, [8500]);

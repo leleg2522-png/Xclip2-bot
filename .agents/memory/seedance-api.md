@@ -127,12 +127,13 @@ public P2 jobs to the legacy Edan endpoint.
 ### P3 I2V route
 
 Public Seedance 2.5 P3 I2V uses the same Picsart 480p generation and mandatory
-1080p finishing path as P2, with its own Rp9,999 tariff. It accepts the P2-style
+1080p finishing path as P2, with 15-second/Rp5,500 and 30-second/Rp9,999 options.
+It accepts the P2-style
 reference combinations and limits (up to 10 images, videos, and audios; audio-only
 is allowed), both ratios, and text/TXT prompts. P3 R2V remains on Posbot.
 
-**Why:** The user asked to switch P3 I2V to P2's route and keep its own price at
-Rp9,999.
+**Why:** The user asked to switch P3 I2V to P2's route, keep its 30-second price
+at Rp9,999, and add a 15-second option for Rp5,500.
 
 **How to apply:** Keep the separate P3 I2V price while matching P2's reference
 types/limits, ratio choices, text/TXT prompts, Picsart generation, mandatory

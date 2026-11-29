@@ -25,7 +25,10 @@ const context = vm.createContext({
   filterModelRows, modelControlKeyForCallback,
   modelAvailability: { isEnabled: (key: string) => !disabledModelKeys.has(key) },
   SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
-  MODEL_PRICES: { seedance25_p2: 8500, picsart_seedance_25_flash: 6000, seedance25_p3_i2v: 9999, posbot_seedance25: 7000 },
+  MODEL_PRICES: {
+    seedance25_p2: 8500, picsart_seedance_25_flash: 6000,
+    seedance25_p3_i2v_15: 5500, seedance25_p3_i2v: 9999, posbot_seedance25: 7000,
+  },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
   getPicsartI2vPrice: () => 5000,
@@ -55,10 +58,12 @@ assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedanc
 const promoModelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows(6500)', context)));
 assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp6\.500.*PROMO/);
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text, /Rp6\.000/);
-assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text, /Seedance 2\.5 P3 I2V · 30 detik · 1080p · Rp9\.999/);
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text, /Seedance 2\.5 P3 I2V · 15s Rp5\.500 \/ 30s Rp9\.999 · 1080p/);
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_r2v').text, /Rp7\.000/);
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_posbot_s25_i2v')", context), 'seedance25_flash');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_posbot_s25_r2v')", context), 'posbot_seedance25');
+assert.equal(vm.runInContext("generationDraftKindForContinuation('seedance25_p3_i2v_duration_15')", context), 'seedance25_flash');
+assert.equal(vm.runInContext("generationDraftKindForContinuation('seedance25_p3_i2v_ratio_916')", context), 'seedance25_flash');
 assert(!modelRows.flat().some((b: any) => b.callback_data === 'mode_seedance25_flash_edanbot'),
   'The former extra Edanbot Flash menu entry is folded into P3 I2V');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjutsu').text, /15s Rp4\.500 · 30s Rp8\.000/);
