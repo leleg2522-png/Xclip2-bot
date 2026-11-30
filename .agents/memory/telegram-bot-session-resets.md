@@ -64,3 +64,17 @@ pattern that wipes in-memory logins.
 
 **How to apply:** always wrap `bot.stop(sig)` in try/catch inside the signal
 handler; a shutdown attempt must never throw.
+
+# Process liveness does not establish Telegram readiness
+
+Keep crash guards for session preservation, but do not treat them or a successful
+Railway deployment as proof that Telegram polling is running.
+
+**Why:** A live deployment logged a transient network rejection immediately
+after startup while remaining online. The available logs did not establish that
+polling recovered or that the reported command reached its handler.
+
+**How to apply:** Supervise the launch/polling lifecycle separately, report actual
+connection readiness, and distinguish a polling retry from replaying a received
+update or paid generation. A generic network-error guard cannot identify the
+failed operation by error code alone.
