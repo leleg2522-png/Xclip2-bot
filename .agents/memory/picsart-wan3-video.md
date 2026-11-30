@@ -7,7 +7,7 @@ Use Vivareel for regular Wan 3.0 instead of Picsart, with automatic logo croppin
 
 **Why:** The user requested “ganti wan 3,0 yg dari picsart jadi pake dari vivareel ai” and selected “Otomatis crop logo” after reviewing a portrait crop comparison.
 
-**How to apply:** Keep the existing Rp6,000 package and reference-image choices. Without video references, output remains 30 seconds; reference-video mode must respect the upstream combined-duration limit instead. Crop is mandatory, including the output's framing loss; never silently deliver the branded source if cropping fails. Refund the actual charge on failed delivery. Do not revert regular Wan to Picsart or change the separate Wan Uncensored provider or pricing.
+**How to apply:** Keep the existing Rp6,000 package and reference-image choices. Without video references, output remains 30 seconds; reference-video mode must respect the upstream combined-duration limit instead. Crop is mandatory, including the output's framing loss; never silently deliver the branded source if cropping fails. Refund the actual charge on failed delivery. Do not revert regular Wan to Picsart or change the separate Wan Uncensored provider or pricing as a side effect of work on regular Wan. See the separate Uncensored provider-choice note for its latest explicit migration.
 
 Generate at 480p, crop the logo, then require Renderful 1080p before delivery.
 
