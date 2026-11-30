@@ -72,6 +72,13 @@ as requiring browser verification, not as a supported two-field automatic
 refresh or a reason to fabricate fingerprint data. The verification ID's
 lifetime and automatic renewal via the official browser flow remain unknown.
 
+**Capture advice:** Do not say a HAR must be recorded during login. Inspect
+its actual request headers first: a file exported during generation can retain
+earlier login traffic or include session refresh traffic.
+**Why:** The working FP came from authentication requests retained in the fuller
+HAR, while generation-only captures lacked that header. Export timing alone
+does not establish which requests the file contains.
+
 - Submit: `POST /api/task/generation/create`, with `params`, `metadata`,
   `provider: "star-video2.5"`, `model: "star-video2.5-flash"`,
   `taskType: "video"`, and `requestId`.
