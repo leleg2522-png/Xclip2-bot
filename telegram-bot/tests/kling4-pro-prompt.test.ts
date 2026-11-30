@@ -34,6 +34,7 @@ function harness(model = 'kling_v4_frames') {
     getSession: () => state,
     setSession: (_: number, patch: any) => { state = { ...state, ...patch }; },
     requireLogin: async () => true,
+    isSeedance2I2vModel: () => false,
     isPicsartI2vModelKey: (key: string) => key in picsart.PICSART_I2V_MODELS,
     getCooldownRemainingMs: () => cooldown, formatCooldown: () => '10 detik',
     telegramHttp: { get: async (_url: string, options: any) => {

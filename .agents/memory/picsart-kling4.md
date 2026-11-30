@@ -5,6 +5,31 @@ description: Captured Kling 4 T2V completion, I2V quote acceptance, native setti
 
 # Kling 4 contracts
 
+## Current Flash migration scope
+
+The user chose Picsart Flash backends for non-Pro Kling 4: text-only uses
+`kling-v4-flash`; the image/video-reference product uses
+`kling-v4-flash-omni`. Offer **10/15 seconds only**, at the existing
+Rp5,000/Rp7,000 prices. Deliver native 720p directly, without any upscaler,
+and fully refund failed generation or delivery.
+Kling 4 Pro/start–end stays on regular `kling-v4` with its 10/15/30-second packages.
+
+**Why:** The user requested “Ganti kling 4 Omni dan kling 4 backend nya jadi
+kling 4 flash dan kling 4 Omni flash cek doc picsart”. After being told that
+Flash supports at most 20 seconds and lacks end frames, they chose
+“Hanya 10/15 detik” rather than replacing the old 30-second package with 20.
+The clarification explicitly kept Pro/start–end separate.
+
+**How to apply:** Treat this scope as superseding the historical non-Pro
+30-second policy below. Reject old 30-second callbacks/drafts before charging
+or acquiring provider accounts. Quote each Flash request using its actual
+workflow and model rather than the old 90-credit estimate. Do not restore the
+removed standalone legacy Omni menu just to change its underlying builder.
+Public documentation and mocked tests do not prove live Playground completion.
+
+Sources: https://picsart.com/api-platform/models/kling-v4-flash/llms.txt and
+https://picsart.com/api-platform/models/kling-v4-flash-omni/llms.txt .
+
 ## Reference-video pixel aspect ratio
 
 Normalize reference-video sample/pixel aspect ratio to 1:1 before upload; checking
@@ -50,7 +75,7 @@ or guaranteed acceptance of all female subjects, outfits, and dances.
 **How to apply:** Treat the single-image plus short-video feature-reference
 combination as live-verified. Older “video references blocked” notes below are
 historical; do not generalize this result to every input combination. Keep
-mandatory 1080p finishing and never replay an accepted paid job.
+the current native-delivery policy and never replay an accepted paid job.
 
 ## Non-regular reference contract
 
@@ -70,7 +95,7 @@ separate. Docs do not specify a reference-video byte/duration limit; label the
 19MB MP4 restriction as the bot's operational limit, never as a Picsart limit.
 Do not confuse the output duration cap with an input-video duration limit.
 Video orders need an actual full-input credit quote rather than the historical
-image-only 90-credit assumption. Preserve mandatory 1080p finishing and refunds.
+image-only 90-credit assumption. Preserve direct native delivery and refunds.
 Documentation and local contract tests alone are not evidence of a completed
 live Playground video-reference generation; see the narrow completed test above.
 
@@ -92,7 +117,8 @@ TXT input is an alternative way to provide the generation prompt after the
 required frames, not a text-only video mode or a request to change legacy Omni.
 
 Keep the newer regular `kling-v4` product separate from the existing public
-Kling 4 routes, whose backend remains `kling-v4-omni`. The new regular product
+Kling 4 routes, whose backend was originally `kling-v4-omni` and is now covered
+by the Flash migration above. The regular product
 offers only single-start-image I2V and mandatory start–end frames, not T2V,
 middle frames, or video references.
 
@@ -106,16 +132,17 @@ compatibility-field mapping. Do not copy the existing Omni `image_list` format.
 Authenticated, non-billable gateway quotes accepted both new modes for
 10/15/30 seconds at 720p, quoting 50/75/150 credits; this is not proof of
 completed generation. Quote each actual order rather than borrowing Omni's
-credit thresholds. Preserve mandatory external 1080p finishing and full
-refunds on failed finishing or delivery.
+credit thresholds. Deliver native 720p without external finishing and fully
+refund failed generation or delivery.
 
 Sources: https://picsart.com/api-platform/models/kling-v4/api and
 https://picsart.com/api-platform/models/kling-v4/advanced .
 
 ## Public duration selection
 
-Both public Kling 4 modes offer 10, 15, or 30 seconds; do not keep the bot
-restricted to the originally captured 30-second package.
+The original public Kling 4 modes offered 10, 15, or 30 seconds.
+The current non-Pro Flash migration supersedes this with 10/15 only;
+Pro/start–end retains all three packages.
 
 **Why:** The user requested “tambahkan pilihan durasi untuk kling 4 jadi kasih
 opsi durasi 10 detik 15 detik atau 30 detik”.
@@ -126,8 +153,8 @@ of a completed generation. In addition to the captured 30-second completion,
 an authorized 10-second text-only Flash test completed through the separately
 supplied Decodo datacenter pool: 30 quoted/used credits and a verified native
 720p video. This does not verify I2V uploads, 15-second completion, Railway
-runtime configuration, or 1080p finishing. Keep mandatory 1080p finishing for
-customer delivery at all durations.
+runtime configuration, or 1080p finishing. The current customer-delivery policy
+is native 720p with no upscale at any duration.
 
 The user requested both image-to-video and text-to-video as new bot features,
 separate from Kling Motion Control P5.
@@ -140,8 +167,9 @@ Kling MC V3 Pro P5 package.
 
 ## Approved public price
 
-Kling 4 costs **Rp5.000 for 10 seconds**, **Rp7.000 for 15 seconds**,
-and **Rp15.000 for 30 seconds**.
+Kling 4 costs **Rp5.000 for 10 seconds**, **Rp7.000 for 15 seconds**.
+The **Rp15.000 for 30 seconds** package now applies only to Pro/start–end,
+not the migrated Flash products.
 
 **Why:** The user superseded the earlier tariffs with “naikan harg akling 4
 10 detik jadi 5k ,15 detik 7k 30 detik 15 k”.
@@ -236,21 +264,23 @@ five images using the evidenced list field, but video-reference fields remain
 unknown and must not be invented.
 
 **How to apply:** Preserve the Flash backend and duration-based prices for both public
-Kling 4 modes, the five-image input cap, and mandatory Renderful 1080p finishing.
+Kling 4 modes and the current reference limits. The later native-delivery
+instruction supersedes this section's former 1080p finishing requirement.
 Keep the separate Omni choice inaccessible, including from old menu buttons.
 Treat video references as blocked pending a submitted payload containing them;
 do not mistake additional uploads or an MP4 preview for a reference in submit.
 
-## Mandatory 1080p delivery for all Kling 4 packages
+## Native delivery without upscale for all Kling 4 packages
 
-Kling 4 Omni, Kling 4 Image to Video, and Kling 4 Text to Video must finish
-through Renderful at 1080p before delivery. Their approved prices are unchanged.
+All Kling 4 packages, including Flash, Flash Omni, Pro, and start–end frames,
+must deliver the native provider video directly without Renderful or another
+upscaler. Native generation is currently 720p. Prices and duration choices
+are unchanged by this delivery-policy change.
 
-**Why:** The user requested “gw ingin hasil nya di upscale dulu di renderfull
-agar 1080p”, then explicitly added “kling 4 juga”.
+**Why:** The user superseded the earlier mandatory 1080p policy with
+“Dan ga perlu di upscale itu semua kling 4”.
 
-**How to apply:** Keep upstream generation at native 720p and advertise delivered
-1080p, not native 1080p. If finishing fails or returns its native fallback, do
-not send the 720p video; refund the full charge. Failed delivery must also refund
-without falling back to 720p or resubmitting either paid job. Do not extend this
-rule to the older Kling Omni v3 or Motion Control packages.
+**How to apply:** Bypass upscale calls for every Kling 4 route, update menus and
+captions to native 720p, and do not advertise 1080p delivery. Generation or
+delivery failures still receive a full refund without resubmitting paid jobs.
+Do not change other models' upscale policies, including Wan and Seedance.

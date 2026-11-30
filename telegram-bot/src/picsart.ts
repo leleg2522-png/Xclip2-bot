@@ -23,7 +23,7 @@ import { prepareGenjutsuVideo } from './genjutsu-video';
 
 import axios from 'axios';
 import { createPicsartConnection } from './picsart-connection';
-import { buildKling4Params, KLING4_CREDITS, KLING4_DURATIONS, KLING4_MAX_REFERENCE_IMAGES, type Kling4Duration } from './picsart-kling4';
+import { buildKling4Params, KLING4_MAX_REFERENCE_IMAGES, type Kling4Duration } from './picsart-kling4';
 import { kling4DurationsForModel, kling4DefaultDuration } from './picsart-kling4';
 export { kling4DurationsForModel, kling4DefaultDuration } from './picsart-kling4';
 import { validateKling4ReferenceVideo } from './kling4-reference-video';
@@ -2641,14 +2641,14 @@ export const PICSART_I2V_MODELS: Record<PicsartI2vModelKey, PicsartI2vModelConfi
     pollAttempts: 240,
   },
   kling_v4: {
-    label: 'Kling 4 1080p · Image to Video',
+    label: 'Kling 4 720p · Image to Video',
     settingsLabel: '10/15 detik · 720p native',
     workflowPath: 'kling-omni-video',
     pool: null,
     pollAttempts: 360,
   },
   kling_v4_t2v: {
-    label: 'Kling 4 1080p · Text to Video',
+    label: 'Kling 4 720p · Text to Video',
     settingsLabel: '10/15 detik · 720p native',
     workflowPath: 'kling-text-to-video',
     pool: null,
@@ -2662,14 +2662,14 @@ export const PICSART_I2V_MODELS: Record<PicsartI2vModelKey, PicsartI2vModelConfi
     pollAttempts: 360,
   },
   kling_v4_regular: {
-    label: 'Kling 4 Pro 1080p · Image to Video',
+    label: 'Kling 4 Pro 720p · Image to Video',
     settingsLabel: '30 detik · 720p native',
     workflowPath: 'kling-image-to-video',
     pool: null,
     pollAttempts: 360,
   },
   kling_v4_frames: {
-    label: 'Kling 4 Pro 1080p · Start–End Frame',
+    label: 'Kling 4 Pro 720p · Start–End Frame',
     settingsLabel: '30 detik · 720p native',
     workflowPath: 'kling-image-to-video',
     pool: null,

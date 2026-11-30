@@ -303,9 +303,9 @@ async function wizardTest(model: PublicModel, ratio: '9:16' | '16:9', duration: 
   await run(ratioBranch);
   assert.equal(state.mode, t2v ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image');
   assert.ok(messages.at(-1)!.includes(`Rp${price}`));
-  assert.match(messages.at(-1)!, /1080p/);
+  assert.match(messages.at(-1)!, /720p native/);
   assert.ok(messages.at(-1)!.includes(`${duration} detik`));
-  assert.doesNotMatch(messages.at(-1)!, /720p native|1080p native/);
+  assert.doesNotMatch(messages.at(-1)!, /1080p/);
   if (!t2v) {
     const photoBranch = fragment(app, "if (session.mode === 'picsart_i2v_wait_image')", "if (session.mode === 'oneover_wait_image')");
     const referenceModel = model === 'kling_v4' || model === 'kling_v4_omni';
@@ -352,8 +352,7 @@ async function wizardTest(model: PublicModel, ratio: '9:16' | '16:9', duration: 
 
 async function billingTest(model: PublicModel, outcome: string, ratio: '9:16' | '16:9', duration: 10 | 15 | 30 = picsart.kling4DefaultDuration(model), videoMode?: 'feature' | 'base') {
   const price = model === 'kling_v4_omni' ? 8500 : duration === 10 ? 5000 : duration === 15 ? 7000 : 15000;
-  const events = { charges: [] as number[], refunds: [] as number[], deliveries: 0, released: 0, success: 0, stages: [] as string[] };
-  const finishedOutput = 'https://bot.example.test/kling4-1080p.mp4';
+  const events = { charges: [] as number[], refunds: [] as number[], deliveries: 0, released: 0, success: 0, upscales: 0, stages: [] as string[] };
   const ctx = vm.createContext({
     picsart: { ...picsart, generatePicsartI2v: async (input: any) => {
       assert.equal(input.model, model);
@@ -388,21 +387,18 @@ async function billingTest(model: PublicModel, outcome: string, ratio: '9:16' | 
     releaseGenerating: () => { events.released++; }, markGenSuccess: () => { events.success++; },
     incrementKlingUsage: async () => 1,
     bot: { telegram: { editMessageText: async () => {}, deleteMessage: async () => {}, sendMessage: async () => {} } },
-    upscaleGeneratedVideo: async (url: string) => {
-      events.stages.push('upscale');
-      assert.equal(url, output, 'Finishing must use the generated native video');
-      if (outcome === 'upscale-error') throw Error('Renderful failed');
-      if (outcome === 'upscale-fallback') return { url: output, upscaled: false };
-      return { url: finishedOutput, upscaled: true };
+    upscaleGeneratedVideo: async () => {
+      events.upscales++;
+      throw Error('Kling 4 must never call an upscaler');
     },
     sendResult: async (_chat: number, url: string, caption: string) => {
       events.stages.push('delivery');
       events.deliveries++;
-      assert.equal(url, finishedOutput, 'Never deliver native fallback for any Kling 4 mode');
-      assert.match(caption, /1080p/);
+      assert.equal(url, output, 'Every Kling 4 mode delivers the unchanged native provider URL');
+      assert.match(caption, /720p native/);
       assert.ok(caption.includes(ratio));
        assert.ok(caption.includes(`${duration} detik`));
-      assert.doesNotMatch(caption, /720|1080p native|Renderful|Picsart/i);
+      assert.doesNotMatch(caption, /1080|Renderful|Picsart/i);
       if (outcome === 'delivery-error') throw Error('Telegram unavailable');
       return outcome !== 'delivery';
     },
@@ -414,14 +410,15 @@ async function billingTest(model: PublicModel, outcome: string, ratio: '9:16' | 
   await ctx.runPicsartI2v(1, 2, 3, 4, 'A landscape', { model, imageUrls: model === 'kling_v4_t2v' ? [] : model === 'kling_v4_frames' ? [image, image] : [image], ratio, duration,
     ...(videoMode ? { videoFileId: 'clip', referType: videoMode } : {}) });
   assert.deepEqual(events.charges, [price]);
-  assert.deepEqual(events.refunds, ['success', 'insufficient'].includes(outcome) ? [] : [price]);
+  const success = ['success', 'upscale-error', 'upscale-fallback'].includes(outcome);
+  assert.equal(events.upscales, 0);
+  assert.deepEqual(events.refunds, success || outcome === 'insufficient' ? [] : [price]);
   assert.equal(events.released, outcome === 'insufficient' ? 0 : 1);
-  assert.equal(events.success, outcome === 'success' ? 1 : 0);
-  assert.equal(events.deliveries, ['success', 'delivery', 'delivery-error'].includes(outcome) ? 1 : 0);
+  assert.equal(events.success, success ? 1 : 0);
+  assert.equal(events.deliveries, outcome === 'insufficient' || outcome === 'provider' ? 0 : 1);
   assert.deepEqual(events.stages, outcome === 'insufficient' ? []
     : outcome === 'provider' ? ['generate']
-    : outcome.startsWith('upscale-') ? ['generate', 'upscale']
-    : ['generate', 'upscale', 'delivery']);
+    : ['generate', 'delivery']);
 }
 
 async function staleRegularPhotoTests() {
@@ -548,8 +545,9 @@ async function main() {
   assert.match(app, /picsart_kling4_15:\s*7000/);
   assert.doesNotMatch(app, /picsart_kling4_omni:\s*8500|Markup\.button\.callback\([^\n]*mode_pi2v_kling_v4_omni/);
   for (const mode of ['Image to Video', 'Text to Video']) {
-    assert.ok(app.includes(`• Kling 4 1080p · ${mode} (10/15 detik)`));
+    assert.ok(app.includes(`Kling 4 720p · ${mode} (10/15 detik)`));
   }
-  console.log('Kling 4 legacy I2V/T2V and new regular I2V/start-end: durations, ordered frames, stale drafts, quotes, billing, mandatory 1080p, refunds and no paid replay passed.');
+  assert.doesNotMatch(app, /Kling 4(?: Pro)? 1080p/);
+  console.log('Kling 4 Flash/Omni/Pro/start-end: unchanged native 720p delivery, zero upscale calls, durations, quotes, billing/refunds and no paid replay passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

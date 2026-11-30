@@ -191,7 +191,7 @@ async function main() {
   }
   assert.match(source, /picsart_wan_v3: 6000/);
   assert.match(source, /wanHD && !finalVideo\.upscaled.*WAN_1080_FINISH_FAILED/);
-  assert.match(source, /!delivered && finalVideo\.upscaled && !kling4HD && !wanHD/);
+  assert.match(source, /!delivered && finalVideo\.upscaled && !kling4Native && !wanHD/);
   assert.match(readFileSync('src/picsart.ts', 'utf8'), /input\.model === 'wan_v3'.*WAN_V3_USES_VIVAREEL/);
   // Confirm the shared sender uses only processed bytes, including its link fallback.
   const senderStart = source.indexOf('async function sendResult(');

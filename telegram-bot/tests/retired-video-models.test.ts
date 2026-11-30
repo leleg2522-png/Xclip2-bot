@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { CHINA_VIDEO_MODELS } from '../src/chinaapi-video';
 import { BUDGET_VIDEO_MODELS } from '../src/budget-video-api';
 import { GENJUTSU_PRICES } from '../src/genjutsu';
+import { kling4DurationsForModel } from '../src/picsart-kling4';
 import { isRetiredVideoCallback, retiredVideoModelsGuard } from '../src/retired-video-models';
 import { MODEL_CONTROL_ITEMS } from '../src/model-availability';
 import { seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText } from '../src/seedance25-weekend-promo';
@@ -15,6 +16,7 @@ const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true
 const priceFn = ast.statements.find(s => ts.isFunctionDeclaration(s) && s.name?.text === 'hargaText')!;
 const disabledPrices = new Set<string>();
 const prices = vm.createContext({
+  picsart: { kling4DurationsForModel },
   CHINA_VIDEO_MODELS, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, GENJUTSU_PRICES,
   modelAvailability: {
     isEnabled: (key: string) => MODEL_CONTROL_ITEMS.some(item => item.key === key) && !disabledPrices.has(key),

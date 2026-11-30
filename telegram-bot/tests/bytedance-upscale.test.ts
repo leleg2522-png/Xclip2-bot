@@ -28,8 +28,8 @@ assert.doesNotMatch(source, /Layanan ByteDance Upscaler sedang tidak tersedia\. 
 assert.match(source, /ByteDance Upscaler sedang tidak tersedia\. Coba lagi nanti/);
 assert.match(source, /customerSafeModelLabel[\s\S]*Renderful/);
 
-// The requested Picsart routes and the two new Flora variants get the finishing pass.
-assert.match(source, /\(seedance1080 \|\| kling4HD\)\s*\?\s*await upscaleGeneratedVideo\(result\.url, userId, chatId, statusMsgId\)/);
+// Seedance and regular Wan retain finishing; every Kling 4 variant bypasses it.
+assert.match(source, /\(seedance1080 \|\| wanHD\)\s*\?\s*await upscaleGeneratedVideo\(upscaleSource, userId, chatId, statusMsgId\)/);
 assert.match(source, /async function runPicsartSeedance25\([\s\S]*?const result = await picsart\.generateSeedance/);
 assert.match(source.slice(source.indexOf('async function runPicsartSeedance25('), source.indexOf('// ─── Background: Seedance 2 Video Edit pipelines')), /upscaleGeneratedVideo/);
 assert.match(source, /async function runMinimaxH3\([\s\S]*?const finalVideo = await upscaleGeneratedVideo\(result\.url, userId, chatId, statusMsgId\)/);

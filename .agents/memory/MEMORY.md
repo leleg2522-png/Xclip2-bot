@@ -19,7 +19,7 @@
 - [Seedance 2.5 routes](seedance-api.md) — P2/P3 I2V share Picsart 480p → mandatory 1080p; P3 is Rp5,500/15s or Rp9,999/30s, R2V stays Posbot.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 use Edanbot Kling Motion 2.6 Pro; P1 stays Picsart and P4/P5 stay Alriz.
 - [Kling 2.1 P2 Alriz backend](kling21-p2-alriz.md) — public P2 is single-image I2V on Alriz Kling 2.5 Turbo, selected at 720p; keep it distinct from Motion Control P2.
-- [Picsart Kling 4 and Omni](picsart-kling4.md) — all Kling 4 modes require Renderful 1080p before delivery; no native fallback. Omni Rp8.500; credit cost uses quotes.
+- [Picsart Kling 4 and Omni](picsart-kling4.md) — all Kling 4 delivers native 720p without upscale; non-Pro Flash/Flash Omni 10/15s; Pro/start–end stays regular.
 - [Paid provider post-submit failover](paid-provider-post-submit-failover.md) — failover may retry only before an upstream paid job is accepted; post-submit auth loss must refund, not resubmit.
 - [OneOver submit timeouts](oneover-submit-timeouts.md) — legacy-only; never retry an ambiguous submit response while old OneOver jobs remain.
 - [Freebeat Windows Bridge](freebeat-windows-bridge.md) — legacy completion only; do not enqueue new public Seedance 2.5 orders.

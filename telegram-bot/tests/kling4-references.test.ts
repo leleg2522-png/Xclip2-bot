@@ -35,6 +35,7 @@ function harness(model: 'kling_v4' | 'kling_v4_omni') {
     getSession: () => state,
     setSession: (_id: number, patch: any) => { state = { ...state, ...patch }; },
     requireLogin: async () => true, getCooldownRemainingMs: () => 0,
+    isSeedance2I2vModel: () => false,
     isPicsartI2vModelKey: (key: string) => key in picsart.PICSART_I2V_MODELS,
     runPicsartI2v: async (...args: any[]) => { jobs.push(args); },
     bot: { on: (name: string, handler: any) => { handlers[name] = handler; } },
