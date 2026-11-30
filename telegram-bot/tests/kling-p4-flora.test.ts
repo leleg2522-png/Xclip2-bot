@@ -114,6 +114,7 @@ async function testBilling(delivered: boolean, failure = false, chargeOk = true)
       assert.equal(max, 3); events.charges.push(price); return { ok: chargeOk, reason: 'insufficient' };
     },
     chargeFailMsg: () => 'Insufficient balance',
+    notifyGenerationFailure: async () => {},
     bot: { telegram: {
       editMessageText: async () => {}, sendMessage: async () => {}, deleteMessage: async () => {},
       getFileLink: async (id: string) => ({ href: `https://example.test/${id}` }),

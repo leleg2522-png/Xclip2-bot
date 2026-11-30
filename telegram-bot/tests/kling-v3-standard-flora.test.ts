@@ -119,6 +119,7 @@ async function billingTest(outcome: string, route: 'p5' | 'p4' | 'xclip_motion' 
       assert.equal(limit, 3); events.charges.push(amount); return { ok: outcome !== 'insufficient', reason: 'insufficient' };
     },
     chargeFailMsg: () => 'No balance',
+    notifyGenerationFailure: async () => {},
     bot: { telegram: { editMessageText: async (_chat: number, _msg: number, _inline: unknown, text: string) => { events.messages.push(text); },
       sendMessage: async (_chat: number, text: string) => { events.messages.push(text); }, deleteMessage: async () => {},
       getFileLink: async (id: string) => ({ href: `https://example.test/${id}` }) } },
