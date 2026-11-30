@@ -1748,3 +1748,17 @@ mtime_ms = 1796071931875
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/5607ac26-fc36-4e1a-938c-38d50ad009d5/6eaf5257-0eb4-43da-998a-fc9195b59c1b"
 storage_version_token = "1796072215837867"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "iAQqe0lU3ALDoelFCqrCl"
+uri = "file://generated-artifacts/newtake-multi-character-short-test/result.mp4"
+type = "video"
+title = "Hasil tes 3 karakter — Seedance 2.5 Flash"
+description = "Tiga foto baru sebagai aset terpisah. Hasil 10,08 detik, 854×480, audio AAC; 130 power. Ketiga karakter utama terlihat bersama pada cuplikan awal, tengah, dan akhir."
+logical_id = "ac2d355e-6c20-4dc8-ab6f-f24788ef7db2"
+content_hash = "sha256:b89bea0556d11d8b389ce1a899edc8d0b7db04980a0a4336e06f4ff77383383c"
+size = 4240551
+mtime_ms = 1796072933130
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/ac2d355e-6c20-4dc8-ab6f-f24788ef7db2/37979d23-ab4d-48a8-ab9b-472e8b2a9e43"
+storage_version_token = "1796073079278120"
+content_type = "video/mp4"

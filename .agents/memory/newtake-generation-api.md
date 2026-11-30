@@ -62,11 +62,18 @@ paid submission solely because polling or parsing fails.
 
 Three different new JPEGs were successfully uploaded and registered as three
 distinct assets from the workspace, using the fuller browser capture's flow.
-Downloaded CDN bytes matched each source SHA-1. This establishes transport and
-asset registration, not completed multi-character generation or face fidelity.
+Downloaded CDN bytes matched each source SHA-1. A separately authorized
+ten-second Flash generation with all three assets also completed: the MP4
+was 854×480, 10.08 seconds, with AAC audio, and reported 130 power.
+Samples near the beginning, middle, and end show all three principal adults
+together in the requested left/center/right order with their distinct cream,
+white, and grey outfits. This establishes that specific three-character
+workflow, not perfect face fidelity, exact gesture timing, or a guarantee for
+every photo. Background cafe patrons were present despite the no-extras prompt.
 
 **Why:** Simply reusing an old image URL, creating an image collage, or adding
-character labels does not establish real multi-reference support.
+character labels does not establish real multi-reference support. This test
+used three independently uploaded, registered, and bound source photos.
 
 **How to apply:** Preserve separate uploads and actual asset bindings:
 
@@ -98,4 +105,6 @@ observed quotes, not a permanent pricing promise.
 with the same authenticated session; available power is
 `data.attr.usablePower`, not total historical power. Treat application code
 `1200000136` as insufficient balance, not unsupported multi-image input.
-Do not claim multi-character generation succeeded from uploads and a quote alone.
+Do not claim multi-character generation succeeded from uploads and a quote
+alone; distinguish the completed ten-second example above from uncompleted
+30-second multi-character requests.
