@@ -56,5 +56,5 @@
 - [Genjutsu character swap](genjutsu-product.md) — 1 video, 1–10 images, user-written prompt; standard Seedance 2.5, 15s/30s packages; review raw owner tests before finishing.
 - [Seedance reference numbering](seedance-reference-numbering.md) — Dreamina-style actual image binding, not cosmetic labels; provider semantics need separate output evidence.
 - [Posbot API contract](posbot-api.md) — use downloadable Markdown: transactions recover job_code; /status/<job_code> returns results without portal login. Never resubmit on parse failure.
-- [Newtake generation API](newtake-generation-api.md) — Flash/3-character tests succeeded; refresh needs genuine fpRequestId plus refreshToken/webid; quotes do not check wallet.
+- [Newtake access routes](newtake-generation-api.md) — official OAuth MCP is separate from browser refresh requiring FP; browser Flash/3-character tests succeeded; quotes do not check wallet.
 - [Vgenv video API](vgenv-api.md) — 30s/768p needs Long Videos, not ordinary 15s Videos; verify key capabilities and live quote before promising access or cost.

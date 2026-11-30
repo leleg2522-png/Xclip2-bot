@@ -1,9 +1,30 @@
 ---
 name: Newtake browser generation API
-description: Verified Flash generation/uploads, refresh-token device verification, and power checks.
+description: Verified browser generation, refresh/device proof, power checks, and a separate official OAuth MCP route.
 ---
 
 # Newtake generation
+
+## Official MCP is a separate access route
+
+Newtake's official plugin page and its `newtake-ai/marketplace` repository
+document a remote MCP server at `https://mcp.newtake.ai/mcp`. Users authorize
+their own Newtake account through OAuth. Documented capabilities include
+project/canvas access, model discovery, and image/video generation.
+
+**Why:** The browser API's verified refresh requirement for `fpRequestId`
+does not establish that every Newtake integration requires exporting browser
+tokens or FP metadata. The official MCP instructions instead describe account
+authorization.
+
+**How to apply:** Consider the official OAuth MCP route separately before
+requesting another HAR or manual FP export. Documentation does not prove
+unattended refresh, a particular account's model access, or working generation
+through the bot; verify those before migrating. Do not replay paid browser
+jobs through MCP or run new paid tests without permission.
+
+Sources: https://www.newtake.ai/plugin and
+https://github.com/newtake-ai/marketplace .
 
 The browser flow uses HTTP against `https://api.newtake.tv`, with origin
 `https://www.newtake.ai` and `token`/`webid` session headers. Its UI labels
