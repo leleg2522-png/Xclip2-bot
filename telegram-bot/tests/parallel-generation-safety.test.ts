@@ -18,7 +18,11 @@ assert.match(source, /const blocked = reserveGenerationDraft\(userId, startKind\
 assert.match(source, /const continuationKind = generationDraftKindForContinuation\(data\);/);
 assert.match(source, /session\.generationDraftKind !== continuationKind/);
 assert.match(source, /generationCompleted = data\.mode === 'idle'/);
-assert.match(source, /bot\.command\('cancel', \(ctx\) => \{\s+setSession\(ctx\.from\.id, \{ mode: 'idle', generationDraft: false, generationDraftKind: undefined \}\);/s);
+const cancelHandler = source.match(/bot\.command\('cancel',[\s\S]*?\n\}\);/)?.[0] ?? '';
+assert.match(cancelHandler, /mode:\s*'idle'/);
+assert.match(cancelHandler, /generationDraft:\s*false/);
+assert.match(cancelHandler, /generationDraftKind:\s*undefined/);
+assert.match(cancelHandler, /activeModelControlId:\s*undefined/);
 assert.match(source, /MAX_PARALLEL_GENERATIONS_PER_USER\} proses generate aktif/);
 
 const concurrentCharges = source.match(/beginCharge\(dbUserId, PRICE, 3\)/g) ?? [];

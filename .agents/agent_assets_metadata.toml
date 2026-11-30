@@ -1762,3 +1762,17 @@ mtime_ms = 1796072933130
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/ac2d355e-6c20-4dc8-ab6f-f24788ef7db2/37979d23-ab4d-48a8-ab9b-472e8b2a9e43"
 storage_version_token = "1796073079278120"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "Jq7q630dvYJoeKQcdEERk"
+uri = "file://generated-artifacts/vgenv-live/xclip-30s-768p.mp4"
+type = "video"
+title = "Xclip · 30 detik · 768p"
+description = "Hasil video uji: tepat 30 detik, 1344×768 piksel, dengan audio. Durasi dan resolusi telah diperiksa."
+logical_id = "9092b8b6-3396-4dc8-950f-c5d0256c8e85"
+content_hash = "sha256:7829afe4d3dd7a5770b27b87b7af417005e46a493368665bf43f40c602a14a5f"
+size = 11907584
+mtime_ms = 1796079330835
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/9092b8b6-3396-4dc8-950f-c5d0256c8e85/10c0a7ff-64e5-4414-9d41-593e44e5122f"
+storage_version_token = "1796079447036208"
+content_type = "video/mp4"

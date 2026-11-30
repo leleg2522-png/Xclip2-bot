@@ -5,19 +5,42 @@ description: Official Vgenv documentation distinguishes 30-second Long Videos fr
 
 # Vgenv duration and API selection
 
+## Public naming
+
+Call this new 30-second option **Xclip**, not MiniMax, in customer menus,
+pricing, progress, and results. Keep it under Xclip rather than the MiniMax
+menu family. This does not rename the existing MiniMax variants.
+
+**Why:** The user explicitly said, “Namanya di bot jangan minimax tapi xclip.”
+
+**How to apply:** Preserve backend model IDs and existing control identifiers;
+the requested change is public branding, not a different model or provider.
+
 Use Vgenv's **Long Videos** resource for a new 30-second, 768p video, not its
 ordinary Videos resource or a client-side concatenation of two paid jobs.
 
 **Why:** Official developer docs and the public OpenAPI specify 16–30 whole
 seconds for `/v3/long-videos`; ordinary generation is limited to 15 seconds.
-Both 480p and 768p are documented for Long Videos. This was documentation
-verification only, not proof that a particular project key has access or that
-a real output has the advertised duration/resolution.
+Both 480p and 768p are documented for Long Videos. Capabilities and quotes
+still need checking against the current project key.
 
 **How to apply:** With a project API key, check Long Videos capabilities and a
 30-second quote before implementation/testing against an account. Confirm
 `enabled`, duration, resolutions, models, tiers, and material support. Do not
 silently downgrade to 15 seconds, 480p, or a different resource if unavailable.
+
+## Verified output boundary
+
+A Base/Fast Long Videos text-to-video request completed; ffprobe confirmed
+1344×768, exactly 30 seconds, with an audio stream. Photo upload and a
+first-frame Long Videos quote also worked, but a paid image-to-video execution
+was not part of that verification.
+
+**Why:** This distinguishes a real 30-second MP4 from accepting a quote or
+merely trusting response metadata, without overstating image-guidance quality.
+
+**How to apply:** Reuse this evidence rather than repeating paid tests without
+authorization; keep checking actual MP4 duration/resolution before delivery.
 
 ## Authentication, inputs, and costs
 

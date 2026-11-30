@@ -36,6 +36,11 @@ import { PooledVeniceWan3 } from './venice-pooled-wan3';
 import { registerVeniceAdmin } from './venice-admin';
 import { NewtakeAccountPool } from './newtake-account-pool';
 import { registerNewtakeAdmin } from './newtake-admin';
+import { VgenvClient, VGENV_PRICE, VGENV_LABEL } from './vgenv';
+import { createVgenvBot, type VgenvMode, type VgenvDraft } from './vgenv-bot';
+import { inspectVgenv } from './vgenv-media';
+import { VgenvStore } from './vgenv-store';
+import { executeVgenvOrder } from './vgenv-order';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
 import {
@@ -214,6 +219,7 @@ const generateVivareelWan = (input: WanInput) => generateVivareelWanFromPool(inp
 const deapiKeyPool = new DeapiKeyPool({ query: dbq });
 const veniceKeyPool = new VeniceKeyPool({ query: dbq });
 const newtakeAccountPool = new NewtakeAccountPool({ query: dbq }, process.env.SESSION_SECRET);
+const vgenvJobs = new VgenvStore({ query: dbq });
 // CRITICAL: a pooled client can error while idle (server closed the socket).
 // The pg Pool emits 'error' for that; with NO listener Node treats it as an
 // unhandled 'error' event and CRASHES the process — which wipes every
@@ -296,6 +302,7 @@ const MODEL_PRICES = {
   veo_lite: 1500,      // Veo 3.1 Lite Full HD (SnapGen, with audio)
   picsart_veo31_4k: 2500, // Veo 3.1 Lite native 720p
   picsart_minimax_h3: 4000, // MiniMax H3 Max, 15s image-to-video / start-end frame
+  vgenv_h3: VGENV_PRICE, // Separate Base/Fast Long Videos, 30s, native 768p.
   nb_pro: 500,         // Nano Banana Pro package (SnapGen, shared Banana 2 backend)
   nb_2: 500,           // Nano Banana 2 package (SnapGen, shared Banana 2 backend)
   nb_2lite: 500,       // Nano Banana 2 Lite package (SnapGen, shared Banana 2 backend)
@@ -390,7 +397,7 @@ function describeError(err: any): string {
 // an internal provider name into a display label.
 function customerSafeModelLabel(label: string, fallback: string): string {
   const safe = String(label || '')
-    .replace(/\b(?:Picsart|Flora(?:\s*AI)?|Freebeat|OneOver|Renderful|Vivareel|Snapgen|Deapi|Alriz|Chinaapi|Aiveed|Botelex|Buatsimpel|Flowy|Novai|Modelrunner|Edanbot|Decodo)\b/gi, '')
+    .replace(/\b(?:Picsart|Flora(?:\s*AI)?|Freebeat|OneOver|Renderful|Vivareel|Vgenv|Snapgen|Deapi|Alriz|Chinaapi|Aiveed|Botelex|Buatsimpel|Flowy|Novai|Modelrunner|Edanbot|Decodo)\b/gi, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+([·:])/g, '$1')
     .trim();
@@ -1831,6 +1838,7 @@ picsart.initPicsart(db, (msg: string) => {
 // ─── Session state ────────────────────────────────────────────────────────────
 
 type Mode =
+  | VgenvMode
   | 'genjutsu'
   | BudgetVideoMode
   | P2Mode
@@ -1934,6 +1942,7 @@ type Mode =
   | 'topup_wait_custom';
 
 type GenerationDraftKind =
+  | 'vgenv'
   | 'genjutsu'
   | 'kling'
   | 'klingp2'
@@ -1969,8 +1978,10 @@ type GenerationDraftKind =
   | 'seedance25_p2'
   | 'posbot_seedance25'
   | 'budget_video';
+// Vgenv's draft is separate from the existing 15-second MiniMax wizard.
 
 interface Session {
+  vgenvDraft?: VgenvDraft;
   activeModelControlId?: string;
   genjutsuDraft?: GenjutsuDraft;
   seedanceAudioDraft?: SeedanceAudioDraft;
@@ -2226,10 +2237,12 @@ function setSession(userId: number, data: Partial<Session>) {
     ...current,
     ...data,
     ...(generationCompleted ? { generationDraft: false, generationDraftKind: undefined } : {}),
+    ...(data.mode && !data.mode.startsWith('vgenv_') ? { vgenvDraft: undefined } : {}),
   });
 }
 
 const GENERATION_DRAFT_MODES = new Set<Mode>([
+  'vgenv_ratio', 'vgenv_image', 'vgenv_prompt',
   'genjutsu',
   'budget_video_ratio', 'budget_video_image', 'budget_video_end', 'budget_video_prompt',
   's25p2_wait_ratio', 's25p2_wait_media', 's25p2_wait_prompt',
@@ -2272,6 +2285,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
 ]);
 
 function generationDraftKindForStart(data: string): GenerationDraftKind | undefined {
+  if (data === 'mode_vgenv_h3') return 'vgenv';
   if (data.startsWith('mode_bvideo_') && isBudgetVideoModel(data.slice('mode_bvideo_'.length))) return 'budget_video';
   if (data.startsWith('mode_china_') && isChinaVideoModel(data.slice('mode_china_'.length))) return 'china_video';
   if (data.startsWith('mode_har_') && Object.hasOwn(HAR_MODELS, data.slice(9))) return 'har_models';
@@ -2322,6 +2336,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
 }
 
 function generationDraftKindForContinuation(data: string): GenerationDraftKind | undefined {
+  if (data.startsWith('vgenv_')) return 'vgenv';
   if (data.startsWith('genjutsu_')) return 'genjutsu';
   if (data.startsWith('bvideo_')) return 'budget_video';
   if (data.startsWith('s25p2_')) return 'seedance25_p2';
@@ -2952,6 +2967,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('🎞️ Veo 3.1 Lite (Full HD)', 'mode_veolite')],
     [Markup.button.callback('🎞️ Veo 3.1 Lite 720p (Rp2.500)', 'mode_veo31')],
     [Markup.button.callback('🎬 MiniMax H3 • 15 detik', 'mode_minimax_h3')],
+    [Markup.button.callback(`Xclip · 30 detik · 768p · ${formatRupiah(MODEL_PRICES.vgenv_h3)}`, 'mode_vgenv_h3')],
     [Markup.button.callback('✨ Gemini Omni', 'mode_gomni')],
     [Markup.button.callback('✨ Gemini Omni 1.2', 'mode_gomni12')],
   ];
@@ -3533,6 +3549,7 @@ function hargaText(
     line('video_veo_lite', `Veo 3.1 Lite (Full HD) — ${formatRupiah(MODEL_PRICES.veo_lite)}`),
     line('video_veo_720', `Veo 3.1 Lite 720p (8 detik) — ${formatRupiah(MODEL_PRICES.picsart_veo31_4k)}`),
     line('video_minimax_h3', `MiniMax H3 (15 detik · hingga 1K) — ${formatRupiah(promoPrice('minimax_h3', MODEL_PRICES.picsart_minimax_h3))}`),
+    line('video_minimax_h3_30', `Xclip (30 detik · 768p) — ${formatRupiah(MODEL_PRICES.vgenv_h3)}`),
     line('video_gemini_omni', `Gemini Omni — ${formatRupiah(MODEL_PRICES.gemini_omni)}`),
     line('video_gemini_omni12', `Gemini Omni 1.2 (360p native · 10 detik) — ${formatRupiah(MODEL_PRICES.gemini_omni_12)}`),
     line('chat_ai', `Chat AI — ${formatRupiah(MODEL_PRICES.chat)}/pesan`),
@@ -3768,6 +3785,77 @@ async function pollPendingTopups(): Promise<void> {
 // ─── Commands ─────────────────────────────────────────────────────────────────
 
 const budgetVideoApi = new BudgetVideoApi(deapiKeyPool, SNAPGEN_API_KEY);
+const vgenvBot = createVgenvBot({
+  session: getSession, set: setSession,
+  available: () => !!process.env.VGENV_API_KEY,
+  download: async (ctx, fileId, ratio) => {
+    const link = await ctx.telegram.getFileLink(fileId);
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer', timeout: 60000, maxContentLength: 10 * 1024 * 1024,
+    });
+    const image = sharp(Buffer.from(response.data), { limitInputPixels: 25_000_000 }).rotate();
+    const width = ratio === '16:9' ? 1344 : 768, height = ratio === '9:16' ? 1344 : 768;
+    return image.resize(width, height, { fit: 'cover' }).flatten({ background: '#fff' }).jpeg({ quality: 92 }).toBuffer();
+  },
+  run: async (ctx, dbUserId, input, statusId) => {
+    const chatId = ctx.chat.id, userId = ctx.from.id, key = crypto.randomUUID();
+    const persist = (event: Parameters<VgenvStore['persist']>[0]) => vgenvJobs.persist(event, dbUserId, chatId);
+    try { await persist({ key, stage: 'prepared' }); }
+    catch {
+      await bot.telegram.editMessageText(chatId, statusId, undefined,
+        'Penyimpanan tugas belum siap. Saldo tidak dipotong. /menu untuk kembali.').catch(() => {});
+      return;
+    }
+    let lastProgress = -1;
+    await executeVgenvOrder({
+      charge: () => beginCharge(dbUserId, MODEL_PRICES.vgenv_h3),
+      rejected: async reason => {
+        await bot.telegram.editMessageText(chatId, statusId, undefined,
+          chargeFailMsg(reason, MODEL_PRICES.vgenv_h3)).catch(() => {});
+      },
+      generate: async () => {
+        const client = new VgenvClient(process.env.VGENV_API_KEY ?? '');
+        const url = await client.generate(input, persist, progress => {
+          const step = Math.floor(progress / 10) * 10;
+          if (step === lastProgress) return;
+          lastProgress = step;
+          void bot.telegram.editMessageText(chatId, statusId, undefined,
+            `${VGENV_LABEL} · 30 detik · 768p: ${step}%.\nHasil dikirim otomatis.`).catch(() => {});
+        }, key);
+        const output = await downloadBuffer(url);
+        await inspectVgenv(output.buf, input.ratio);
+        return publishMedia(output.buf, true);
+      },
+      deliver: async url => {
+        const delivered = await sendResult(chatId, url,
+          `${VGENV_LABEL} · 30 detik · 768p · ${input.ratio}\n\n/menu untuk buat lagi`, true);
+        if (delivered) {
+          markGenSuccess(userId);
+          await persist({ key, stage: 'delivered' }).catch(() => {
+            console.error(`[vgenv] delivery journal pending request=${key}`);
+          });
+          await bot.telegram.deleteMessage(chatId, statusId).catch(() => {});
+        }
+        return delivered;
+      },
+      refund: () => vgenvJobs.refund(key),
+      refunded: async () => {
+        await bot.telegram.sendMessage(chatId, `Saldo ${formatRupiah(MODEL_PRICES.vgenv_h3)} dikembalikan.`).catch(() => {});
+      },
+      failed: async () => {
+        console.error(`[vgenv] generation/delivery failed request=${key}; details withheld`);
+        await bot.telegram.editMessageText(chatId, statusId, undefined,
+          'Video tidak berhasil dibuat atau dikirim. Saldo akan dikembalikan penuh.\n/menu untuk kembali.').catch(() => {});
+      },
+      release: () => releaseGenerating(dbUserId),
+    }).catch(async () => {
+      console.error(`[vgenv] refund unconfirmed request=${key}`);
+      await bot.telegram.sendMessage(chatId,
+        `Pengembalian saldo belum dapat dikonfirmasi. Hubungi admin dengan kode ${key}.`).catch(() => {});
+    });
+  },
+  error: () => console.error('[vgenv] operation requires attention; credential details withheld'),
+});
 const budgetVideoBot = createBudgetVideoBot({
   session: getSession, set: setSession,
   download: async (ctx, fileId) => {
@@ -3874,6 +3962,13 @@ bot.use(async (ctx, next) => {
     return;
   }
   return next();
+});
+
+bot.use(async (ctx, next) => {
+  if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('vgenv_')
+    || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
+  if (!await requireLogin(ctx)) return;
+  return vgenvBot.message(ctx);
 });
 
 bot.use(async (ctx, next) => {
@@ -5103,6 +5198,9 @@ bot.on('callback_query', async (ctx) => {
 
   if (data.startsWith('mode_bvideo_') || data.startsWith('bvideo_')) {
     return budgetVideoBot.callback(ctx, data);
+  }
+  if (data === 'mode_vgenv_h3' || data.startsWith('vgenv_')) {
+    return vgenvBot.callback(ctx, data);
   }
 
   if (data === 'mode_seedance25_p2' || data.startsWith('s25p2_')) {
@@ -15047,6 +15145,12 @@ app.listen(PORT, () => {
     console.log('Newtake account pool ready');
   } catch {
     console.error('Newtake pool initialization failed; credential details withheld');
+  }
+  try {
+    await vgenvJobs.ensureSchema();
+    console.log('Vgenv video journal ready');
+  } catch {
+    console.error('Vgenv video journal unavailable; new tasks will fail before charging');
   }
   try {
     await modelAvailability.initialize();

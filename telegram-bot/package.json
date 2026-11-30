@@ -4,6 +4,8 @@
   "description": "Telegram bot for video generation, including Kling Motion Control via Picsart",
   "main": "dist/index.js",
   "scripts": {
+    "test:vgenv": "tsx tests/vgenv.test.ts",
+    "setup:vgenv": "tsx scripts/setup-vgenv.ts",
     "test:newtake-pool": "tsx tests/newtake-pool.test.ts",
     "setup:newtake-pool": "tsx scripts/setup-newtake-pool.ts",
     "test:venice-pool": "tsx tests/venice-pool.test.ts",

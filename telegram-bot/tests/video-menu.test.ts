@@ -26,6 +26,7 @@ const context = vm.createContext({
   modelAvailability: { isEnabled: (key: string) => !disabledModelKeys.has(key) },
   SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
   MODEL_PRICES: {
+    vgenv_h3: 4000,
     seedance25_p2: 8500, picsart_seedance_25_flash: 6000,
     seedance25_p3_i2v_15: 5500, seedance25_p3_i2v: 9999, posbot_seedance25: 7000,
   },
@@ -87,7 +88,7 @@ const expected = [
   'mode_pi2v_wan_v3', 'mode_flora_minimax_h3_480',
   'mode_flora_wan_v3_480', 'mode_flora_seedance_2_480', 'mode_flora_seedance_2_5_480', 'mode_kling21', 'mode_kling21p2',
   'mode_gomni11_flora', 'mode_rw', 'mode_sora', 'mode_veofast', 'mode_veolite', 'mode_veo31',
-  'mode_minimax_h3', 'mode_gomni', 'mode_gomni12',
+  'mode_minimax_h3', 'mode_vgenv_h3', 'mode_gomni', 'mode_gomni12',
 ];
 assert.deepEqual(modelRows.flat().map((b: any) => b.callback_data).sort(), [...expected].sort());
 assert.equal(main.flat().filter((b: any) => b.callback_data === 'menu_video').length, 1);
@@ -127,13 +128,14 @@ for (const family of VIDEO_FAMILIES) {
   assert.equal(vm.runInContext(`isGenerationEntryCallback(${JSON.stringify(callback)})`, context), false);
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
-assert.deepEqual(counts, { kling: 11, seedance: 10, genjutsu: 1, veo: 3, wan: 2, minimax: 4,
+assert.deepEqual(counts, { kling: 11, seedance: 10, genjutsu: 1, veo: 3, wan: 2, minimax: 4, xclip: 1,
   gemini: 3, ltx: 3, grok: 1, pixverse: 1, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);
 assert.equal(buildVideoMenuScreen('menu_video_family_invalid', modelRows), undefined);
 assert.equal(buildVideoMenuScreen('menu_video_family_toString', modelRows), undefined);
 assert.equal(buildVideoMenuScreen('mode_rw', modelRows), undefined);
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_vgenv_h3').text, /^Xclip · 30 detik · 768p · Rp4\.000$/);
 assert.throws(() => buildVideoMenuScreen('menu_video', [[{ text: 'Unknown', callback_data: 'unknown_model' }]]), /UNMAPPED/);
 assert.throws(() => buildVideoMenuScreen('menu_video', [modelRows[0], modelRows[0]]), /DUPLICATE/);
 

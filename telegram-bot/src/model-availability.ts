@@ -48,6 +48,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_veo_lite', label: 'Veo 3.1 Lite Full HD', group: 'Video', callbacks: ['mode_veolite'] },
   { key: 'video_veo_720', label: 'Veo 3.1 Lite 720p', group: 'Video', callbacks: ['mode_veo31'] },
   { key: 'video_minimax_h3', label: 'MiniMax H3', group: 'Video', callbacks: ['mode_minimax_h3'] },
+  { key: 'video_minimax_h3_30', label: 'Xclip 30 detik', group: 'Video', callbacks: ['mode_vgenv_h3'] },
   { key: 'video_gemini_omni', label: 'Gemini Omni', group: 'Video', callbacks: ['mode_gomni'] },
   { key: 'video_gemini_omni12', label: 'Gemini Omni 1.2', group: 'Video', callbacks: ['mode_gomni12'] },
   { key: 'video_kling_mc_p1', label: 'Kling Motion Control P1', group: 'Video', callbacks: ['mode_kling'] },
