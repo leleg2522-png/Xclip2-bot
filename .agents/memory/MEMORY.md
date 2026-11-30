@@ -56,4 +56,4 @@
 - [Genjutsu character swap](genjutsu-product.md) — 1 video, 1–10 images, user-written prompt; standard Seedance 2.5, 15s/30s packages; review raw owner tests before finishing.
 - [Seedance reference numbering](seedance-reference-numbering.md) — Dreamina-style actual image binding, not cosmetic labels; provider semantics need separate output evidence.
 - [Posbot API contract](posbot-api.md) — use downloadable Markdown: transactions recover job_code; /status/<job_code> returns results without portal login. Never resubmit on parse failure.
-- [Newtake generation API](newtake-generation-api.md) — Seedance 2.5 Flash completed at 480p/30s with audio; browser HTTP flow captured, but upload and session refresh remain unverified.
+- [Newtake generation API](newtake-generation-api.md) — Flash 480p/30s completed; three new uploads/assets verified. Quotes do not check wallet; code 1200000136 means low power.

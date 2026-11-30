@@ -1734,3 +1734,17 @@ mtime_ms = 1796071371612
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/5a1bf757-2af4-4c59-a585-7d2d18136c17/d3927d5d-2358-42ae-a4b8-f991b18fe93d"
 storage_version_token = "1796071480293518"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "BIARjqZaT3aJz_3MoflD-"
+uri = "file://generated-artifacts/newtake-multi-character-test/references.jpg"
+type = "image"
+title = "Tiga foto referensi tes Newtake"
+description = "Foto-foto ini sudah di-upload sebagai tiga file terpisah dan didaftarkan sebagai tiga aset karakter berbeda. Ini referensi, bukan hasil video."
+logical_id = "5607ac26-fc36-4e1a-938c-38d50ad009d5"
+content_hash = "sha256:104022f2fa3f623be1e1d6947da00c7a79f03e66ba8638ee1b0176b70154e899"
+size = 26476
+mtime_ms = 1796071931875
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/5607ac26-fc36-4e1a-938c-38d50ad009d5/6eaf5257-0eb4-43da-998a-fc9195b59c1b"
+storage_version_token = "1796072215837867"
+content_type = "image/jpeg"

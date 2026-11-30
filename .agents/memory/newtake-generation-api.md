@@ -1,6 +1,6 @@
 ---
 name: Newtake browser generation API
-description: Completed Seedance 2.5 Flash evidence and unverified upload/session flows.
+description: Completed Seedance Flash generation, verified new uploads/asset registration, and power checks.
 ---
 
 # Newtake generation
@@ -53,8 +53,49 @@ resubmission, even after background monitors were lost.
   to read `videos[].previewPath`, the downloadable MP4.
 - This example reports 390 power, not rupiah or a universal tariff.
 
-The capture starts after the image upload. GETs under `/upload-images/`
-are previews, not upload evidence. Upload/asset registration, login/refresh,
-whether project/node metadata is mandatory, and error status mappings remain
-unverified. Establish these before claiming a full bot integration; never
-replay an accepted paid submission solely because polling or parsing fails.
+The small completion capture starts after upload; its GETs under
+`/upload-images/` are previews, not upload evidence. Login/refresh and whether
+project/node metadata is mandatory remain unverified. Never replay an accepted
+paid submission solely because polling or parsing fails.
+
+## New image uploads and separate character assets
+
+Three different new JPEGs were successfully uploaded and registered as three
+distinct assets from the workspace, using the fuller browser capture's flow.
+Downloaded CDN bytes matched each source SHA-1. This establishes transport and
+asset registration, not completed multi-character generation or face fidelity.
+
+**Why:** Simply reusing an old image URL, creating an image collage, or adding
+character labels does not establish real multi-reference support.
+
+**How to apply:** Preserve separate uploads and actual asset bindings:
+
+1. POST `https://bridge.newtake.tv/gateway/oss-server-api/oss-service/api/oss/pre-sign/4`
+   with session authentication and `{path, contentType}`. The observed path
+   convention is `upload-images/<account-namespace>/<sha1>.jpg`.
+2. PUT the JPEG bytes to returned `data.ossUrl`, sending only the matching
+   content type, never the Newtake session headers. Keep `data.cdnUrl`.
+   Signed upload URLs are temporary credentials: do not log or persist them.
+3. POST `/api/third_asset/create` with
+   `{assetUrl: cdnUrl, assetType: "image", force: false, version: 1}`.
+4. Poll `/api/third_asset/check` using `{uuids: [...]}`. A ready record has
+   `status: 1` and an `assetId`.
+5. Bind each real ID as `asset://<assetId>` in both `imageListV2[].assetId`
+   and `mixedList[].url`, with `actualUrl` pointing to that image's CDN URL.
+   Keep width/height and the same ordered references in both arrays.
+
+## Power quotes versus wallet balance
+
+A successful quote does not check available power. Check the wallet separately
+before any paid submission.
+
+**Why:** A three-image 30-second Flash quote returned 390 power, but creation
+failed with `1200000136`; the captured frontend maps that code to
+`canvas_low_balance`. A shorter ten-second quote was 130 power. These are
+observed quotes, not a permanent pricing promise.
+
+**How to apply:** Read `GET https://api2.newtake.tv/api/www/member/account`
+with the same authenticated session; available power is
+`data.attr.usablePower`, not total historical power. Treat application code
+`1200000136` as insufficient balance, not unsupported multi-image input.
+Do not claim multi-character generation succeeded from uploads and a quote alone.
