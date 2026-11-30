@@ -36,6 +36,10 @@ import { PooledVeniceWan3 } from './venice-pooled-wan3';
 import { registerVeniceAdmin } from './venice-admin';
 import { NewtakeAccountPool } from './newtake-account-pool';
 import { registerNewtakeAdmin } from './newtake-admin';
+import { NewtakeMcpStore } from './newtake-mcp-store';
+import { NewtakeMcpOAuth } from './newtake-mcp-oauth';
+import { registerNewtakeMcpAdmin } from './newtake-mcp-admin';
+import { registerNewtakeMcpRoutes } from './newtake-mcp-routes';
 import { VgenvClient, VGENV_PRICE, VGENV_LABEL } from './vgenv';
 import { createVgenvBot, type VgenvMode, type VgenvDraft } from './vgenv-bot';
 import { inspectVgenv } from './vgenv-media';
@@ -219,6 +223,12 @@ const generateVivareelWan = (input: WanInput) => generateVivareelWanFromPool(inp
 const deapiKeyPool = new DeapiKeyPool({ query: dbq });
 const veniceKeyPool = new VeniceKeyPool({ query: dbq });
 const newtakeAccountPool = new NewtakeAccountPool({ query: dbq }, process.env.SESSION_SECRET);
+// OAuth code/refresh exchanges use the raw pool, not the auto-retry DB wrapper.
+const newtakeMcpStore = new NewtakeMcpStore(db, process.env.SESSION_SECRET);
+const newtakeMcpOAuth = new NewtakeMcpOAuth(newtakeMcpStore, publicBaseUrl, async owner => {
+  const result = await db.query('SELECT is_admin FROM users WHERE telegram_id=$1', [owner]);
+  return result.rows[0]?.is_admin === true;
+});
 const vgenvJobs = new VgenvStore({ query: dbq });
 // CRITICAL: a pooled client can error while idle (server closed the socket).
 // The pg Pool emits 'error' for that; with NO listener Node treats it as an
@@ -1744,6 +1754,7 @@ registerVivareelAdmin(bot, vivareelKeyPool, requireAdmin);
 registerDeapiAdmin(bot, deapiKeyPool, requireAdmin);
 registerVeniceAdmin(bot, veniceKeyPool, requireAdmin);
 registerNewtakeAdmin(bot, newtakeAccountPool, requireAdmin);
+registerNewtakeMcpAdmin(bot, newtakeMcpOAuth, requireAdmin);
 const microdramaStore = new PgDramaStore(db);
 function registerLegacyMicrodrama() {
 registerMicrodrama(bot, microdramaStore, requireAdmin, async owner => {
@@ -14935,6 +14946,7 @@ async function refundExpiredBridgeJobs(): Promise<void> {
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+registerNewtakeMcpRoutes(app, newtakeMcpOAuth, publicBaseUrl);
 app.use(express.json({ limit: '32kb' }));
 
 app.get('/', (_req, res) => res.send('OK'));
@@ -15145,6 +15157,12 @@ app.listen(PORT, () => {
     console.log('Newtake account pool ready');
   } catch {
     console.error('Newtake pool initialization failed; credential details withheld');
+  }
+  try {
+    await newtakeMcpStore.ensureSchema();
+    console.log('Newtake MCP OAuth storage ready; inspection only, generation disabled');
+  } catch {
+    console.error('Newtake MCP OAuth storage unavailable; credential details withheld');
   }
   try {
     await vgenvJobs.ensureSchema();

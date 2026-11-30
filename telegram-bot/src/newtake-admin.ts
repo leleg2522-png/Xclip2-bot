@@ -14,7 +14,8 @@ export function registerNewtakeAdmin(
     }
     return true;
   };
-  const help = '\n\n/importnewtakeakun — impor dari Secrets\n/ceknewtakepool — cek semua sesi dan power' +
+  const help = '\n\n/newtakemcp — hubungkan OAuth MCP untuk pemeriksaan tanpa generate' +
+    '\n/importnewtakeakun — impor dari Secrets\n/ceknewtakepool — cek semua sesi dan power' +
     '\n/ceknewtakeakun ID\n/nonaktifnewtakeakun ID\n/restorenewtakeakun ID' +
     '\n\nJangan kirim refresh token atau webid lewat Telegram. Simpan pasangan akun di NEWTAKE_ACCOUNTS_JSON melalui Secrets. ' +
     'Status challenge berarti verifikasi perangkat perlu diperbarui; gunakan fpRequestId yang sah dari browser akun sendiri. ' +

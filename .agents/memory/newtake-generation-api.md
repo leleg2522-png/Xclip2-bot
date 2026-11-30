@@ -7,6 +7,16 @@ description: Verified browser generation, refresh/device proof, power checks, an
 
 ## Official MCP is a separate access route
 
+The intended MCP connection is **the Telegram bot itself**, not a Replit Agent
+connector.
+
+**Why:** The user clarified, “Lah bukannya kita ingin menyambungkan ke bot gimana
+caranya?” after being directed to Agent integrations.
+
+**How to apply:** Use a bot-owned OAuth flow and runtime MCP client. Do not
+substitute connecting Newtake to the development assistant for connecting the
+running Telegram service.
+
 Newtake's official plugin page and its `newtake-ai/marketplace` repository
 document a remote MCP server at `https://mcp.newtake.ai/mcp`. Users authorize
 their own Newtake account through OAuth. Documented capabilities include
