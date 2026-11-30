@@ -35,6 +35,10 @@ its fresh quote, with balances unchanged after rejection. This confirms a
 video funding-check discrepancy, not a proven rule that balances never combine.
 Do not present a top-up or currency conversion as a guaranteed fix without
 further evidence.
+In a separately authorized Wan 3.0 test, queue acceptance reduced USD by the
+full quoted price while bundled credits stayed unchanged. This is direct
+evidence of USD-funded video billing for that request, not proof that every
+Venice endpoint excludes bundled credits or that balances can never combine.
 Sources: https://venice.ai/faqs/all ,
 https://docs.venice.ai/pricing#paying-for-usage .
 

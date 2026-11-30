@@ -3,13 +3,15 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import axios from 'axios';
 import { Pool } from 'pg';
-import { VeniceSeedance25, type VeniceJob, type VeniceSeedanceInput } from '../src/venice-seedance25';
+import { VeniceSeedance25, veniceResponseFailure, type VeniceJob, type VeniceSeedanceInput } from '../src/venice-seedance25';
 import { inspectFloraUpscaleVideo, normalizeFlora1080 } from '../src/flora-upscale-media';
 
 // This flag selects exactly one separately approved retest, not an arbitrary
 // new run name. Its own durable submit marker prevents any further replay.
 const authorizedRetest = process.argv.includes('--authorized-retest');
-const root = path.resolve(__dirname, authorizedRetest
+const wan3 = process.argv.includes('--wan3-once');
+if (wan3 && authorizedRetest) throw Error('CONFLICTING_TEST_MODES');
+const root = path.resolve(__dirname, wan3 ? '../../generated-artifacts/venice-wan3-owner-once' : authorizedRetest
   ? '../../generated-artifacts/venice-seedance25-owner-retest-once'
   : '../../generated-artifacts/venice-seedance25-owner-once');
 const statePath = path.join(root, 'state.json');
@@ -30,6 +32,20 @@ async function exists(file: string) {
   try { await fs.access(file); return true; } catch { return false; }
 }
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+async function wanRequest(phase: 'QUOTE' | 'SUBMIT', payload: object) {
+  let response: Response;
+  try {
+    response = await fetch(`https://api.venice.ai/api/v1/video/${phase === 'QUOTE' ? 'quote' : 'queue'}`, {
+      method: 'POST', headers: {
+        Authorization: `Bearer ${process.env.VENICE_API_KEY}`, 'Content-Type': 'application/json',
+      }, body: JSON.stringify(payload), signal: AbortSignal.timeout(phase === 'QUOTE' ? 30_000 : 120_000),
+    });
+  } catch { throw Error(phase === 'SUBMIT' ? 'VENICE_SUBMIT_AMBIGUOUS' : 'VENICE_QUOTE_REQUEST_FAILED'); }
+  if (!response.ok) throw await veniceResponseFailure(response, phase);
+  const result: any = await response.json().catch(() => null);
+  if (!result) throw Error(phase === 'SUBMIT' ? 'VENICE_SUBMIT_AMBIGUOUS' : 'VENICE_QUOTE_INVALID');
+  return result;
+}
 async function main() {
   if (!process.argv.includes('--paid-once')) throw Error('PAID_AUTHORIZATION_REQUIRED');
   if (!process.env.VENICE_API_KEY || !process.env.RAILWAY_DATABASE_URL) throw Error('TEST_SECRETS_MISSING');
@@ -51,7 +67,8 @@ async function main() {
   }
   if (state.finishingAttempted && !state.finishingId) throw Error('AMBIGUOUS_UPSCALE_DO_NOT_REPLAY');
   await save({ startedAt: state.startedAt ?? new Date().toISOString(),
-    botSaldoCharged: false, duration: 30, ratio: '9:16', nativeResolution: '480p', generatedAudio: true });
+    botSaldoCharged: false, duration: 30, ratio: '9:16', nativeResolution: '480p', generatedAudio: true,
+    testModel: wan3 ? 'wan-3-0-text-to-video' : 'seedance-2-5-text-to-video-basic' });
 
   // Read-only provider-key preflight. Never edit balances or key-pool status.
   const rows = await db.query(state.finishingKeyId
@@ -92,14 +109,44 @@ async function main() {
       console.log('RESUME_EXISTING_NATIVE_ID');
       bytes = await client.retrieve(state.native as VeniceJob);
     } else {
-      const quoteUsd = await client.quote(input);
-      if (quoteUsd > 3.86) throw Error('VENICE_QUOTE_EXCEEDS_TEST_CAP');
+      const wanPricing = { model: 'wan-3-0-text-to-video', duration: '30s', resolution: '480p',
+        aspect_ratio: '9:16', audio: true };
+      const quoteUsd = wan3 ? (await wanRequest('QUOTE', wanPricing)).quote : await client.quote(input);
+      if (typeof quoteUsd !== 'number' || !Number.isFinite(quoteUsd) || quoteUsd <= 0) {
+        throw Error('VENICE_QUOTE_INVALID');
+      }
+      if (quoteUsd > (wan3 ? 1.95 : 3.86)) throw Error('VENICE_QUOTE_EXCEEDS_TEST_CAP');
       await save({ quoteUsd });
       console.log('VENICE_QUOTE_USD', quoteUsd);
-      bytes = await client.generate(input, quoteUsd, async native => {
+      if (wan3) {
+        const native: VeniceJob = { model: wanPricing.model, stage: 'submitting', quoteUsd };
         await save({ native });
         console.log('VENICE_STAGE', native.stage);
-      });
+        const accepted = await wanRequest('SUBMIT', { ...wanPricing, prompt: input.prompt });
+        if (typeof accepted.queue_id !== 'string' || !/^[a-zA-Z0-9_-]{1,200}$/.test(accepted.queue_id)) {
+          throw Error('VENICE_SUBMIT_AMBIGUOUS');
+        }
+        native.stage = 'submitted';
+        native.queueId = accepted.queue_id;
+        // Persist acceptance before any validation, polling or download.
+        await save({ native });
+        if (accepted.download_url !== undefined) {
+          const url = new URL(accepted.download_url);
+          if (url.protocol !== 'https:' || url.username || url.password) throw Error('VENICE_DOWNLOAD_URL_INVALID');
+          native.downloadUrl = url.href;
+          await save({ native });
+        }
+        console.log('WAN3_ONE_JOB_ACCEPTED');
+        if (accepted.model !== native.model) throw Error('VENICE_MODEL_MISMATCH');
+        bytes = await client.retrieve(native);
+        native.stage = 'completed';
+        await save({ native });
+      } else {
+        bytes = await client.generate(input, quoteUsd, async native => {
+          await save({ native });
+          console.log('VENICE_STAGE', native.stage);
+        });
+      }
     }
     await fs.writeFile(nativePath + '.tmp', bytes);
     await fs.rename(nativePath + '.tmp', nativePath);
@@ -113,7 +160,14 @@ async function main() {
   }
   // Venice may supply a signed delivery URL. Otherwise use an explicitly supplied
   // temporary self-hosted copy of our own native bytes; never a Telegram-token URL.
-  const sourceUrl = state.nativePublicUrl ?? state.native?.downloadUrl;
+  let sourceUrl = state.nativePublicUrl ?? state.native?.downloadUrl;
+  if (!sourceUrl && wan3 && process.env.REPLIT_DEV_DOMAIN) {
+    sourceUrl = new URL(
+      '/api/download/venice-wan3-qa-a682fa082e02ad8c530ea78faa8fda53.mp4',
+      `https://${process.env.REPLIT_DEV_DOMAIN}`,
+    ).href;
+    await save({ nativePublicUrl: sourceUrl });
+  }
   if (!sourceUrl) throw Error('NATIVE_READY_REQUIRES_PUBLIC_HOST');
   if (!state.finishingId) {
     const check = await http.get(sourceUrl, { responseType: 'arraybuffer' });

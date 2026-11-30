@@ -123,6 +123,8 @@ async function failure(response: Response, phase: string): Promise<Error> {
     : `VENICE_${phase}_HTTP_${response.status}${category ? `_${category}` : ''}`);
 }
 
+export { failure as veniceResponseFailure };
+
 export class VeniceSeedance25 {
   constructor(
     private readonly key: string | undefined,

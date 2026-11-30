@@ -1706,3 +1706,17 @@ mtime_ms = 1795186197946
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/a3409d77-9c01-4791-91e2-0f2e0917ec15/926c0a36-1fb1-4fff-9ff6-27492fa3059f"
 storage_version_token = "1795186243517789"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "ZHBHzSOdagjOmTWjryuyH"
+uri = "file://generated-artifacts/venice-wan3-owner-once/native-480p.mp4"
+type = "video"
+title = "Tes WAN 3 Uncensored — 30 detik dengan audio"
+description = "Hasil native Venice: 480 × 854, durasi video 30 detik, audio AAC. Generasi WAN berhasil; upscale Renderful ke 1080p ditolak, sehingga ini bukan hasil 1080p."
+logical_id = "1d827529-5971-4cbd-b3d6-8427eaf20f24"
+content_hash = "sha256:dcbe815f21e03f8d5f47ca0a2933740f72d04d7d7f54ca28df62f017b6db35d6"
+size = 40250849
+mtime_ms = 1796063349017
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/1d827529-5971-4cbd-b3d6-8427eaf20f24/3e17ea64-a887-46c3-bb0d-f718e8b7f5a4"
+storage_version_token = "1796063462984119"
+content_type = "video/mp4"

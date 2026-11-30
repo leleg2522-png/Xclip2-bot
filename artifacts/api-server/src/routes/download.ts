@@ -5,7 +5,10 @@ import fs from "fs";
 const router: IRouter = Router();
 
 const DOWNLOADS_DIR = path.join(process.cwd(), "downloads");
+// Temporary owner QA asset, not a general filesystem download endpoint.
+const WAN_QA_NATIVE = "venice-wan3-qa-a682fa082e02ad8c530ea78faa8fda53.mp4";
 const ALLOWED = new Set([
+  WAN_QA_NATIVE,
   "proof-login.zip",
   "picsart-local-runner.zip",
   "proof-login.js",
@@ -21,9 +24,15 @@ router.get("/download/:name", (req, res) => {
     res.status(404).json({ error: "not found" });
     return;
   }
-  const file = path.join(DOWNLOADS_DIR, name);
+  const file = name === WAN_QA_NATIVE
+    ? path.resolve(process.cwd(), "../../generated-artifacts/venice-wan3-owner-once/native-480p.mp4")
+    : path.join(DOWNLOADS_DIR, name);
   if (!fs.existsSync(file)) {
     res.status(404).json({ error: "missing" });
+    return;
+  }
+  if (name === WAN_QA_NATIVE && Date.now() - fs.statSync(file).mtimeMs > 4 * 60 * 60 * 1000) {
+    res.status(404).json({ error: "expired" });
     return;
   }
   const type = name.endsWith(".mp4")
