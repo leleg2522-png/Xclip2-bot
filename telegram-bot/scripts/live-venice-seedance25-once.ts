@@ -6,7 +6,12 @@ import { Pool } from 'pg';
 import { VeniceSeedance25, type VeniceJob, type VeniceSeedanceInput } from '../src/venice-seedance25';
 import { inspectFloraUpscaleVideo, normalizeFlora1080 } from '../src/flora-upscale-media';
 
-const root = path.resolve(__dirname, '../../generated-artifacts/venice-seedance25-owner-once');
+// This flag selects exactly one separately approved retest, not an arbitrary
+// new run name. Its own durable submit marker prevents any further replay.
+const authorizedRetest = process.argv.includes('--authorized-retest');
+const root = path.resolve(__dirname, authorizedRetest
+  ? '../../generated-artifacts/venice-seedance25-owner-retest-once'
+  : '../../generated-artifacts/venice-seedance25-owner-once');
 const statePath = path.join(root, 'state.json');
 const nativePath = path.join(root, 'native-480p.mp4');
 const outputPath = path.join(root, 'output-1080p.mp4');
@@ -28,6 +33,14 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 async function main() {
   if (!process.argv.includes('--paid-once')) throw Error('PAID_AUTHORIZATION_REQUIRED');
   if (!process.env.VENICE_API_KEY || !process.env.RAILWAY_DATABASE_URL) throw Error('TEST_SECRETS_MISSING');
+  if (authorizedRetest) {
+    const priorRoot = path.resolve(__dirname, '../../generated-artifacts/venice-seedance25-owner-once');
+    const prior = JSON.parse(await fs.readFile(path.join(priorRoot, 'state.json'), 'utf8'));
+    if (prior.lastError !== 'VENICE_SUBMIT_HTTP_402' || prior.native?.queueId
+      || prior.finishingAttempted || await exists(path.join(priorRoot, 'run.lock'))) {
+      throw Error('PRIOR_TEST_NOT_CONFIRMED_REJECTED');
+    }
+  }
   await fs.mkdir(root, { recursive: true });
   if (await exists(statePath)) state = JSON.parse(await fs.readFile(statePath, 'utf8'));
   if (state.completedAt) { console.log('TEST_ALREADY_COMPLETED'); return; }
@@ -80,7 +93,7 @@ async function main() {
       bytes = await client.retrieve(state.native as VeniceJob);
     } else {
       const quoteUsd = await client.quote(input);
-      if (quoteUsd > 4.03) throw Error('VENICE_QUOTE_EXCEEDS_TEST_CAP');
+      if (quoteUsd > 3.86) throw Error('VENICE_QUOTE_EXCEEDS_TEST_CAP');
       await save({ quoteUsd });
       console.log('VENICE_QUOTE_USD', quoteUsd);
       bytes = await client.generate(input, quoteUsd, async native => {

@@ -29,7 +29,12 @@ credits are unusable for API requests.
 allowances before suggesting a top-up. API pricing values each API balance unit
 at one dollar and documents consumption priority as DIEM, earned, bundled, USD.
 This priority does not by itself establish how a single video preauthorization
-combines partially sufficient sources.
+combines partially sufficient sources. A live video queue has returned
+`INSUFFICIENT_BALANCE` even when the read-only USD-plus-bundled total exceeded
+its fresh quote, with balances unchanged after rejection. This confirms a
+video funding-check discrepancy, not a proven rule that balances never combine.
+Do not present a top-up or currency conversion as a guaranteed fix without
+further evidence.
 Sources: https://venice.ai/faqs/all ,
 https://docs.venice.ai/pricing#paying-for-usage .
 
