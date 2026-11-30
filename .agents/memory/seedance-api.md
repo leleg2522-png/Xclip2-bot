@@ -5,6 +5,11 @@ description: Reverse-engineered submit/poll shape for the Picsart AI Playground 
 
 # Picsart Seedance 2.5 (ByteDance) video API
 
+The primary public product's newer Venice provider/price decision is recorded
+in [Seedance provider choice](alriz-seedance-route.md). The active Picsart
+contract here remains relevant to the separate P2/P3 routes and legacy jobs;
+do not use it to override the primary provider choice.
+
 ## Official documentation versus historical capture
 
 The public compatibility documentation now specifies up to **30 images,

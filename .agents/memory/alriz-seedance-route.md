@@ -13,6 +13,8 @@ Venice and confirmed “kita pake harga 20 k dan juga maks 30 detik resolusi
 480 p di upscale di renderfull ai” after being shown Venice's higher provider costs.
 
 **How to apply:** Keep provider-specific names internal in customer copy.
+This primary-route change does not migrate the separately priced P2/P3 products,
+Flash, Genjutsu, or Uncensored. Preserve their existing provider choices and prices.
 Use Venice's verified input contract, not Picsart-specific parameter assumptions.
 Generate native 480p through Venice and require successful 1080p finishing
 through the existing Renderful pool. Never silently deliver native output if

@@ -128,6 +128,9 @@ async function p2() {
   const context = vm.createContext({
     ...labels, validateSeedance25Prompt, validateP2References, SEEDANCE25_P2,
     MODEL_PRICES: { seedance25_p2: 8500 },
+    db: {},
+    seedance25P2WeekendPromoStatus: async () => ({ active: false }),
+    seedance25P2WeekendPromoPrice: (_key: string, price: number) => price,
     retryTelegramFileRead: async (read: any) => read(),
     bot: { telegram: { getFileLink: async (id: string) => ({ href: `https://example.test/${id}` }) } },
     runPicsartSeedance25: async (...args: any[]) => { calls.push(args); },

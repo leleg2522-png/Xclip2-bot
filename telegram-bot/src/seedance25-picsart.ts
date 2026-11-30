@@ -22,7 +22,7 @@ export function seedance25ReferenceName(kind: 'video' | 'audio', mime: string): 
   return `reference.${extensions[mime] ?? (kind === 'video' ? 'mp4' : 'mp3')}`;
 }
 export type Seedance25Settings = {
-  provider: 'picsart';
+  provider: 'picsart' | 'venice';
   mode: 't2v' | 'reference';
   resolution: 1080;
   audio: boolean;
@@ -33,14 +33,15 @@ export function validateSeedance25Request(
   settings: Seedance25Settings, prompt: string, imageCount: number,
   videoCount = 0, audioCount = 0,
 ): void {
-  if (!settings || settings.provider !== 'picsart'
+  if (!settings || !['picsart', 'venice'].includes(settings.provider)
     || !['t2v', 'reference'].includes(settings.mode)
     || settings.resolution !== 1080 || typeof settings.audio !== 'boolean'
     || !SEEDANCE25_RATIOS.includes(settings.ratio)
-    || !prompt.trim() || prompt.length > SEEDANCE25_MAX_PROMPT_CHARS
+    || !prompt.trim() || prompt.length > (settings.provider === 'venice' ? 15_000 : SEEDANCE25_MAX_PROMPT_CHARS)
     || !Number.isInteger(imageCount) || imageCount < 0 || imageCount > SEEDANCE25_MAX_IMAGES
     || !Number.isInteger(videoCount) || videoCount < 0 || videoCount > SEEDANCE25_MAX_VIDEOS
     || !Number.isInteger(audioCount) || audioCount < 0 || audioCount > SEEDANCE25_MAX_AUDIOS
+    || (settings.provider === 'venice' && audioCount > 0 && imageCount + videoCount === 0)
     || (settings.mode === 't2v' ? imageCount + videoCount + audioCount !== 0
       : imageCount + videoCount + audioCount < 1)) {
     throw Error('SEEDANCE25_INVALID_SETTINGS');

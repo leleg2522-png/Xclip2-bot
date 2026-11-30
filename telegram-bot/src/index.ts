@@ -27,6 +27,9 @@ import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 import * as picsart from './picsart';
+import { VeniceSeedance25, VENICE_SEEDANCE25_PRICE, validateVenicePrompt, type VeniceJob } from './venice-seedance25';
+import { prepareVeniceReference, type VeniceMediaKind } from './venice-seedance25-media';
+import { executeVeniceSeedance25 } from './venice-seedance25-order';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
 import {
@@ -310,7 +313,7 @@ const MODEL_PRICES = {
   picsart_seedance_2: 4000, // Seedance 2.0 Mini/Fast/Standard, native 480p
   picsart_wan_v3: 6000, // Wan 3.0 30s, Vivareel 480p → crop → mandatory Renderful 1080p
   alriz_seedance_25: 5000, // Historical Alriz tariff; not used for new orders
-  picsart_seedance_25: 15000, // Seedance 2.5, 30s: native 480p → mandatory 1080p finishing
+  picsart_seedance_25: VENICE_SEEDANCE25_PRICE, // Primary Seedance 2.5: Venice 480p → mandatory Renderful 1080p.
   picsart_seedance_25_flash: 6000, // Seedance 2.5 Flash: native 480p → mandatory Renderful 1080p
   oneover_seedance_25: 6000, // Seedance 2.5 I2V (OneOver) — promo
   kling_21_pro: 1999,  // Kling 2.1 Pro Picsart promo, 10s image-to-video.
@@ -428,6 +431,19 @@ async function addSaldo(dbUserId: number, amount: number): Promise<number> {
 // Rp100.000 ke user yang langganannya MASIH aktif saat cutover. User yang
 // langganannya sudah habis / belum pernah langganan mulai dari Rp0.
 async function ensureBalanceSchema(): Promise<void> {
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS venice_seedance25_jobs (
+      id UUID PRIMARY KEY,
+      db_user_id INTEGER NOT NULL,
+      model TEXT NOT NULL,
+      stage TEXT NOT NULL,
+      quote_usd NUMERIC NOT NULL,
+      queue_id TEXT,
+      download_url TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
   await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS saldo BIGINT NOT NULL DEFAULT 0`);
   await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_id BIGINT`);
   await db.query(
@@ -5777,14 +5793,14 @@ bot.on('callback_query', async (ctx) => {
       seedance25VideoFileId: undefined,
       seedance25VideoMime: undefined,
       seedance25Ratio: undefined,
-      seedance25Settings: { provider: 'picsart', mode: 'reference', resolution: 1080, audio: true, ratio: '9:16' },
+      seedance25Settings: { provider: 'venice', mode: 'reference', resolution: 1080, audio: true, ratio: '9:16' },
       seedance25Step: 'mode',
     });
     return ctx.editMessageText(
       `🌊 *Seedance 2.5 · Teks / Gambar / Video / Audio*\n\n` +
       `Durasi tetap: *30 detik* • Hasil *1080p melalui upscale* • Audio bisa dipilih\n` +
       `Harga: *${formatRupiah(MODEL_PRICES.picsart_seedance_25)}* per video\n\n` +
-      'Pilih mode. Referensi dapat dicampur: maksimal 30 gambar, 10 video, dan 10 audio. Total durasi video maksimal 30 detik; total audio maksimal 30 detik. Maksimal 19MB per file dan 100MB gabungan:',
+      'Pilih mode. Maksimal 30 gambar, 10 video, dan 10 audio; audio harus disertai gambar/video. Video/audio 2–30 detik per file, total masing-masing 30 detik. Maksimal 19MB per file (audio 15MB), 100MB gabungan. Gambar minimal sisi pendek 300px, rasio >0,4 dan <2,5. Referensi yang menampilkan orang tidak didukung. Prompt maksimal 15.000 karakter:',
       { parse_mode: 'Markdown', ...Markup.inlineKeyboard([
         [Markup.button.callback('Teks → Video', 'seedance25_mode_t2v')],
         [Markup.button.callback('Gambar / Video / Audio referensi', 'seedance25_mode_reference')],
@@ -5929,7 +5945,7 @@ bot.on('callback_query', async (ctx) => {
   if (data.startsWith('seedance25_mode_')) {
     const s = getSession(userId);
     const mode = data.slice('seedance25_mode_'.length) as Seedance25Settings['mode'];
-    if (s.seedance25Step !== 'mode' || s.seedance25Settings?.provider !== 'picsart'
+    if (s.seedance25Step !== 'mode' || !s.seedance25Settings || !['picsart', 'venice'].includes(s.seedance25Settings.provider)
       || !['t2v', 'reference'].includes(mode)) return ctx.reply('Pilihan sudah tidak aktif. Mulai lagi dari /menu.');
     setSession(userId, { seedance25Settings: { ...s.seedance25Settings, mode, resolution: 1080 }, seedance25Step: 'audio' });
     return ctx.editMessageText('Seedance 2.5 · 30 detik · 1080p melalui upscale\nAktifkan audio untuk video?', Markup.inlineKeyboard([[
@@ -5941,7 +5957,7 @@ bot.on('callback_query', async (ctx) => {
   }
   if (data === 'seedance25_audio_on' || data === 'seedance25_audio_off') {
     const s = getSession(userId);
-    if (s.seedance25Step !== 'audio' || s.seedance25Settings?.provider !== 'picsart') return ctx.reply('Pilihan sudah tidak aktif. Mulai lagi dari /menu.');
+    if (s.seedance25Step !== 'audio' || !s.seedance25Settings || !['picsart', 'venice'].includes(s.seedance25Settings.provider)) return ctx.reply('Pilihan sudah tidak aktif. Mulai lagi dari /menu.');
     setSession(userId, { seedance25Settings: { ...s.seedance25Settings, audio: data.endsWith('_on') }, seedance25Step: 'ratio' });
     return ctx.editMessageText('Pilih rasio video:', seedance25RatioKeyboard());
   }
@@ -5949,7 +5965,7 @@ bot.on('callback_query', async (ctx) => {
     const s = getSession(userId);
     const key = data.slice('seedance25_ratio_'.length);
     const ratio = SEEDANCE25_RATIOS.find(r => r.replace(':', '') === key);
-    if (s.seedance25Step !== 'ratio' || s.seedance25Settings?.provider !== 'picsart' || !ratio) return ctx.reply('Pilihan rasio tidak valid. Mulai lagi dari /menu.');
+    if (s.seedance25Step !== 'ratio' || !s.seedance25Settings || !['picsart', 'venice'].includes(s.seedance25Settings.provider) || !ratio) return ctx.reply('Pilihan rasio tidak valid. Mulai lagi dari /menu.');
     const settings = { ...s.seedance25Settings, resolution: 1080 as const, ratio };
     const textOnly = settings.mode === 't2v';
     setSession(userId, {
@@ -5964,10 +5980,12 @@ bot.on('callback_query', async (ctx) => {
       seedance25VideoFileId: undefined,
       seedance25VideoMime: undefined,
     });
-    const instructions = 'Kirim hingga 30 gambar, 10 video, dan 10 audio (boleh dicampur atau audio saja). Total video maksimal 30 detik, total audio maksimal 30 detik; 19MB per file dan 100MB gabungan. Gambar menjadi referensi, bukan pengunci frame awal/akhir.';
+    const instructions = settings.provider === 'venice'
+      ? 'Kirim hingga 30 gambar, 10 video, dan 10 audio. Audio wajib disertai gambar/video. Video/audio 2–30 detik per file, total masing-masing 30 detik. Maksimal 19MB per file (audio 15MB), 100MB gabungan. Gambar minimal sisi pendek 300px, rasio >0,4 dan <2,5; bukan pengunci frame awal/akhir. Referensi yang menampilkan orang tidak didukung.'
+      : 'Kirim hingga 30 gambar, 10 video, dan 10 audio (boleh dicampur atau audio saja). Total video maksimal 30 detik, total audio maksimal 30 detik; 19MB per file dan 100MB gabungan. Gambar menjadi referensi, bukan pengunci frame awal/akhir.';
     return ctx.editMessageText(
       `🌊 Seedance 2.5 · ${ratio} · 30 detik · ${settings.resolution}p melalui upscale · audio ${settings.audio ? 'aktif' : 'nonaktif'}\n\n` +
-      (textOnly ? 'Kirim prompt sebagai pesan teks atau file .txt UTF-8 (maksimal 20.000 karakter).' : `${instructions}\n${SEEDANCE_IMAGE_LABEL_HELP}\nSetelah semua referensi diterima, tekan lanjut.`),
+      (textOnly ? 'Kirim prompt sebagai pesan teks atau file .txt UTF-8 (maksimal 15.000 karakter).' : `${instructions}\n${SEEDANCE_IMAGE_LABEL_HELP}\nVideo/audio dapat disebut sebagai <Video 1> / <Audio 1>.\nSetelah semua referensi diterima, tekan lanjut.`),
       textOnly ? {} : seedance25InputKeyboard()
     );
   }
@@ -5979,7 +5997,10 @@ bot.on('callback_query', async (ctx) => {
     const audioCount = session.seedance25Audios?.length ?? 0;
     if (session.seedance25PendingUploads) return ctx.reply('Referensi masih diperiksa. Tunggu pesan diterima sebelum lanjut.');
     const mode = session.seedance25Settings?.mode;
-    if (session.mode !== 'oneover_wait_image' || session.seedance25Settings?.provider !== 'picsart'
+    if (session.seedance25Settings?.provider === 'venice' && imageCount + videoCount === 0) {
+      return ctx.reply('Tambahkan minimal satu gambar atau video. Audio saja tidak didukung; saldo belum dipotong.');
+    }
+    if (session.mode !== 'oneover_wait_image' || !['picsart', 'venice'].includes(session.seedance25Settings?.provider ?? '')
       || mode !== 'reference' || imageCount + videoCount + audioCount < 1
       || imageCount > SEEDANCE25_MAX_IMAGES || videoCount > SEEDANCE25_MAX_VIDEOS || audioCount > SEEDANCE25_MAX_AUDIOS) {
       return ctx.reply('⚠️ Kirim setidaknya satu gambar, video, atau audio referensi. /menu untuk mulai ulang.');
@@ -5988,7 +6009,7 @@ bot.on('callback_query', async (ctx) => {
     return ctx.editMessageText(
       `✅ Referensi diterima: *${imageCount} gambar, ${videoCount} video, ${audioCount} audio*.\n\n` +
       `${seedanceImageLabels(imageCount)}\n${SEEDANCE_IMAGE_LABEL_HELP}\n\n` +
-      '*Langkah terakhir:* Kirim *prompt teks atau file .txt UTF-8* untuk video kamu (maksimal 20.000 karakter).',
+      '*Langkah terakhir:* Kirim *prompt teks atau file .txt UTF-8* untuk video kamu (maksimal 15.000 karakter).',
       { parse_mode: 'Markdown' }
     );
   }
@@ -6107,7 +6128,9 @@ bot.on('callback_query', async (ctx) => {
   if (data === 'seedance25_add_audio') {
     const draft = getSession(userId);
     if (draft.mode !== 'oneover_wait_image' || draft.seedance25Settings?.mode !== 'reference') return ctx.reply('Mulai lagi dari /menu untuk menambahkan referensi.');
-    return ctx.reply('Kirim file audio MP3/M4A/WAV/OGG atau voice note. Maksimal 10 audio, total 30 detik dan 19MB per file. Boleh audio saja atau dicampur gambar/video. Tunggu semua diterima lalu tekan selesai upload.', seedance25InputKeyboard());
+    return ctx.reply(draft.seedance25Settings.provider === 'venice'
+      ? 'Kirim MP3/M4A/WAV/OGG atau voice note. Maksimal 10 audio, 2–30 detik per file, total 30 detik dan 15MB per file. Harus disertai gambar/video, bukan audio saja. Tunggu semua diterima lalu tekan selesai upload.'
+      : 'Kirim file audio MP3/M4A/WAV/OGG atau voice note. Maksimal 10 audio, total 30 detik dan 19MB per file. Boleh audio saja atau dicampur gambar/video. Tunggu semua diterima lalu tekan selesai upload.', seedance25InputKeyboard());
   }
   if (data === 'picsart_i2v_photos_done') {
     const session = getSession(userId);
@@ -7568,7 +7591,7 @@ async function submitSeedance25Prompt(ctx: any, rawPrompt: string, expectedSetti
   const userId = ctx.from.id;
   let prompt: string;
   try {
-    prompt = validateSeedance25Prompt(rawPrompt);
+    prompt = validateSeedance25Prompt(rawPrompt, getSession(userId).seedance25Settings?.provider === 'venice' ? 15_000 : undefined);
   } catch (error: any) {
     return ctx.reply(error.message);
   }
@@ -7578,12 +7601,17 @@ async function submitSeedance25Prompt(ctx: any, rawPrompt: string, expectedSetti
   const activeDraft = getSession(userId);
   if (activeDraft.mode !== 'oneover_wait_prompt') return;
   if (expectedSettings && activeDraft.seedance25Settings !== expectedSettings) return;
+  if (activeDraft.seedance25PendingUploads) return ctx.reply('Referensi masih diperiksa. Tunggu sebelum mengirim prompt.');
   const imageFileIds = activeDraft.seedance25ImageFileIds?.length
     ? activeDraft.seedance25ImageFileIds
     : activeDraft.oneoverImageUrl ? [activeDraft.oneoverImageUrl] : [];
   try { validateSeedanceImageMentions(prompt, imageFileIds.length); }
   catch (error: any) { return ctx.reply(error.message); }
   const settings = activeDraft.seedance25Settings;
+  if (settings?.provider === 'venice') {
+    try { prompt = validateVenicePrompt(prompt); }
+    catch (error: any) { return ctx.reply(error.message); }
+  }
   const videoFiles = activeDraft.seedance25Videos ?? [];
   const audioFiles = activeDraft.seedance25Audios ?? [];
   try {
@@ -7636,10 +7664,11 @@ async function submitSeedance25Prompt(ctx: any, rawPrompt: string, expectedSetti
 async function handleSeedance25Txt(ctx: any) {
   const userId = ctx.from.id;
   const draft = getSession(userId);
-  if (draft.mode !== 'oneover_wait_prompt' || draft.seedance25Settings?.provider !== 'picsart') return;
+  if (draft.mode !== 'oneover_wait_prompt' || !['picsart', 'venice'].includes(draft.seedance25Settings?.provider ?? '')) return;
+  const maxChars = draft.seedance25Settings?.provider === 'venice' ? 15_000 : undefined;
   const doc = ctx.message.document;
   try {
-    validateSeedance25TxtDocument(doc);
+    validateSeedance25TxtDocument(doc, maxChars);
   } catch (error: any) {
     return ctx.reply(error.message);
   }
@@ -7647,13 +7676,13 @@ async function handleSeedance25Txt(ctx: any) {
   try {
     const link = await ctx.telegram.getFileLink(doc.file_id);
     const response = await telegramHttp.get(link.href, {
-      responseType: 'arraybuffer', timeout: 30000, maxContentLength: SEEDANCE25_MAX_TXT_BYTES,
+      responseType: 'arraybuffer', timeout: 30000, maxContentLength: maxChars ? maxChars * 4 + 3 : SEEDANCE25_MAX_TXT_BYTES,
     });
     buffer = Buffer.from(response.data);
   } catch {
     const current = getSession(userId);
     if (current.mode === 'oneover_wait_prompt' && current.seedance25Settings === draft.seedance25Settings) {
-      return ctx.reply('File .txt tidak bisa diunduh atau terlalu besar. Kirim ulang file UTF-8 berisi maksimal 20.000 karakter.');
+      return ctx.reply('File .txt tidak bisa diunduh atau terlalu besar. Kirim ulang file UTF-8 berisi maksimal 15.000 karakter.');
     }
     return;
   }
@@ -7661,7 +7690,7 @@ async function handleSeedance25Txt(ctx: any) {
   if (current.mode !== 'oneover_wait_prompt' || current.seedance25Settings !== draft.seedance25Settings) return;
   let prompt: string;
   try {
-    prompt = decodeSeedance25Txt(buffer);
+    prompt = decodeSeedance25Txt(buffer, maxChars);
   } catch (error: any) {
     return ctx.reply(error.message);
   }
@@ -7812,7 +7841,7 @@ async function handleSeedance25Reference(
   const userId = ctx.from.id;
   const draft = getSession(userId);
   if (draft.mode !== 'oneover_wait_image' || draft.seedance25Step !== 'media'
-    || draft.seedance25Settings?.provider !== 'picsart' || draft.seedance25Settings.mode !== 'reference') {
+    || !['picsart', 'venice'].includes(draft.seedance25Settings?.provider ?? '') || draft.seedance25Settings?.mode !== 'reference') {
     return ctx.reply('Mulai ulang Seedance 2.5 dari /menu untuk menambahkan referensi.');
   }
   const key = kind === 'video' ? 'seedance25Videos' : 'seedance25Audios';
@@ -7820,6 +7849,9 @@ async function handleSeedance25Reference(
   const existing = draft[key] ?? [];
   if (existing.some(item => item.fileId === file.file_id)) return ctx.reply('Referensi ini sudah diterima.');
   if (existing.length >= max) return ctx.reply(`Maksimal ${max} referensi ${kind}.`, seedance25InputKeyboard());
+  if (draft.seedance25Settings.provider === 'venice' && kind === 'audio' && file.file_size && file.file_size > 15 * 1024 * 1024) {
+    return ctx.reply('Audio referensi maksimal 15MB per file.');
+  }
   if (file.file_size && file.file_size > SEEDANCE25_MAX_MEDIA_BYTES) return ctx.reply('Maksimal 19MB per file referensi.');
   if (file.duration && file.duration > SEEDANCE25_MAX_REFERENCE_SECONDS) return ctx.reply('Durasi referensi maksimal 30 detik.');
   // Preserve the immutable wizard settings identity across async file reads.
@@ -7832,6 +7864,7 @@ async function handleSeedance25Reference(
       responseType: 'arraybuffer', timeout: 60000, maxContentLength: SEEDANCE25_MAX_MEDIA_BYTES,
     });
     const duration = await inspectSeedance25Media(Buffer.from(response.data), kind);
+    if (identity.provider === 'venice' && duration < 2) return ctx.reply('Durasi referensi minimal 2 detik. File tidak ditambahkan.');
     const current = getSession(userId);
     if (current.mode !== 'oneover_wait_image' || current.seedance25Settings !== identity) return;
     const items = current[key] ?? [];
@@ -8418,7 +8451,7 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string) {
   if (session.mode === 'oneover_wait_image') {
     if (fileUrl) return ctx.reply('Proses foto sebelumnya sudah tidak aktif. Kirim ulang gambar untuk pilihan yang sekarang.');
     if (!fileId) return ctx.reply('⚠️ Foto tidak bisa dibaca. Kirim ulang foto JPG atau PNG.');
-    if (session.seedance25Settings?.provider !== 'picsart' || session.seedance25Settings.mode !== 'reference') {
+    if (!['picsart', 'venice'].includes(session.seedance25Settings?.provider ?? '') || session.seedance25Settings?.mode !== 'reference') {
       setSession(userId, { mode: 'idle' });
       return ctx.reply('Sesi lama sudah tidak berlaku. Mulai lagi dari /menu.');
     }
@@ -11623,6 +11656,110 @@ async function runPicsartI2v(
 
 // ─── Background: Picsart Seedance 2.5 → mandatory 1080p finishing ────────────
 
+async function runVeniceSeedance25(
+  chatId: number, userId: number, dbUserId: number, statusMsgId: number,
+  prompt: string, imageUrls: string[], settings: Seedance25Settings,
+  videoRefs: Seedance25ResolvedMedia[], audioRefs: Seedance25ResolvedMedia[],
+) {
+  let stage = 'download';
+  const jobId = crypto.randomUUID();
+  const publishedRefs: string[] = [];
+  try {
+    if (!hasPublicMediaHost()) throw Error('VENICE_MEDIA_HOST_UNCONFIGURED');
+    let inputBytes = 0, preparedBytes = 0;
+    const prepare = async (url: string, kind: VeniceMediaKind) => {
+      const response = await telegramHttp.get(url, {
+        responseType: 'arraybuffer', timeout: 60_000, maxContentLength: SEEDANCE25_MAX_MEDIA_BYTES,
+      });
+      const bytes = Buffer.from(response.data);
+      inputBytes += bytes.length;
+      if (inputBytes > SEEDANCE25_MAX_TOTAL_BYTES) throw Error('VENICE_MEDIA_SIZE_LIMIT');
+      const prepared = await prepareVeniceReference(bytes, kind);
+      preparedBytes += prepared.buffer.length;
+      if (preparedBytes > SEEDANCE25_MAX_TOTAL_BYTES) throw Error('VENICE_MEDIA_SIZE_LIMIT');
+      let hosted: string;
+      if (kind === 'audio') {
+        // publishMedia handles images/video, so audio needs its explicit MIME.
+        await fsp.mkdir(MEDIA_DIR, { recursive: true });
+        const token = crypto.randomBytes(16).toString('hex');
+        const filePath = path.join(MEDIA_DIR, `${token}.mp3`);
+        await fsp.writeFile(filePath, prepared.buffer);
+        mediaStore.set(token, {
+          filePath, filename: 'output.mp3', contentType: 'audio/mpeg', expiresAt: Date.now() + MEDIA_TTL_MS,
+        });
+        hosted = `${publicBaseUrl()}/dl/${token}.mp3`;
+      } else {
+        hosted = await publishMedia(prepared.buffer, kind === 'video', undefined, true);
+      }
+      publishedRefs.push(hosted);
+      return { url: hosted, duration: prepared.duration };
+    };
+    const images = [], videos = [], audios = [];
+    // Sequential bounded reads preserve uploaded order and positional bindings.
+    for (const url of imageUrls) images.push(await prepare(url, 'image'));
+    for (const ref of videoRefs) videos.push(await prepare(ref.url, 'video'));
+    for (const ref of audioRefs) audios.push(await prepare(ref.url, 'audio'));
+    const persist = async (job: VeniceJob) => {
+      await dbq(`
+        INSERT INTO venice_seedance25_jobs (id, db_user_id, model, stage, quote_usd, queue_id, download_url)
+        VALUES ($1,$2,$3,$4,$5,$6,$7)
+        ON CONFLICT (id) DO UPDATE SET stage=EXCLUDED.stage, queue_id=EXCLUDED.queue_id,
+          download_url=EXCLUDED.download_url, updated_at=NOW()
+      `, [jobId, dbUserId, job.model, job.stage, job.quoteUsd, job.queueId ?? null, job.downloadUrl ?? null]);
+      // Never log signed URLs, private prompts, media URLs or credential values.
+      console.log(`[seedance25-venice] order=${jobId} stage=${job.stage} queue=${job.queueId ?? 'none'}`);
+    };
+    const delivered = await executeVeniceSeedance25({
+      prompt, ratio: settings.ratio, audio: settings.audio, duration: 30, images, videos, audios,
+    }, {
+      client: new VeniceSeedance25(process.env.VENICE_API_KEY),
+      persist,
+      charge: async price => {
+        stage = 'charge';
+        const result = await beginCharge(dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER);
+        if (!result.ok) {
+          await bot.telegram.editMessageText(chatId, statusMsgId, undefined, chargeFailMsg(result.reason, price)).catch(() => {});
+        }
+        return result.ok;
+      },
+      refund: async price => {
+        await addSaldo(dbUserId, price);
+        await bot.telegram.sendMessage(chatId, `↩️ Saldo ${formatRupiah(price)} dikembalikan (generate tidak berhasil).`).catch(() => {});
+      },
+      release: () => releaseGenerating(dbUserId),
+      publish: async bytes => {
+        const facts = await inspectFloraUpscaleVideo(bytes);
+        if (!Number.isFinite(facts.duration) || facts.duration <= 0 || facts.duration > 30.1) {
+          throw Error('VENICE_OUTPUT_DURATION_LIMIT');
+        }
+        return publishMedia(bytes, true);
+      },
+      finish: url => upscaleGeneratedVideo(url, userId, chatId, statusMsgId),
+      deliver: url => sendResult(chatId, url,
+        `🌊 Seedance 2.5 (${settings.ratio} · 30 detik · 1080p · audio ${settings.audio ? 'aktif' : 'nonaktif'})\n\n/menu untuk buat lagi`, true),
+      status: next => {
+        stage = next;
+        const text = next === 'quote' ? '⏳ Seedance 2.5: memeriksa permintaan...'
+          : next === 'finishing' ? '⏳ Seedance 2.5: menyiapkan hasil 1080p...'
+            : '⏳ Seedance 2.5 sedang membuat video. Hasil 1080p akan dikirim otomatis.';
+        bot.telegram.editMessageText(chatId, statusMsgId, undefined, text).catch(() => {});
+      },
+    });
+    if (delivered) {
+      markGenSuccess(userId);
+      await incrementKlingUsage(dbUserId).catch(() => {});
+      await bot.telegram.deleteMessage(chatId, statusMsgId).catch(() => {});
+      for (const url of publishedRefs) await removePublishedMedia(url);
+    }
+  } catch (error) {
+    // No provider retry here, including after ambiguous submit or accepted job.
+    const safeCode = error instanceof Error && /^VENICE_[A-Z0-9_]+$/.test(error.message) ? error.message : 'VENICE_REQUEST_FAILED';
+    console.error(`[seedance25-venice] order=${jobId} stage=${stage} code=${safeCode}`);
+    await notifyGenerationFailure(chatId, statusMsgId, Error(safeCode), stage);
+    // On uncertain/failed reads keep hosted references until the ordinary TTL.
+  }
+}
+
 async function runPicsartSeedance25(
   chatId: number,
   userId: number,
@@ -11637,6 +11774,9 @@ async function runPicsartSeedance25(
   displayLabel: string = 'Seedance 2.5',
   duration: 15 | 30 = 30,
 ) {
+  if (settings.provider === 'venice') {
+    return runVeniceSeedance25(chatId, userId, dbUserId, statusMsgId, prompt, imageUrls, settings, videoRefs, audioRefs);
+  }
   const label = displayLabel;
   validateSeedance25Request(settings, prompt, imageUrls.length, videoRefs.length, audioRefs.length);
   const PRICE = priceOverride;
