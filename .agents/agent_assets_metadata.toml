@@ -1720,3 +1720,17 @@ mtime_ms = 1796063349017
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/1d827529-5971-4cbd-b3d6-8427eaf20f24/3e17ea64-a887-46c3-bb0d-f718e8b7f5a4"
 storage_version_token = "1796063462984119"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "8COzr14iumGbJhTiFiggB"
+uri = "file://generated-artifacts/newtake-current-har-test/result.mp4"
+type = "video"
+title = "Hasil tes Newtake — Seedance 2.5 Flash"
+description = "Generasi baru lewat HTTP, 30,08 detik, native 854×480, audio AAC. Satu submit; provider melaporkan 390 power."
+logical_id = "5a1bf757-2af4-4c59-a585-7d2d18136c17"
+content_hash = "sha256:92f22d0734bcbe6cc323db53c62ea6d42df3d0806a8b567c7b8dc87e28995988"
+size = 28808284
+mtime_ms = 1796071371612
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/5a1bf757-2af4-4c59-a585-7d2d18136c17/d3927d5d-2358-42ae-a4b8-f991b18fe93d"
+storage_version_token = "1796071480293518"
+content_type = "video/mp4"

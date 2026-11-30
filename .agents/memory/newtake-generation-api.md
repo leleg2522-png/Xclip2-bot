@@ -11,10 +11,32 @@ The browser flow uses HTTP against `https://api.newtake.tv`, with origin
 
 **Why:** A supplied HAR includes an accepted job and completed MP4. Inspection
 of that existing output verified 854×480 video, audio, and about 30.08 seconds.
-No new paid generation was run.
+That initial inspection required no new paid generation; a later authorized
+live test is documented below.
 
 **How to apply:** These are observed internal browser contracts, not evidence
-of a supported public API or that saved sessions work from the bot host.
+of a supported public API or that every stored session works from the bot host.
+
+## Live HTTP verification
+
+An authorized new generation completed directly from the workspace over HTTP,
+without browser automation: one captured image asset, 16:9, 30 seconds, 480p,
+and sound enabled. The downloaded output was independently verified as
+854×480 H.264, about 30.08 seconds, with an AAC audio stream. The new request
+reported 390 power. This verifies submission/polling/download, not new uploads.
+
+**Why:** Reusing the old result would only verify download access; this test
+confirmed that a distinct new task could actually be submitted and completed.
+
+**How to apply:** Keep the completed evidence narrow. The captured session
+worked while the credentials in Secrets returned HTTP 200 with application
+`code: 10001` (`Unauthorized`). Check the application code, not HTTP status
+alone; do not assume all stored sessions are valid or copy HAR secrets into
+code. An interrupted workspace monitor does not cancel the accepted upstream
+job: resuming its persisted task ID recovered this same result without
+resubmission, even after background monitors were lost.
+
+## Request and polling contract
 
 - Submit: `POST /api/task/generation/create`, with `params`, `metadata`,
   `provider: "star-video2.5"`, `model: "star-video2.5-flash"`,
