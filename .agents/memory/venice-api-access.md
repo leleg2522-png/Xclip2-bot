@@ -16,6 +16,23 @@ inference key; the rate-limits endpoint accepts both types. Treating billing
 key values or raw credential-bearing transport objects. Do not request broader
 Admin credentials just to inspect balances.
 
+Venice's consumer display and API use different credit scales: the consumer
+FAQ lists Pro's monthly allowance as 100 credits, while API pricing lists the
+same allowance as $1 bundled credit. Premium credits cover app features and API
+usage; a consumer credit number alone does not prove a separate wallet.
+
+**Why:** Mistaking display credits for dollar-denominated API balance units
+can turn an apparent discrepancy into an incorrect claim that the user's
+credits are unusable for API requests.
+
+**How to apply:** Compare the actual balance sources and corresponding plan
+allowances before suggesting a top-up. API pricing values each API balance unit
+at one dollar and documents consumption priority as DIEM, earned, bundled, USD.
+This priority does not by itself establish how a single video preauthorization
+combines partially sufficient sources.
+Sources: https://venice.ai/faqs/all ,
+https://docs.venice.ai/pricing#paying-for-usage .
+
 HTTP 402 alone does not establish zero funds. Venice documents both missing-auth
 payment challenges and account/per-key spending failures under 402. Per-key
 USD caps include USD, bundled and earned credits; a zero USD cap can block
