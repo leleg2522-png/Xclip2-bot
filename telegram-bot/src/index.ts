@@ -34,6 +34,8 @@ import { executeVeniceWan3, prepareVeniceWan3Image, validateVeniceWan3Prompt } f
 import { VeniceKeyPool } from './venice-key-pool';
 import { PooledVeniceWan3 } from './venice-pooled-wan3';
 import { registerVeniceAdmin } from './venice-admin';
+import { NewtakeAccountPool } from './newtake-account-pool';
+import { registerNewtakeAdmin } from './newtake-admin';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
 import {
@@ -211,6 +213,7 @@ const vivareelKeyPool = new VivareelKeyPool({ query: dbq });
 const generateVivareelWan = (input: WanInput) => generateVivareelWanFromPool(input, vivareelKeyPool);
 const deapiKeyPool = new DeapiKeyPool({ query: dbq });
 const veniceKeyPool = new VeniceKeyPool({ query: dbq });
+const newtakeAccountPool = new NewtakeAccountPool({ query: dbq }, process.env.SESSION_SECRET);
 // CRITICAL: a pooled client can error while idle (server closed the socket).
 // The pg Pool emits 'error' for that; with NO listener Node treats it as an
 // unhandled 'error' event and CRASHES the process — which wipes every
@@ -1733,6 +1736,7 @@ registerAlrizAdmin(bot, alrizKeyPool, requireAdmin);
 registerVivareelAdmin(bot, vivareelKeyPool, requireAdmin);
 registerDeapiAdmin(bot, deapiKeyPool, requireAdmin);
 registerVeniceAdmin(bot, veniceKeyPool, requireAdmin);
+registerNewtakeAdmin(bot, newtakeAccountPool, requireAdmin);
 const microdramaStore = new PgDramaStore(db);
 function registerLegacyMicrodrama() {
 registerMicrodrama(bot, microdramaStore, requireAdmin, async owner => {
@@ -15037,6 +15041,12 @@ app.listen(PORT, () => {
     console.log('Venice key pool ready');
   } catch {
     console.error('Venice pool initialization failed; credential details withheld');
+  }
+  try {
+    await newtakeAccountPool.ensureSchema();
+    console.log('Newtake account pool ready');
+  } catch {
+    console.error('Newtake pool initialization failed; credential details withheld');
   }
   try {
     await modelAvailability.initialize();

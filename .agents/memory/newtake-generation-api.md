@@ -1,6 +1,6 @@
 ---
 name: Newtake browser generation API
-description: Completed Seedance Flash generation, verified new uploads/asset registration, and power checks.
+description: Verified Flash generation/uploads, refresh-token device verification, and power checks.
 ---
 
 # Newtake generation
@@ -48,11 +48,29 @@ without displaying them established that the successful generation header
 **Why:** Calling every token a session token obscures what a multi-account pool
 needs to retain and what the API actually accepts.
 
-**How to apply:** A pool can target refreshToken plus webid as its primary
-onboarding credentials, with access tokens obtained/cached by session renewal.
-Do not send a refresh token directly as the generation header or claim the
-renewal flow is verified: login response and access-token generation are
-observed, but refreshing an access token from refreshToken remains untested.
+**How to apply:** Do not send a refresh token as the generation header.
+Refreshing is now live-verified, but **refreshToken plus webid alone was not
+sufficient**: the server also required a legitimate `fpRequestId` from the
+account's browser verification. Preserve this distinction when advising users
+which credentials/metadata a pool needs.
+
+### Refresh device-verification requirement
+
+POST `https://api2.newtake.tv/api/www/tv/login/v2/token/refresh` takes JSON
+`{refreshToken}`. The tested working request included
+`X-LVT-FP-REQUEST-ID` from the matching captured browser login.
+
+**Why:** Omitting that header returned HTTP 200 with application code
+`1500000400`, message `token refresh error: fpRequestId is empty`.
+Using the genuine captured verification ID returned code 0, new access and
+refresh tokens, and expiry fields. Reading the wallet with the refreshed access
+token also succeeded, without paid generation. The refresh token rotated.
+
+**How to apply:** Cache the access token and persist the replacement refresh
+token securely before further operations. Treat missing/rejected device proof
+as requiring browser verification, not as a supported two-field automatic
+refresh or a reason to fabricate fingerprint data. The verification ID's
+lifetime and automatic renewal via the official browser flow remain unknown.
 
 - Submit: `POST /api/task/generation/create`, with `params`, `metadata`,
   `provider: "star-video2.5"`, `model: "star-video2.5-flash"`,
@@ -70,9 +88,9 @@ observed, but refreshing an access token from refreshToken remains untested.
 - This example reports 390 power, not rupiah or a universal tariff.
 
 The small completion capture starts after upload; its GETs under
-`/upload-images/` are previews, not upload evidence. Login/refresh and whether
-project/node metadata is mandatory remain unverified. Never replay an accepted
-paid submission solely because polling or parsing fails.
+`/upload-images/` are previews, not upload evidence. Browser verification renewal
+and whether project/node metadata is mandatory remain unverified. Never replay
+an accepted paid submission solely because polling or parsing fails.
 
 ## New image uploads and separate character assets
 
