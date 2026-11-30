@@ -1848,7 +1848,7 @@ export const SEEDANCE_MAX_REF_IMAGES = 30;
 export const SEEDANCE_MAX_REF_VIDEOS = 10;
 export const SEEDANCE_MAX_REF_AUDIOS = 10;
 export const SEEDANCE25_FLASH_MODEL = 'seedance-2.5-flash';
-export const SEEDANCE25_FLASH_DURATION_SECONDS = 30;
+export const SEEDANCE25_FLASH_DURATION_SECONDS = 15;
 export const SEEDANCE25_FLASH_RESOLUTION = '480p';
 export const SEEDANCE25_FLASH_RATIO = '16:9';
 export const SEEDANCE25_FLASH_MAX_IMAGES = 10;
@@ -1856,7 +1856,7 @@ export const SEEDANCE25_FLASH_MAX_VIDEOS = 5;
 export const SEEDANCE25_FLASH_MAX_AUDIOS = 5;
 export const SEEDANCE25_FLASH_MAX_MEDIA_BYTES = 19 * 1024 * 1024;
 export const SEEDANCE25_FLASH_MAX_TOTAL_BYTES = 100 * 1024 * 1024;
-export const SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS = 30;
+export const SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS = 15;
 export type SeedanceResolution = '480p' | '720p';
 export type SeedanceAspectRatio = '9:16' | '16:9';
 // HAR options endpoint reports 120 credits for 480p/30s/audio and 210 credits

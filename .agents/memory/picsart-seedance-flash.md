@@ -5,7 +5,13 @@ description: Official Flash fields, live edit evidence, and a provider-credit bi
 
 The official Picsart Seedance 2.5 Flash API documentation supports output duration up to 30 seconds and lists `imageUrls` (up to 10), `videoUrls` (up to 5), and `audioUrls` (up to 5), with a per-reference video/audio ceiling of 30.2 seconds. The documented task type values are `auto`, `reference`, `edit`, and `extend`.
 
-The user chose 30-second Flash output at Rp6,000 for text-only and all reference modes. A live Playground edit with a 15-second source and an image reference accepted `omniReferenceTaskType=edit`, `duration=-1`, and `aspectRatio=adaptive`; it returned a 14.72-second 480×854 H.264 video with AAC audio. The quote and completed job both reported 90 provider credits at 3 credits per unit with `usageAmount=30`, so provider billing units did not match the roughly 15-second rendered duration.
+The customer-facing Picsart Seedance 2.5 Flash maximum is **15 seconds**, superseding the user's earlier 30-second choice. The price remains Rp6,000.
+
+**Why:** The user requested: “Itu seedance 2,5 flash yg dari PicsArt jadikan durasi maks 15 detik”.
+
+**How to apply:** Limit ordinary Flash text/reference generation to 15 seconds. Edit still follows the source duration and ratio, so reject sources and aggregate video/audio references over 15 seconds before charging or submitting. Update menu and instructions consistently. Do not apply this limit to Seedance 2.5 P2/P3, Venice, or the separate Genjutsu 15/30-second packages.
+
+A live Playground edit with a 15-second source and an image reference accepted `omniReferenceTaskType=edit`, `duration=-1`, and `aspectRatio=adaptive`; it returned a 14.72-second 480×854 H.264 video with AAC audio. The quote and completed job both reported 90 provider credits at 3 credits per unit with `usageAmount=30`, so provider billing units did not match the roughly 15-second rendered duration.
 
 A second live edit with a 10.042-second solo clip and the same image reference returned a 9.728-second 480×854 H.264/AAC video. Its quote and completed job reported 63 provider credits at 3 credits per unit with `usageAmount=21`. The selected source shows mostly hand gestures rather than a full-body dance.
 

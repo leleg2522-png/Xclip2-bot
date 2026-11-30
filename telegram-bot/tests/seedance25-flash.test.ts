@@ -6,6 +6,9 @@ import { GENJUTSU_PROMPT } from '../src/genjutsu';
 
 const source = readFileSync(new URL('../src/picsart.ts', import.meta.url), 'utf8');
 const botSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
+assert.match(source, /SEEDANCE25_FLASH_DURATION_SECONDS = 15;/);
+assert.match(source, /SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS = 15;/);
+assert.match(botSource, /Seedance 2\.5 Flash · Teks \+ referensi · maks 15 detik/);
 function fragment(text: string, start: string, end: string) {
   const a = text.indexOf(start), b = text.indexOf(end, a);
   assert.ok(a >= 0 && b > a, `Missing boundaries: ${start}`);
@@ -58,7 +61,7 @@ function harness(options: {
     API_BASE: 'https://picsart.test',
     X_APP_AUTHORIZATION: 'test-app-auth',
     SEEDANCE25_FLASH_MODEL: 'seedance-2.5-flash',
-    SEEDANCE25_FLASH_DURATION_SECONDS: 30,
+    SEEDANCE25_FLASH_DURATION_SECONDS: 15,
     SEEDANCE25_FLASH_RESOLUTION: '480p',
     SEEDANCE25_FLASH_RATIO: '16:9',
     SEEDANCE25_FLASH_MAX_IMAGES: 10,
@@ -66,7 +69,7 @@ function harness(options: {
     SEEDANCE25_FLASH_MAX_AUDIOS: 5,
     SEEDANCE25_FLASH_MAX_MEDIA_BYTES: 19 * 1024 * 1024,
     SEEDANCE25_FLASH_MAX_TOTAL_BYTES: 100 * 1024 * 1024,
-    SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS: 30,
+    SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS: 15,
     ERR_INSUFFICIENT_CREDITS: 'PICSART_INSUFFICIENT_CREDITS',
     MAX_ACCOUNT_ATTEMPTS: options.accountCount ?? 1,
     ok2xx: (status: number) => status >= 200 && status < 300,
@@ -128,7 +131,7 @@ async function checkSuccessfulContract() {
   assert.equal(h.calls.posts.length, 2);
   assert.equal(h.calls.posts[0].url, 'https://picsart.test/gw-v2/workflows/v1/models/options');
   assert.equal(h.calls.posts[0].body.params.model, 'seedance-2.5-flash');
-  assert.equal(h.calls.posts[0].body.params.params.duration, 30);
+  assert.equal(h.calls.posts[0].body.params.params.duration, 15);
   assert.equal(h.calls.posts[0].body.params.params.resolution, '480p');
   assert.equal(h.calls.posts[0].body.params.params.aspectRatio, '16:9');
   assert.equal(h.calls.posts[0].body.params.params.generateAudio, true);
@@ -161,7 +164,7 @@ async function checkDocumentedReferenceSubtasks() {
       const params = request.body.params.params;
       assert.equal(params.omniReferenceTaskType, 'reference');
       assert.equal(params.generateAudio, true, 'Flash reference videos should request generated audio');
-      assert.equal(params.duration, 30);
+      assert.equal(params.duration, 15);
       assert.equal(params.aspectRatio, '16:9');
       assert.equal(params.resolution, '480p');
     }
@@ -171,11 +174,11 @@ async function checkDocumentedReferenceSubtasks() {
   // A caller may explicitly request reference-to-video even with both media.
   const reference = harness();
   await reference.generate('New scene', { images: [image], videos: [video], taskType: 'reference' });
-  assert.equal(reference.calls.posts[0].body.params.params.duration, 30);
+  assert.equal(reference.calls.posts[0].body.params.params.duration, 15);
   assert.equal(reference.calls.posts[0].body.params.params.generateAudio, true);
   assert.equal(reference.calls.posts[0].body.params.params.omniReferenceTaskType, 'reference');
 
-  for (const duration of [0, 3.999, 30.01, NaN, Infinity]) {
+  for (const duration of [0, 3.999, 15.01, 30, NaN, Infinity]) {
     const invalid = harness();
     await assert.rejects(() => invalid.generate('Edit', {
       images: [image], videos: [{ ...video, duration }],
@@ -183,13 +186,23 @@ async function checkDocumentedReferenceSubtasks() {
     assert.equal(invalid.calls.uploads.length, 0);
     assert.equal(invalid.calls.posts.length, 0, 'Invalid edit must not quote or submit');
   }
-  for (const duration of [4, 30]) {
+  for (const duration of [4, 15]) {
     const valid = harness();
     await valid.generate('Edit', { images: [image], videos: [{ ...video, duration }] });
     const params = valid.calls.posts[0].body.params.params;
     assert.equal(params.omniReferenceTaskType, 'edit');
     assert.equal(params.duration, -1);
     assert.equal(params.aspectRatio, 'adaptive');
+  }
+  for (const refs of [
+    { videos: [{ ...video, duration: 16 }] },
+    { audios: [{ ...audio, duration: 16 }] },
+    { videos: [{ ...video, duration: 8 }, { ...video, duration: 8 }] },
+    { audios: [{ ...audio, duration: 8 }, { ...audio, duration: 8 }] },
+  ]) {
+    const invalid = harness();
+    await assert.rejects(() => invalid.generate('Reference scene', refs), /REFERENCE_DURATION_LIMIT/);
+    assert.equal(invalid.calls.posts.length, 0, 'Reject over 15 seconds before provider quote or paid submit');
   }
 }
 
@@ -363,7 +376,7 @@ async function checkBotBillingDeliveryAndRefund() {
     chargeFailMsg: () => 'Saldo tidak cukup',
     formatRupiah: (amount: number) => `Rp${amount}`,
     picsart: {
-      SEEDANCE25_FLASH_DURATION_SECONDS: 30,
+      SEEDANCE25_FLASH_DURATION_SECONDS: 15,
       describePicsartPostSubmitCause: () => '',
       generateSeedance25Flash: async (input: any) => {
         providerCalls++;
@@ -438,7 +451,7 @@ async function checkBotBillingDeliveryAndRefund() {
   });
   assert.equal(deliveries.length, 2, 'Failed delivery does not retry with the native source');
   assert.equal(deliveries[1][1], 'https://result.test/video-1080.mp4');
-  assert.match(deliveries[1][2], /30 detik · 16:9 · 1080p · audio aktif/);
+  assert.match(deliveries[1][2], /15 detik · 16:9 · 1080p · audio aktif/);
   assert.deepEqual(refunds, [6000, 6000, 6000], 'Failed final delivery also refunds');
   assert.deepEqual(releases, [3, 3, 3, 3]);
   const callsBeforeProviderFailure = finishingCalls;
@@ -451,7 +464,7 @@ async function checkBotBillingDeliveryAndRefund() {
     chargeFailMsg: () => 'Saldo tidak cukup',
     formatRupiah: (amount: number) => `Rp${amount}`,
     picsart: {
-      SEEDANCE25_FLASH_DURATION_SECONDS: 30,
+      SEEDANCE25_FLASH_DURATION_SECONDS: 15,
       describePicsartPostSubmitCause: () => '',
       generateSeedance25Flash: async () => { throw Error('PICSART_GEN_FAILED'); },
     },
@@ -504,6 +517,7 @@ async function checkFlashMediaIntake() {
     SEEDANCE25_P2: { maxVideos: 10, maxAudios: 10 },
     picsart: {
       SEEDANCE25_FLASH_MAX_IMAGES: 10,
+      SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS: 15,
       SEEDANCE25_FLASH_MAX_VIDEOS: 5,
       SEEDANCE25_FLASH_MAX_AUDIOS: 5,
     },
@@ -537,6 +551,19 @@ async function checkFlashMediaIntake() {
   assert.equal(session.seedance25FlashVideos[0].duration, 4);
   assert.equal(session.seedance25FlashAudios[0].duration, 3);
   assert.equal(session.seedance25FlashPendingUploads, 0);
+  const videoCount = session.seedance25FlashVideos.length;
+  await context.handleSeedance25FlashMedia(ctx, 'video', {
+    file_id: 'over-limit-metadata', file_size: 2048, mime_type: 'video/mp4', duration: 16,
+  });
+  assert.equal(session.seedance25FlashVideos.length, videoCount);
+  assert.match(replies.at(-1)!, /maksimal 15 detik/);
+  inspectedVideoDuration = 16;
+  await context.handleSeedance25FlashMedia(ctx, 'video', {
+    file_id: 'over-limit-inspected', file_size: 2048, mime_type: 'video/mp4', duration: 1,
+  });
+  assert.equal(session.seedance25FlashVideos.length, videoCount, 'Do not trust short Telegram metadata over actual media');
+  assert.match(replies.at(-1)!, /maksimal 15 detik/);
+  inspectedVideoDuration = 4;
   session = {
     ...session,
     seedance25FlashVideos: Array.from({ length: 5 }, (_, i) => ({
@@ -614,6 +641,7 @@ async function checkEditRejectedBeforePromptAndCharge() {
   const screenTexts: string[] = [];
   const context = vm.createContext({
     getSession: () => session,
+    picsart: { SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS: 15 },
     setSession: (_id: number, patch: any) => { session = { ...session, ...patch }; },
     seedance25FlashInputKeyboard: () => ({}),
     validateSeedance25Prompt: (value: string) => value,
@@ -632,7 +660,7 @@ async function checkEditRejectedBeforePromptAndCharge() {
   await context.continueFlash(ctx);
   assert.equal(session.mode, 'seedance25_flash_wait_media');
   assert.equal(promptScreens, 0);
-  assert.match(replies[0], /4–30 detik/);
+  assert.match(replies[0], /4–15 detik/);
   // Also protect old prompt screens that were opened before these checks.
   session.mode = 'seedance25_flash_wait_prompt';
   await context.submitSeedance25FlashPrompt(ctx, 'Replace the character');
@@ -706,7 +734,7 @@ async function main() {
     "  if (data === 'seedance25_flash_refs_done') {");
    assert.match(entry, /p3I2v \?/);
    assert.match(entry, /seedance25_p3_i2v/);
-  assert.match(entry, /Output text-to-video: \*30 detik\* • \*1080p\* • \*16:9\*/);
+  assert.match(entry, /Output text-to-video: \*15 detik\* • \*1080p\* • \*16:9\*/);
   const flashPriceRow = botSource.split('\n').find(line => line.includes('Flash Teks / Referensi'));
   assert.match(flashPriceRow!, /1080p/);
   assert.doesNotMatch(flashPriceRow!, /upscal|renderful|480p|native/i);
