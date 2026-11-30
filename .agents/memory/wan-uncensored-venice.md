@@ -16,3 +16,15 @@ back to Flora as an automatic recovery path after Venice accepts a job or a
 submit response is uncertain; preserve IDs and apply the refund policy instead.
 Do not change customer prices as part of this provider-only migration without
 the user's instruction.
+
+Manage Venice credentials for this route as a reusable pool in the existing
+Railway bot database, not as manually replaced one-off keys.
+
+**Why:** Following the Venice migration, the user explicitly requested
+“buat pool api nya”. Pool rotation must not override the existing protection
+against duplicate paid jobs.
+
+**How to apply:** Keep the chosen key attached to its accepted job. Funding or
+spend-limit rejections do not prove a permanently invalid key; temporarily skip
+them rather than permanently deleting credentials. An empty or unavailable pool
+must fail explicitly, not bypass the pool through a hardcoded environment key.

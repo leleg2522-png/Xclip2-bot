@@ -176,7 +176,7 @@ async function mediaAndRouting() {
   assert.deepEqual(calls[0], [1, 2, 3, 4, 'image', 'prompt', '16:9']);
   const runner = text.slice(text.indexOf('async function runVeniceWan3('), text.indexOf('async function runVeniceSeedance25('));
   assert.match(runner, /INSERT INTO venice_seedance25_jobs/);
-  assert.match(runner, /new VeniceWan3\(process\.env\.VENICE_API_KEY\)/);
+  assert.match(runner, /new PooledVeniceWan3\(veniceKeyPool\)/);
   assert.doesNotMatch(runner, /getNextFloraKey|floraGenerate|runFlora480Video|Vivareel/);
 }
 

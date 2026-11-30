@@ -25,6 +25,7 @@ export interface VeniceJob {
   quoteUsd: number;
   queueId?: string;
   downloadUrl?: string;
+  keyId?: number;
 }
 
 export function validateVenicePrompt(raw: string): string {
@@ -93,13 +94,12 @@ export function buildVeniceSeedance25(input: VeniceSeedanceInput) {
   };
 }
 
-// Diagnostic categories only: never use these to retry a rejected/ambiguous
-// paid request. Venice documents that human-readable error wording can vary.
+// Fixed labels only; unknown wording must never authorize paid-request replay.
 function rejectionCategory(body: any): string | undefined {
   const allowed = new Set([
     'INSUFFICIENT_BALANCE', 'API_KEY_USD_SPEND_LIMIT_EXCEEDED',
     'API_KEY_DIEM_SPEND_LIMIT_EXCEEDED', 'AUTHENTICATION_REQUIRED',
-    'AUTHENTICATION_FAILED', 'PRO_ONLY_MODEL',
+    'AUTHENTICATION_FAILED', 'PRO_ONLY_MODEL', 'RATE_LIMIT_EXCEEDED',
   ]);
   for (const code of [body?.code, body?.error?.code]) {
     if (typeof code === 'string' && allowed.has(code)) return code;
@@ -111,16 +111,39 @@ function rejectionCategory(body: any): string | undefined {
   if (/^Insufficient USD or Diem balance\b/i.test(message)) return 'INSUFFICIENT_BALANCE';
   if (/^Authentication required\b/i.test(message)) return 'AUTHENTICATION_REQUIRED';
   if (/^Authentication failed\b/i.test(message)) return 'AUTHENTICATION_FAILED';
+  if (/^Rate limit exceeded\b/i.test(message)) return 'RATE_LIMIT_EXCEEDED';
   return undefined;
+}
+
+/** A pool may rotate only on a positively identified unaccepted rejection. */
+export class VeniceHttpError extends Error {
+  constructor(
+    message: string,
+    readonly phase: string,
+    readonly httpStatus: number,
+    readonly canRotate: boolean,
+    readonly retryAt?: number,
+  ) { super(message); }
 }
 
 /** Retain only fixed diagnostic labels, never upstream bodies, URLs or auth. */
 async function failure(response: Response, phase: string): Promise<Error> {
   const body: any = await response.json().catch(() => null);
   const category = rejectionCategory(body);
-  return Error(body?.error?.type === 'provider_content_policy'
+  const accepted = [body, body?.data, body?.error].some(item => item
+    && (item.queue_id || item.run_id || item.job_id || item.id || item.accepted === true));
+  const contentPolicy = body?.error?.type === 'provider_content_policy';
+  const keyRejection = [401, 402, 403, 429].includes(response.status);
+  const canRotate = !accepted && !contentPolicy && keyRejection && (
+    ['MODELS', 'QUOTE'].includes(phase) || (phase === 'SUBMIT' && !!category)
+  );
+  const retry = response.headers.get('retry-after');
+  const parsedRetry = retry && /^\d+(?:\.\d+)?$/.test(retry)
+    ? Date.now() + Number(retry) * 1000 : retry ? Date.parse(retry) : NaN;
+  return new VeniceHttpError(contentPolicy
     ? 'VENICE_CONTENT_POLICY'
-    : `VENICE_${phase}_HTTP_${response.status}${category ? `_${category}` : ''}`);
+    : `VENICE_${phase}_HTTP_${response.status}${category ? `_${category}` : ''}`,
+  phase, response.status, canRotate, Number.isFinite(parsedRetry) ? parsedRetry : undefined);
 }
 
 export { failure as veniceResponseFailure };

@@ -30,7 +30,10 @@ import * as picsart from './picsart';
 import { VeniceSeedance25, VENICE_SEEDANCE25_PRICE, validateVenicePrompt, type VeniceJob } from './venice-seedance25';
 import { prepareVeniceReference, type VeniceMediaKind } from './venice-seedance25-media';
 import { executeVeniceSeedance25 } from './venice-seedance25-order';
-import { VeniceWan3, executeVeniceWan3, prepareVeniceWan3Image, validateVeniceWan3Prompt } from './venice-wan3';
+import { executeVeniceWan3, prepareVeniceWan3Image, validateVeniceWan3Prompt } from './venice-wan3';
+import { VeniceKeyPool } from './venice-key-pool';
+import { PooledVeniceWan3 } from './venice-pooled-wan3';
+import { registerVeniceAdmin } from './venice-admin';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
 import {
@@ -207,6 +210,7 @@ const alrizKeyPool = new AlrizKeyPool({ query: dbq });
 const vivareelKeyPool = new VivareelKeyPool({ query: dbq });
 const generateVivareelWan = (input: WanInput) => generateVivareelWanFromPool(input, vivareelKeyPool);
 const deapiKeyPool = new DeapiKeyPool({ query: dbq });
+const veniceKeyPool = new VeniceKeyPool({ query: dbq });
 // CRITICAL: a pooled client can error while idle (server closed the socket).
 // The pg Pool emits 'error' for that; with NO listener Node treats it as an
 // unhandled 'error' event and CRASHES the process — which wipes every
@@ -446,6 +450,7 @@ async function ensureBalanceSchema(): Promise<void> {
     )
   `);
   await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS saldo BIGINT NOT NULL DEFAULT 0`);
+  await db.query(`ALTER TABLE venice_seedance25_jobs ADD COLUMN IF NOT EXISTS venice_key_id INTEGER`);
   await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_id BIGINT`);
   await db.query(
     `CREATE UNIQUE INDEX IF NOT EXISTS users_telegram_id_uq ON users (telegram_id) WHERE telegram_id IS NOT NULL`
@@ -1725,6 +1730,7 @@ registerChinaApiAdmin(bot, chinaKeyPool, requireAdmin);
 registerAlrizAdmin(bot, alrizKeyPool, requireAdmin);
 registerVivareelAdmin(bot, vivareelKeyPool, requireAdmin);
 registerDeapiAdmin(bot, deapiKeyPool, requireAdmin);
+registerVeniceAdmin(bot, veniceKeyPool, requireAdmin);
 const microdramaStore = new PgDramaStore(db);
 function registerLegacyMicrodrama() {
 registerMicrodrama(bot, microdramaStore, requireAdmin, async owner => {
@@ -11679,19 +11685,21 @@ async function runVeniceWan3(
     const source = await downloadBuffer(imageUrl);
     const image = await prepareVeniceWan3Image(source.buf, ratio);
     hostedImage = await publishMedia(image, false, undefined, true);
+    const client = new PooledVeniceWan3(veniceKeyPool);
     const persist = async (job: VeniceJob) => {
       // Existing provider-job store is model-keyed and accepts all Venice video
       // model IDs; retaining it avoids a destructive table rename or migration.
       await dbq(`
-        INSERT INTO venice_seedance25_jobs (id, db_user_id, model, stage, quote_usd, queue_id, download_url)
-        VALUES ($1,$2,$3,$4,$5,$6,$7)
+        INSERT INTO venice_seedance25_jobs (id, db_user_id, model, stage, quote_usd, queue_id, download_url, venice_key_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
         ON CONFLICT (id) DO UPDATE SET stage=EXCLUDED.stage, queue_id=EXCLUDED.queue_id,
-          download_url=EXCLUDED.download_url, updated_at=NOW()
-      `, [orderId, dbUserId, job.model, job.stage, job.quoteUsd, job.queueId ?? null, job.downloadUrl ?? null]);
+          download_url=EXCLUDED.download_url, venice_key_id=EXCLUDED.venice_key_id,
+          quote_usd=EXCLUDED.quote_usd, updated_at=NOW()
+      `, [orderId, dbUserId, job.model, job.stage, job.quoteUsd, job.queueId ?? null, job.downloadUrl ?? null, job.keyId ?? client.keyId]);
       console.log(`[wan-venice] order=${orderId} stage=${job.stage}`);
     };
     const delivered = await executeVeniceWan3({ prompt, imageUrl: hostedImage, ratio }, {
-      client: new VeniceWan3(process.env.VENICE_API_KEY),
+      client,
       price: MODEL_PRICES.flora_wan_v3_480,
       persist,
       charge: async price => {
@@ -15020,6 +15028,13 @@ app.listen(PORT, () => {
     console.log('Microdrama admin storage ready');
   } catch {
     console.error('Microdrama storage initialization failed; feature disabled, details withheld');
+  }
+  try {
+    await veniceKeyPool.ensureSchema();
+    if (process.env.VENICE_API_KEY) await veniceKeyPool.addKeys([process.env.VENICE_API_KEY]);
+    console.log('Venice key pool ready');
+  } catch {
+    console.error('Venice pool initialization failed; credential details withheld');
   }
   try {
     await modelAvailability.initialize();
