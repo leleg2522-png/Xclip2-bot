@@ -26,6 +26,34 @@ jobs through MCP or run new paid tests without permission.
 Sources: https://www.newtake.ai/plugin and
 https://github.com/newtake-ai/marketplace .
 
+### MCP authentication and execution boundaries
+
+Public gateway discovery advertised OAuth 2.1 authorization-code with S256
+PKCE and the `refresh_token` grant. Its readiness endpoint returned ready;
+unauthenticated MCP `initialize` returned 401 with the protected-resource
+metadata URL. This is an authentication boundary, not evidence the service is
+broken. Actual OAuth login, refresh rotation/expiry, and account tools remain
+unverified. Do not assume browser API access tokens are MCP OAuth credentials.
+
+The official `newtake-use` documentation names `doctor`, `search_models`,
+`get_model`, `generation_submit`, `generate_video`, and `task_status`, but
+instructs clients to obey the deployment's `doctor.executionAdmission`.
+Some deployments permit reference-connected canvas nodes only with
+`run=false`, requiring the user to start them in the browser canvas.
+
+**Why:** OAuth refresh being advertised does not prove unattended operation,
+and documented generation tools do not guarantee reference-video execution
+is enabled on the connected deployment.
+
+**How to apply:** After explicit OAuth authorization, inspect readiness/model
+contracts without generating. Verify execution admission and refresh behavior
+before committing the Telegram bot to MCP. Never remove image/video references
+or fall back to text-only to evade a canvas execution restriction.
+
+Discovery sources: https://mcp.newtake.ai/.well-known/oauth-authorization-server ,
+https://mcp.newtake.ai/.well-known/oauth-protected-resource ,
+https://mcp.newtake.ai/docs , and the official marketplace's `newtake-use` skill.
+
 The browser flow uses HTTP against `https://api.newtake.tv`, with origin
 `https://www.newtake.ai` and `token`/`webid` session headers. Its UI labels
 `star-video2.5-flash` as Seedance 2.5 Flash, not Kling 4 or a Picsart route.
