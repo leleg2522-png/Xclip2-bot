@@ -38,6 +38,22 @@ resubmission, even after background monitors were lost.
 
 ## Request and polling contract
 
+### Access token versus refresh token
+
+The email-code login response contains `accessToken`, `refreshToken`,
+`accessTokenExpireAt`, and `refreshTokenExpireAt`. Comparing values internally
+without displaying them established that the successful generation header
+`token` matches the login **accessToken**, not its refreshToken.
+
+**Why:** Calling every token a session token obscures what a multi-account pool
+needs to retain and what the API actually accepts.
+
+**How to apply:** A pool can target refreshToken plus webid as its primary
+onboarding credentials, with access tokens obtained/cached by session renewal.
+Do not send a refresh token directly as the generation header or claim the
+renewal flow is verified: login response and access-token generation are
+observed, but refreshing an access token from refreshToken remains untested.
+
 - Submit: `POST /api/task/generation/create`, with `params`, `metadata`,
   `provider: "star-video2.5"`, `model: "star-video2.5-flash"`,
   `taskType: "video"`, and `requestId`.
