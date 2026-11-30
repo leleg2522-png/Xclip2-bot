@@ -24,6 +24,8 @@ import { prepareGenjutsuVideo } from './genjutsu-video';
 import axios from 'axios';
 import { createPicsartConnection } from './picsart-connection';
 import { buildKling4Params, KLING4_CREDITS, KLING4_DURATIONS, KLING4_MAX_REFERENCE_IMAGES, type Kling4Duration } from './picsart-kling4';
+import { kling4DurationsForModel, kling4DefaultDuration } from './picsart-kling4';
+export { kling4DurationsForModel, kling4DefaultDuration } from './picsart-kling4';
 import { validateKling4ReferenceVideo } from './kling4-reference-video';
 import { buildKling4RegularParams } from './picsart-kling4-regular';
 import { buildKling4OmniParams } from './picsart-kling4-omni';
@@ -2640,21 +2642,21 @@ export const PICSART_I2V_MODELS: Record<PicsartI2vModelKey, PicsartI2vModelConfi
   },
   kling_v4: {
     label: 'Kling 4 1080p · Image to Video',
-    settingsLabel: '30 detik · 720p native',
+    settingsLabel: '10/15 detik · 720p native',
     workflowPath: 'kling-omni-video',
     pool: null,
     pollAttempts: 360,
   },
   kling_v4_t2v: {
     label: 'Kling 4 1080p · Text to Video',
-    settingsLabel: '30 detik · 720p native',
-    workflowPath: 'kling-omni-video',
+    settingsLabel: '10/15 detik · 720p native',
+    workflowPath: 'kling-text-to-video',
     pool: null,
     pollAttempts: 360,
   },
   kling_v4_omni: {
     label: 'Kling 4 Omni',
-    settingsLabel: '30 detik · 720p native',
+    settingsLabel: '10/15 detik · 720p native',
     workflowPath: 'kling-omni-video',
     pool: null,
     pollAttempts: 360,
@@ -2724,6 +2726,7 @@ export function buildPicsartI2vParams(
         ratio: options?.ratio ?? '9:16',
         imageUrl,
         imageUrls: options?.imageUrls, videoUrl: options?.videoUrl, referType: options?.referType,
+        duration: options?.duration,
         outputName: options?.outputName,
       });
     case 'kling_v4':
@@ -3251,13 +3254,14 @@ async function preflightKling4OmniCredits(
   ratio: WanV3AspectRatio,
   shortInput?: { mode: 'i2v' | 't2v'; duration: Kling4Duration; imageUrls: string[]; videoUrl?: string; referType?: 'feature' | 'base' },
 ): Promise<void> {
-  // Quote legacy Omni and shorter Flash durations rather than assuming their
-  // credit price matches the captured 30-second generation.
+  // Both Flash models need a fresh full-input quote; old non-Flash pricing
+  // must never be used as the credit requirement.
   const access = await getAccessToken(credId);
   const { options: _options, ...params } = shortInput
     ? buildKling4Params({ prompt, ratio, ...shortInput })
     : buildKling4OmniParams({ prompt, imageUrl, ratio });
-  const quote = await http.post(`${API_BASE}/gw-v2/workflows/kling-omni-video/options`,
+  const workflow = shortInput?.mode === 't2v' ? 'kling-text-to-video' : 'kling-omni-video';
+  const quote = await http.post(`${API_BASE}/gw-v2/workflows/${workflow}/options`,
     { params },
     {
       headers: commonHeaders({
@@ -3671,19 +3675,14 @@ export async function generatePicsartI2v(input: {
     if (!referenceKling4) throw Error('PICSART_KLING4_UNEXPECTED_VIDEO');
     await validateKling4ReferenceVideo(input.video.buffer);
   }
-  const publicKling4 = input.model === 'kling_v4' || input.model === 'kling_v4_t2v' || regularKling4;
-  if (publicKling4 && !(KLING4_DURATIONS as readonly number[]).includes(input.duration ?? 30)) {
+  const publicKling4 = referenceKling4 || input.model === 'kling_v4_t2v' || regularKling4;
+  if (publicKling4 && !kling4DurationsForModel(input.model).includes(input.duration ?? kling4DefaultDuration(input.model))) {
     throw new Error('PICSART_KLING4_INVALID_DURATION');
   }
   const accountPolicy = picsartI2vAccountPolicy(input.model, input.duration);
   return runWithAccount(input.userId, accountPolicy.pool, async (credId) => {
     const isKling4 = input.model === 'kling_v4' || input.model === 'kling_v4_t2v' || input.model === 'kling_v4_omni' || regularKling4;
     const textOnly = input.model === 'kling_v4_t2v';
-    if (publicKling4 && !regularKling4 && !input.video && (input.duration ?? 30) === 30) {
-      const { credits } = await getCredits(credId);
-      if (!Number.isFinite(credits)) throw new Error('PICSART_CREDITS_UNKNOWN');
-      if (credits < KLING4_CREDITS) throw new Error(ERR_INSUFFICIENT_CREDITS);
-    }
     const inputImages = input.images?.length
       ? input.images
       : input.imageBuffer
@@ -3737,9 +3736,9 @@ export async function generatePicsartI2v(input: {
       input.onStatus?.('upload');
       videoUrl = await uploadFile(credId, input.video.buffer, 'kling4-reference.mp4', 'video/mp4', { gateway: true });
     }
-    if (input.model === 'kling_v4_omni' || (referenceKling4 && videoUrl)) {
+    if (publicKling4 && !regularKling4) {
       await preflightKling4OmniCredits(credId, input.prompt, imageUrls[0] ?? '', input.ratio ?? '9:16', {
-        mode: 'i2v', duration: input.model === 'kling_v4_omni' ? 30 : input.duration ?? 30,
+        mode: textOnly ? 't2v' : 'i2v', duration: input.duration ?? kling4DefaultDuration(input.model),
         imageUrls, videoUrl, referType: input.referType,
       });
     }
@@ -3752,11 +3751,6 @@ export async function generatePicsartI2v(input: {
       const { credits } = await getCredits(credId);
       if (!Number.isFinite(credits)) throw Error('PICSART_CREDITS_UNKNOWN');
       if (credits < required) throw Error(ERR_INSUFFICIENT_CREDITS);
-    }
-    if (publicKling4 && !regularKling4 && !videoUrl && input.duration && input.duration !== 30) {
-      await preflightKling4OmniCredits(credId, input.prompt, imageUrls[0] ?? '', input.ratio ?? '9:16', {
-        mode: textOnly ? 't2v' : 'i2v', duration: input.duration, imageUrls,
-      });
     }
     console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=submit images=${imageUrls.length} ratio=${input.ratio ?? '9:16'}`);
     input.onStatus?.('submit');

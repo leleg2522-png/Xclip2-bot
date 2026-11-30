@@ -333,12 +333,14 @@ async function userModelPrice(dbUserId: number, model: string, normal: number): 
   return octoberPromoPrice(model, normal, await octoberPromoStatus(db, dbUserId));
 }
 
-function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration: Kling4Duration = 30): number {
+function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration?: Kling4Duration): number {
   if (model === 'kling_v4_omni') throw new Error('MODEL_REMOVED');
   if (model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_regular' || model === 'kling_v4_frames') {
-    if (duration === 10) return MODEL_PRICES.picsart_kling4_10;
-    if (duration === 15) return MODEL_PRICES.picsart_kling4_15;
-    if (duration === 30) return MODEL_PRICES.picsart_kling4;
+    const selected = duration ?? picsart.kling4DefaultDuration(model);
+    if (!picsart.kling4DurationsForModel(model).includes(selected)) throw new Error('PICSART_KLING4_INVALID_DURATION');
+    if (selected === 10) return MODEL_PRICES.picsart_kling4_10;
+    if (selected === 15) return MODEL_PRICES.picsart_kling4_15;
+    if (selected === 30) return MODEL_PRICES.picsart_kling4;
     throw new Error('PICSART_KLING4_INVALID_DURATION');
   }
   if (model === 'ltx_pro') return MODEL_PRICES.picsart_ltx_pro;
@@ -2924,8 +2926,8 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('⚡ Kling v3 Turbo', 'mode_pi2v_kling_v3_turbo')],
     [Markup.button.callback('🎭 Kling v2.6 Pro', 'mode_pi2v_kling_v26_pro')],
     [Markup.button.callback(`🎞️ ${KLING_V3_PRO.label}`, 'mode_pi2v_kling_v3')],
-    [Markup.button.callback(`🎬 Kling 4 1080p · Image to Video · 10/15/30 detik · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4', 10))}`, 'mode_pi2v_kling_v4')],
-    [Markup.button.callback(`✍️ Kling 4 1080p · Text to Video · 10/15/30 detik · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4_t2v', 10))}`, 'mode_pi2v_kling_v4_t2v')],
+    [Markup.button.callback(`🎬 Kling 4 1080p · Image to Video · 10/15 detik · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4', 10))}`, 'mode_pi2v_kling_v4')],
+    [Markup.button.callback(`✍️ Kling 4 1080p · Text to Video · 10/15 detik · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4_t2v', 10))}`, 'mode_pi2v_kling_v4_t2v')],
     [Markup.button.callback(`🎬 Kling 4 Pro 1080p · Image to Video · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4_regular', 10))}`, 'mode_pi2v_kling_v4_regular')],
     [Markup.button.callback(`🎞️ Kling 4 Pro 1080p · Start–End Frame · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4_frames', 10))}`, 'mode_pi2v_kling_v4_frames')],
     [Markup.button.callback('🌐 Kling Omni • 12 detik • 720p', 'mode_pi2v_kling_omni')],
@@ -3007,7 +3009,8 @@ function isSeedance2I2vModel(model: picsart.PicsartI2vModelKey): boolean {
 
 function picsartI2vPublicSettings(model: picsart.PicsartI2vModelKey, settings: string, duration?: Kling4Duration): string {
   if (model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_omni' || model === 'kling_v4_regular' || model === 'kling_v4_frames') {
-    return settings.replace('720p native', '1080p').replace('30 detik', duration ? `${duration} detik` : '10/15/30 detik');
+    return settings.replace('720p native', '1080p').replace(/(?:10\/15|30) detik/,
+      duration ? `${duration} detik` : `${picsart.kling4DurationsForModel(model).join('/')} detik`);
   }
   if (isSeedance2I2vModel(model)) return settings.replace('480p native', '1080p');
   return settings;
@@ -3547,8 +3550,8 @@ function hargaText(
     line('video_kling_turbo', `Kling v3 Turbo — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
     line('video_kling26', `Kling v2.6 Pro — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
     line('video_kling_v3', `${KLING_V3_PRO.label} (15 detik) — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
-    line('video_kling4_i2v', `Kling 4 1080p · Image to Video (10/15/30 detik) — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4', duration))}`).join(' / ')}`),
-    line('video_kling4_t2v', `Kling 4 1080p · Text to Video (10/15/30 detik) — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_t2v', duration))}`).join(' / ')}`),
+    line('video_kling4_i2v', `Kling 4 1080p · Image to Video (10/15 detik) — ${picsart.kling4DurationsForModel('kling_v4').map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4', duration))}`).join(' / ')}`),
+    line('video_kling4_t2v', `Kling 4 1080p · Text to Video (10/15 detik) — ${picsart.kling4DurationsForModel('kling_v4_t2v').map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_t2v', duration))}`).join(' / ')}`),
     line('video_kling4_pro', `Kling 4 Pro 1080p · Image to Video — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_regular', duration))}`).join(' / ')}`),
     line('video_kling4_frames', `Kling 4 Pro 1080p · Start–End Frame — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_frames', duration))}`).join(' / ')}`),
     line('video_kling_omni', `Kling Omni (12 detik · 720p) — ${formatRupiah(MODEL_PRICES.picsart_kling_omni)}`),
@@ -6027,7 +6030,7 @@ bot.on('callback_query', async (ctx) => {
     const duration = Number(data.slice('picsart_duration_'.length)) as Kling4Duration;
     if (session.mode !== 'picsart_i2v_wait_duration'
       || !['kling_v4', 'kling_v4_t2v', 'kling_v4_regular', 'kling_v4_frames'].includes(session.picsartI2vModel ?? '')
-      || !KLING4_DURATIONS.includes(duration)) {
+      || !picsart.kling4DurationsForModel(session.picsartI2vModel ?? '').includes(duration)) {
       return ctx.reply('⚠️ Pilihan durasi sudah tidak aktif atau tidak valid. Mulai lagi dari /menu.');
     }
     setSession(userId, { mode: 'picsart_i2v_wait_ratio', picsartI2vDuration: duration });
@@ -6212,7 +6215,7 @@ bot.on('callback_query', async (ctx) => {
         (model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_regular' || model === 'kling_v4_frames' ? '*Langkah 1:* Pilih durasi video:' : '*Langkah 1:* Pilih rasio video:'),
         { parse_mode: 'Markdown', ...(model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_regular' || model === 'kling_v4_frames'
           ? Markup.inlineKeyboard([
-            KLING4_DURATIONS.map(duration => Markup.button.callback(`${duration} detik · ${formatRupiah(getPicsartI2vPrice(model, duration))}`, `picsart_duration_${duration}`)),
+            picsart.kling4DurationsForModel(model).map(duration => Markup.button.callback(`${duration} detik · ${formatRupiah(getPicsartI2vPrice(model, duration))}`, `picsart_duration_${duration}`)),
             [Markup.button.callback('« Kembali', 'back_main')],
           ])
           : picsartI2vRatioKeyboard()) }
@@ -8078,7 +8081,7 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
   const ratio = activeDraft.picsartI2vRatio;
   const duration = activeDraft.picsartI2vDuration;
   const kling4 = ['kling_v4', 'kling_v4_t2v', 'kling_v4_omni', 'kling_v4_regular', 'kling_v4_frames'].includes(model);
-  if (kling4 && model !== 'kling_v4_omni' && !KLING4_DURATIONS.includes(duration as Kling4Duration)) {
+  if (kling4 && model !== 'kling_v4_omni' && !picsart.kling4DurationsForModel(model).includes(duration as Kling4Duration)) {
     setSession(userId, { mode: 'idle' });
     return ctx.reply('⚠️ Durasi video belum dipilih. Mulai lagi dari /menu.');
   }
@@ -11515,7 +11518,7 @@ async function runPicsartI2v(
   const wanHD = opts.model === 'wan_v3';
   const kling4HD = opts.model === 'kling_v4' || opts.model === 'kling_v4_t2v' || opts.model === 'kling_v4_omni' || opts.model === 'kling_v4_regular' || opts.model === 'kling_v4_frames';
   const nativeSettings = kling4HD
-    ? cfg.settingsLabel.replace('30 detik', `${opts.duration ?? 30} detik`)
+    ? cfg.settingsLabel.replace(/(?:10\/15|30) detik/, `${opts.duration ?? picsart.kling4DefaultDuration(opts.model)} detik`)
     : wanHD ? cfg.settingsLabel.replace('30 detik', `${opts.wanDurationSeconds ?? 30} detik`)
     : cfg.settingsLabel;
   const settingsLabel = (seedance1080 || opts.model === 'ltx_pro' || opts.model === 'ltx_fast' || opts.model === 'creatify_boreal' || opts.model === 'wan_v3' || opts.model === 'pixverse_v6' || kling4HD) && opts.ratio

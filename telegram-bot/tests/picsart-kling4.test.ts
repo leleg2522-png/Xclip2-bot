@@ -5,7 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as picsart from '../src/picsart';
-import { buildKling4Params, KLING4_CREDITS, KLING4_DURATIONS, KLING4_MAX_REFERENCE_IMAGES } from '../src/picsart-kling4';
+import { buildKling4Params, KLING4_CREDITS, KLING4_DURATIONS, KLING4_FLASH_DURATIONS, KLING4_MAX_REFERENCE_IMAGES } from '../src/picsart-kling4';
 import { buildKling4RegularParams } from '../src/picsart-kling4-regular';
 import { validateKling4ProPrompt, KLING4_PRO_PROMPT_HELP } from '../src/kling4-pro-prompt';
 import { buildKling4OmniParams } from '../src/picsart-kling4-omni';
@@ -16,9 +16,17 @@ const models = ['kling_v4', 'kling_v4_t2v', 'kling_v4_omni'] as const;
 type PublicModel = typeof models[number] | 'kling_v4_regular' | 'kling_v4_frames';
 const image = 'https://cdn.example.test/reference.jpg';
 const output = 'https://cdn.example.test/kling4-result.mp4';
-const compile = (code: string) => ts.transpileModule(code, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-}).outputText;
+const compiledScripts = new Map<string, string>();
+const compile = (code: string) => {
+  let script = compiledScripts.get(code);
+  if (!script) {
+    script = ts.transpileModule(code, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    compiledScripts.set(code, script);
+  }
+  return script;
+};
 function fragment(source: string, start: string, end: string) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `Production block exists: ${start}`);
@@ -29,15 +37,15 @@ function parameterTests() {
   for (const model of models) {
     const t2v = model === 'kling_v4_t2v';
     const omni = model === 'kling_v4_omni';
-    assert.equal(picsart.PICSART_I2V_MODELS[model].workflowPath, 'kling-omni-video');
+    assert.equal(picsart.PICSART_I2V_MODELS[model].workflowPath, t2v ? 'kling-text-to-video' : 'kling-omni-video');
     assert.equal(picsart.PICSART_I2V_MODELS[model].pool, null);
     assert.equal(picsart.PICSART_I2V_MODELS[model].pollAttempts, 360);
     assert.equal(picsart.shouldExportPicsartI2v(model), false);
     for (const ratio of ['9:16', '16:9'] as const) {
       const p = picsart.buildPicsartI2vParams(model, ' A landscape ', t2v ? '' : image, { ratio }) as any;
       assert.equal(p.prompt, 'A landscape');
-      assert.equal(p.model_name, 'kling-v4-omni');
-      assert.equal(p.duration, '30');
+      assert.equal(p.model_name, t2v ? 'kling-v4-flash' : 'kling-v4-flash-omni');
+      assert.equal(p.duration, '15');
       assert.equal(p.resolution, '720p');
       assert.equal(p.aspect_ratio, ratio);
       assert.equal(p.image, undefined);
@@ -48,10 +56,10 @@ function parameterTests() {
         }
       } else assert.equal(p.image_list, undefined);
       const metadata = JSON.parse(p.options.drive.attributes.aiSDKPayload);
-      assert.equal(metadata.duration, 30);
+      assert.equal(metadata.duration, 15);
       assert.equal(metadata.resolution, '720p');
       assert.equal(metadata.aspectRatio, ratio);
-      assert.equal(p.options.drive.attributes.model, 'kling-v4-omni');
+      assert.equal(p.options.drive.attributes.model, t2v ? 'kling-v4-flash' : 'kling-v4-flash-omni');
       if (!t2v) {
         assert.deepEqual(metadata.imageUrls, [image]);
         assert.equal(metadata.referType, 'feature');
@@ -64,14 +72,14 @@ function parameterTests() {
   assert.throws(() => buildKling4Params({ mode: 't2v', prompt: 'a', ratio: '9:16', imageUrl: image }), /UNEXPECTED_IMAGE/);
   assert.throws(() => buildKling4Params({ mode: 't2v', prompt: '', ratio: '9:16' }), /INVALID_INPUT/);
   assert.throws(() => buildKling4Params({ mode: 't2v', prompt: 'a', ratio: '4:3' as any }), /INVALID_INPUT/);
-  for (const duration of KLING4_DURATIONS) {
+  for (const duration of KLING4_FLASH_DURATIONS) {
     for (const mode of ['i2v', 't2v'] as const) {
       const params = buildKling4Params({ mode, prompt: 'test', ratio: '16:9', duration, ...(mode === 'i2v' ? { imageUrl: image } : {}) }) as any;
       assert.equal(params.duration, String(duration));
       assert.equal(JSON.parse(params.options.drive.attributes.aiSDKPayload).duration, duration);
     }
   }
-  for (const duration of [0, 5, 20, 60, NaN]) {
+  for (const duration of [0, 5, 20, 30, 60, NaN]) {
     assert.throws(() => buildKling4Params({ mode: 't2v', prompt: 'a', ratio: '9:16', duration: duration as any }), /INVALID_DURATION/);
   }
   const images = Array.from({ length: 8 }, (_, n) => `https://cdn.example.test/ref-${n}.jpg`);
@@ -87,11 +95,11 @@ function parameterTests() {
   assert.equal(picsart.buildPicsartI2vParams('kling_omni', 'a', image).model_name, 'kling-v3-omni', 'Existing Omni v3 is unchanged');
 }
 
-async function backendTest(model: PublicModel, outcome = 'success', imageCount = 1, duration: 10 | 15 | 30 = 30, videoMode?: 'feature' | 'base') {
+async function backendTest(model: PublicModel, outcome = 'success', imageCount = 1, duration: 10 | 15 | 30 = picsart.kling4DefaultDuration(model), videoMode?: 'feature' | 'base') {
   const t2v = model === 'kling_v4_t2v';
   const omni = model === 'kling_v4_omni';
   const regular = model === 'kling_v4_regular' || model === 'kling_v4_frames';
-  const workflow = regular ? 'kling-image-to-video' : 'kling-omni-video';
+  const workflow = regular ? 'kling-image-to-video' : t2v ? 'kling-text-to-video' : 'kling-omni-video';
   const events = { accounts: 0, uploads: 0, quotes: 0, posts: 0, gets: 0, dead: 0 };
   const context = vm.createContext({
     exports: {}, Buffer, PICSART_I2V_MODELS: picsart.PICSART_I2V_MODELS,
@@ -99,6 +107,9 @@ async function backendTest(model: PublicModel, outcome = 'success', imageCount =
     buildPicsartI2vParams: picsart.buildPicsartI2vParams,
     picsartI2vAccountPolicy: picsart.picsartI2vAccountPolicy,
     buildKling4OmniParams,
+    validateSeedanceAudioBuffers: (audios: unknown) => assert.equal(audios, undefined),
+    kling4DurationsForModel: picsart.kling4DurationsForModel,
+    kling4DefaultDuration: picsart.kling4DefaultDuration,
     validateKling4ReferenceVideo: async (bytes: Buffer) => { assert.equal(bytes.toString(), 'video'); },
     extractPicsartVideoUrl: picsart.extractPicsartVideoUrl,
     isPicsartPostSubmitAuthFailure: picsart.isPicsartPostSubmitAuthFailure,
@@ -138,7 +149,7 @@ async function backendTest(model: PublicModel, outcome = 'success', imageCount =
             assert.ok(regular || omni || duration !== 30 || videoMode);
           assert.equal(url, `https://api.picsart.com/gw-v2/workflows/${workflow}/options`);
           assert.equal(config.headers.authorization, 'Bearer fixture-access-token');
-          assert.equal(body.params.model_name, regular ? 'kling-v4' : 'kling-v4-omni');
+          assert.equal(body.params.model_name, regular ? 'kling-v4' : t2v ? 'kling-v4-flash' : 'kling-v4-flash-omni');
            assert.equal(body.params.duration, String(duration));
           assert.equal(body.params.resolution, '720p');
            if (regular) {
@@ -158,7 +169,7 @@ async function backendTest(model: PublicModel, outcome = 'success', imageCount =
         events.posts++;
         assert.equal(url, `https://api.picsart.com/gw-v2/workflows/${workflow}/submit`);
         assert.equal(config.headers.authorization, 'Bearer fixture-access-token');
-        assert.equal(body.params.model_name, regular ? 'kling-v4' : 'kling-v4-omni');
+         assert.equal(body.params.model_name, regular ? 'kling-v4' : t2v ? 'kling-v4-flash' : 'kling-v4-flash-omni');
         assert.equal(body.params.image, regular ? image : undefined);
         if (regular) {
           assert.equal(body.params.image_tail, model === 'kling_v4_frames' ? image : undefined);
@@ -192,7 +203,7 @@ async function backendTest(model: PublicModel, outcome = 'success', imageCount =
         if (outcome === 'transient' && events.gets === 1) throw Object.assign(Error('reset'), { code: 'ECONNRESET' });
         return { status: 200, data: { status: 'success', response: {
           status: events.gets === 1 ? 'IN_PROGRESS' : 'COMPLETED',
-          result: events.gets === 1 ? null : { url: output, duration: '30.041', mimeType: 'video/mp4' },
+          result: events.gets === 1 ? null : { url: output, duration: String(duration + 0.041), mimeType: 'video/mp4' },
           usage: { credits: 90 },
         } } };
       },
@@ -234,15 +245,12 @@ async function backendTest(model: PublicModel, outcome = 'success', imageCount =
   const preflightFailure = ['no-credits', 'unknown-credits', 'quote-http', 'quote-invalid', 'quote-timeout'].includes(outcome);
   assert.equal(events.posts, preflightFailure ? 0 : 1, 'Never replay a paid/ambiguous submit');
   assert.equal(events.accounts, ['low-first', 'no-credits'].includes(outcome) ? 2 : 1);
-  assert.equal(events.uploads, videoMode ? (imageCount + 1) * events.accounts : regular ? imageCount * events.accounts : omni
-    ? imageCount * (['low-first', 'no-credits'].includes(outcome) ? 2 : 1)
-    : duration !== 30 ? t2v ? 0 : imageCount
-    : t2v || ['no-credits', 'unknown-credits'].includes(outcome) ? 0 : imageCount);
-  assert.equal(events.quotes, regular || omni || duration !== 30 || videoMode ? events.accounts : 0);
+  assert.equal(events.uploads, ((t2v ? 0 : imageCount) + (videoMode ? 1 : 0)) * events.accounts);
+  assert.equal(events.quotes, events.accounts);
   assert.equal(events.dead, outcome === 'poll-auth' ? 1 : 0);
 }
 
-async function wizardTest(model: PublicModel, ratio: '9:16' | '16:9', duration: 10 | 15 | 30 = 30) {
+async function wizardTest(model: PublicModel, ratio: '9:16' | '16:9', duration: 10 | 15 | 30 = picsart.kling4DefaultDuration(model)) {
   const t2v = model === 'kling_v4_t2v';
   const price = model === 'kling_v4_omni' ? 8500 : duration === 10 ? 5000 : duration === 15 ? 7000 : 15000;
   const state: any = { mode: 'idle', dbUserId: 2, picsartI2vImageUrl: image, picsartI2vImageUrls: [image] };
@@ -275,6 +283,12 @@ async function wizardTest(model: PublicModel, ratio: '9:16' | '16:9', duration: 
   ctx.data = 'picsart_duration_20';
   await run(durationBranch);
   assert.equal(state.mode, 'picsart_i2v_wait_duration', 'Invalid duration cannot advance');
+  if (model === 'kling_v4' || model === 'kling_v4_t2v') {
+    ctx.data = 'picsart_duration_30';
+    await run(durationBranch);
+    assert.equal(state.mode, 'picsart_i2v_wait_duration', 'Old 30-second Flash buttons cannot advance');
+    assert.throws(() => ctx.getPicsartI2vPrice(model, 30), /INVALID_DURATION/);
+  }
   ctx.data = `picsart_duration_${duration}`;
   await run(durationBranch);
   assert.equal(state.mode, 'picsart_i2v_wait_ratio');
@@ -336,7 +350,7 @@ async function wizardTest(model: PublicModel, ratio: '9:16' | '16:9', duration: 
   assert.equal(calls.length, 1, 'Stale prompt/ratio events cannot submit another job');
 }
 
-async function billingTest(model: PublicModel, outcome: string, ratio: '9:16' | '16:9', duration: 10 | 15 | 30 = 30, videoMode?: 'feature' | 'base') {
+async function billingTest(model: PublicModel, outcome: string, ratio: '9:16' | '16:9', duration: 10 | 15 | 30 = picsart.kling4DefaultDuration(model), videoMode?: 'feature' | 'base') {
   const price = model === 'kling_v4_omni' ? 8500 : duration === 10 ? 5000 : duration === 15 ? 7000 : 15000;
   const events = { charges: [] as number[], refunds: [] as number[], deliveries: 0, released: 0, success: 0, stages: [] as string[] };
   const finishedOutput = 'https://bot.example.test/kling4-1080p.mp4';
@@ -422,6 +436,7 @@ async function staleRegularPhotoTests() {
     const context = vm.createContext({
       bot: { on: (_: string, fn: any) => { handler = fn; } },
       requireLogin: async () => true, getSession: () => draft,
+      isSeedance2I2vModel: () => false,
       handleImageInput: async () => { accepted++; },
     });
     vm.runInContext(compile(node.getText(ast)), context);
@@ -439,17 +454,22 @@ async function staleRegularPhotoTests() {
 }
 
 async function main() {
+  for (const model of models) {
+    await assert.rejects(() => picsart.generatePicsartI2v({
+      userId: -1, model, prompt: 'Stale 30-second request', duration: 30, ratio: '9:16',
+    }), /PICSART_KLING4_INVALID_DURATION/, 'Reject stale Flash durations before acquiring an account');
+  }
   for (const model of ['kling_v4', 'kling_v4_omni'] as const) {
     for (const mode of ['feature', 'base'] as const) {
       if (model === 'kling_v4') {
         for (const outcome of ['success', 'provider', 'delivery-error', 'upscale-error', 'upscale-fallback']) {
-          await billingTest(model, outcome, '9:16', 30, mode);
+          await billingTest(model, outcome, '9:16', 15, mode);
         }
       }
-      await backendTest(model, 'success', 8, 30, mode);
-      await backendTest(model, 'success', 0, 30, mode);
+      await backendTest(model, 'success', 8, 15, mode);
+      await backendTest(model, 'success', 0, 15, mode);
       for (const failure of ['poll-auth', 'poll-credits', 'result-file-fetch', 'submit-timeout', 'quote-http']) {
-        await backendTest(model, failure, 2, 30, mode);
+        await backendTest(model, failure, 2, 15, mode);
       }
     }
   }
@@ -483,7 +503,7 @@ async function main() {
     assert.equal(picsart.PICSART_I2V_MODELS[model].workflowPath, 'kling-image-to-video');
     assert.ok(app.includes(`'mode_pi2v_${model}'`));
     assert.equal(picsart.shouldExportPicsartI2v(model), false);
-    for (const duration of KLING4_DURATIONS) {
+    for (const duration of picsart.kling4DurationsForModel(model)) {
       for (const outcome of ['success', 'low-first', 'transient', 'submit-timeout', 'submit-error', 'no-id', 'poll-auth', 'poll-credits', 'result-failed', 'result-http', 'result-file-fetch', 'quote-http', 'quote-invalid', 'quote-timeout']) {
         await backendTest(model, outcome, model === 'kling_v4_frames' ? 2 : 1, duration);
       }
@@ -509,7 +529,7 @@ async function main() {
       for (const outcome of ['quote-http', 'quote-invalid', 'quote-timeout']) await backendTest(model, outcome);
       continue; // Historical backend contract only; the public Omni package is removed.
     }
-    for (const duration of KLING4_DURATIONS) {
+    for (const duration of KLING4_FLASH_DURATIONS) {
       await backendTest(model, 'success', model === 'kling_v4' ? 5 : 1, duration);
       if (duration !== 30) {
         for (const failure of ['quote-http', 'quote-invalid', 'quote-timeout']) await backendTest(model, failure, 1, duration);
@@ -528,7 +548,7 @@ async function main() {
   assert.match(app, /picsart_kling4_15:\s*7000/);
   assert.doesNotMatch(app, /picsart_kling4_omni:\s*8500|Markup\.button\.callback\([^\n]*mode_pi2v_kling_v4_omni/);
   for (const mode of ['Image to Video', 'Text to Video']) {
-    assert.ok(app.includes(`• Kling 4 1080p · ${mode} (10/15/30 detik)`));
+    assert.ok(app.includes(`• Kling 4 1080p · ${mode} (10/15 detik)`));
   }
   console.log('Kling 4 legacy I2V/T2V and new regular I2V/start-end: durations, ordered frames, stale drafts, quotes, billing, mandatory 1080p, refunds and no paid replay passed.');
 }

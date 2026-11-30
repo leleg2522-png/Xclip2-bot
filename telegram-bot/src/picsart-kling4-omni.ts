@@ -1,6 +1,6 @@
-import { buildKling4Params } from './picsart-kling4';
+import { buildKling4Params, KLING4_MODEL, type Kling4Duration } from './picsart-kling4';
 
-export const KLING4_OMNI_MODEL = 'kling-v4-omni';
+export const KLING4_OMNI_MODEL = KLING4_MODEL;
 
 export function buildKling4OmniParams(input: {
   prompt: string;
@@ -9,6 +9,7 @@ export function buildKling4OmniParams(input: {
   imageUrls?: string[];
   videoUrl?: string;
   referType?: 'feature' | 'base';
+  duration?: Kling4Duration;
   outputName?: string;
 }): Record<string, unknown> {
   return buildKling4Params({

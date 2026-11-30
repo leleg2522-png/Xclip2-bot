@@ -25,7 +25,7 @@ function fragment(start: string, end: string) {
 function harness(model: 'kling_v4' | 'kling_v4_omni') {
   let state: any = { mode: 'picsart_i2v_wait_image', dbUserId: 77,
     picsartI2vModel: model, picsartI2vImageUrls: [], picsartI2vDraftId: 'draft',
-    picsartI2vVideoMode: 'feature', picsartI2vDuration: 30, picsartI2vRatio: '9:16' };
+    picsartI2vVideoMode: 'feature', picsartI2vDuration: 15, picsartI2vRatio: '9:16' };
   const handlers: Record<string, any> = {}, jobs: any[][] = [], messages: string[] = [];
   let gate = Promise.resolve(), sequence = 0;
   const Markup = { inlineKeyboard: (rows: any) => ({ reply_markup: { inline_keyboard: rows } }),
