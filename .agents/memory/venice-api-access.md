@@ -46,6 +46,10 @@ balances necessarily combine for a particular job.
 **How to apply:** Preserve only allowlisted error categories from a paid
 request's original response. Inspect read-only key permissions/balances and
 official docs; never resubmit a video merely to recover its error body.
+The error-code table's names are usually documentation labels, not actual
+response `code` fields; many failures carry only an `error` string. Its wording
+can vary, so any text-based diagnostic classification must retain an unknown
+fallback and must not decide whether a paid request can be replayed.
 Sources: https://docs.venice.ai/guides/getting-started/generating-api-key ,
 https://docs.venice.ai/guides/getting-started/managing-api-keys ,
 https://docs.venice.ai/api-reference/error-codes .

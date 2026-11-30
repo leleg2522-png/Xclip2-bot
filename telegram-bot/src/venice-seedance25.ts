@@ -93,11 +93,34 @@ export function buildVeniceSeedance25(input: VeniceSeedanceInput) {
   };
 }
 
-/** API errors intentionally contain no upstream body, URLs, prompts or auth. */
+// Diagnostic categories only: never use these to retry a rejected/ambiguous
+// paid request. Venice documents that human-readable error wording can vary.
+function rejectionCategory(body: any): string | undefined {
+  const allowed = new Set([
+    'INSUFFICIENT_BALANCE', 'API_KEY_USD_SPEND_LIMIT_EXCEEDED',
+    'API_KEY_DIEM_SPEND_LIMIT_EXCEEDED', 'AUTHENTICATION_REQUIRED',
+    'AUTHENTICATION_FAILED', 'PRO_ONLY_MODEL',
+  ]);
+  for (const code of [body?.code, body?.error?.code]) {
+    if (typeof code === 'string' && allowed.has(code)) return code;
+  }
+  const message = typeof body?.error === 'string' ? body.error
+    : typeof body?.error?.message === 'string' ? body.error.message : '';
+  if (/^API key USD spend limit exceeded\b/i.test(message)) return 'API_KEY_USD_SPEND_LIMIT_EXCEEDED';
+  if (/^API key DIEM spend limit exceeded\b/i.test(message)) return 'API_KEY_DIEM_SPEND_LIMIT_EXCEEDED';
+  if (/^Insufficient USD or Diem balance\b/i.test(message)) return 'INSUFFICIENT_BALANCE';
+  if (/^Authentication required\b/i.test(message)) return 'AUTHENTICATION_REQUIRED';
+  if (/^Authentication failed\b/i.test(message)) return 'AUTHENTICATION_FAILED';
+  return undefined;
+}
+
+/** Retain only fixed diagnostic labels, never upstream bodies, URLs or auth. */
 async function failure(response: Response, phase: string): Promise<Error> {
   const body: any = await response.json().catch(() => null);
+  const category = rejectionCategory(body);
   return Error(body?.error?.type === 'provider_content_policy'
-    ? 'VENICE_CONTENT_POLICY' : `VENICE_${phase}_HTTP_${response.status}`);
+    ? 'VENICE_CONTENT_POLICY'
+    : `VENICE_${phase}_HTTP_${response.status}${category ? `_${category}` : ''}`);
 }
 
 export class VeniceSeedance25 {

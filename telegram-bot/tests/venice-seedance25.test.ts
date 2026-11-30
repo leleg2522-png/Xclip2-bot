@@ -186,6 +186,42 @@ async function billing() {
   }
 }
 
+async function rejectionDiagnostics() {
+  const cases: Array<[unknown, string]> = [
+    [{ error: 'Insufficient USD or Diem balance to complete request. Visit https://private.test/SECRET' },
+      'INSUFFICIENT_BALANCE'],
+    [{ error: 'API key USD spend limit exceeded. SECRET' }, 'API_KEY_USD_SPEND_LIMIT_EXCEEDED'],
+    [{ error: 'API key DIEM spend limit exceeded. SECRET' }, 'API_KEY_DIEM_SPEND_LIMIT_EXCEEDED'],
+    [{ error: 'Authentication required', x402Version: 2, accepts: [{ secret: 'SECRET' }] },
+      'AUTHENTICATION_REQUIRED'],
+    [{ error: { code: 'INSUFFICIENT_BALANCE', message: 'SECRET' } }, 'INSUFFICIENT_BALANCE'],
+    [{ code: 'API_KEY_USD_SPEND_LIMIT_EXCEEDED', error: 'SECRET' }, 'API_KEY_USD_SPEND_LIMIT_EXCEEDED'],
+    [{ code: 'SECRET', error: 'Bearer SECRET https://private.test/SECRET' }, ''],
+    [null, ''],
+  ];
+  for (const [body, category] of cases) {
+    let submissions = 0;
+    const saved: VeniceJob[] = [];
+    const client = new VeniceSeedance25('fake-key-SECRET', async (url, init) => {
+      assert.match(String(url), /\/video\/queue$/);
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer fake-key-SECRET');
+      submissions++;
+      return json(body, 402);
+    }, async () => {});
+    await assert.rejects(
+      () => client.generate(input, 3.86, async job => { saved.push({ ...job }); }),
+      error => {
+        assert.equal((error as Error).message, `VENICE_SUBMIT_HTTP_402${category ? `_${category}` : ''}`);
+        assert.doesNotMatch(String(error), /SECRET|Bearer|https?:/);
+        return true;
+      },
+    );
+    assert.equal(submissions, 1);
+    assert.equal(saved.at(-1)?.stage, 'submitting');
+    assert.equal(saved.at(-1)?.queueId, undefined);
+  }
+}
+
 async function media() {
   const png = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#336699' } }).png().toBuffer();
   const result = await prepareVeniceReference(png, 'image');
@@ -254,7 +290,7 @@ async function telegramRouting() {
 }
 
 async function main() {
-  await contracts(); await providerSafety(); await billing(); await media(); await telegramRouting();
+  await contracts(); await providerSafety(); await rejectionDiagnostics(); await billing(); await media(); await telegramRouting();
   console.log('PASS Venice Seedance 2.5: model/480p/30s, references, Rp20k/refunds, mandatory finishing, one submit, persistence, safe polling/download, Telegram routing and P2/P3/Flash isolation.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
