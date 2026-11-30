@@ -308,8 +308,12 @@ async function main() {
     [11, 'https://example.test/11-1080.mp4'], [22, 'https://example.test/22-1080.mp4'],
   ]);
   const wizard = fragment(source, "if (data === 'mode_oneover_seedance25')", "if (data.startsWith('picsart_duration_'))");
+  const p3Wizard = fragment(source, "if (data === 'mode_seedance25_flash' || data === 'mode_seedance25_flash_edanbot'",
+    "if (data.startsWith('seedance25_mode_'))");
   assert.match(wizard, /provider: 'picsart'/);
-  assert.match(wizard, /1080p melalui upscale/);
+  assert.match(wizard, /hasil 1080p/);
+  assert.match(p3Wizard, /hasil 1080p/);
+  assert.doesNotMatch(p3Wizard, /Picsart|Renderful|Edanbot|Posbot|Alriz|upscale/);
   assert.match(wizard, /seedance25_mode_t2v/);
   assert.match(wizard, /seedance25_mode_reference/);
   assert.doesNotMatch(wizard, /seedance25_mode_start|1–3 gambar|generateAlriz/);

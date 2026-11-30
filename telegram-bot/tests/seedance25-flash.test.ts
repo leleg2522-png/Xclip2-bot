@@ -409,7 +409,7 @@ async function checkBotBillingDeliveryAndRefund() {
   assert.equal(providerInput.generateAudio, undefined, 'Ordinary Flash lets the provider enable generated audio by default');
   assert.equal(deliveries[0][1], 'https://result.test/video-1080.mp4');
   assert.match(deliveries[0][2], /edit · durasi mengikuti video sumber · 1080p · audio aktif/);
-  assert.doesNotMatch(deliveries[0][2], /upscal|renderful|480p|native/i);
+  assert.doesNotMatch(deliveries[0][2], /upscal|renderful|480p|native|Picsart|Edanbot|Posbot|Alriz|provider/i);
   assert.equal(deliveries[0][3], true);
   assert.deepEqual(refunds, []);
   assert.deepEqual(releases, [3]);
@@ -418,7 +418,7 @@ async function checkBotBillingDeliveryAndRefund() {
   assert.match(finishingInputs[0][4], /menyiapkan hasil 1080p/);
   assert.doesNotMatch(finishingInputs[0][4], /upscal|renderful|480p|native/i);
   assert.deepEqual(order, ['generate', 'upscale', 'deliver']);
-  assert.doesNotMatch(publicMessages.join('\n'), /upscal|renderful|480p|native|provider/i);
+  assert.doesNotMatch(publicMessages.join('\n'), /upscal|renderful|480p|native|Picsart|Edanbot|Posbot|Alriz|provider/i);
 
   for (const mode of ['fallback', 'throw'] as const) {
     finishingMode = mode;

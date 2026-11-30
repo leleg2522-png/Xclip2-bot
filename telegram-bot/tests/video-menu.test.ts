@@ -57,8 +57,13 @@ disabledModelKeys.clear();
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp8\.500/);
 const promoModelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows(6500)', context)));
 assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp6\.500.*PROMO/);
-assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text, /Rp6\.000/);
-assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text, /Seedance 2\.5 P3 I2V · 15s Rp5\.500 \/ 30s Rp9\.999 · 1080p/);
+const flashButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text;
+const p3I2vButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text;
+assert.match(flashButton, /Rp6\.000/);
+assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 15s Rp5\.500 \/ 30s Rp9\.999 · 1080p/);
+for (const publicLabel of [flashButton, p3I2vButton]) {
+  assert.doesNotMatch(publicLabel, /Picsart|Renderful|Edanbot|Posbot|Alriz|provider|upscale/i);
+}
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_r2v').text, /Rp7\.000/);
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_posbot_s25_i2v')", context), 'seedance25_flash');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_posbot_s25_r2v')", context), 'posbot_seedance25');

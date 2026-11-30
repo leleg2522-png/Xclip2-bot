@@ -62,6 +62,7 @@ async function main() {
   ]);
   assert.equal(calls[0][9], 5500);
   assert.equal(calls[0][10], 'Seedance 2.5 P3 I2V');
+  assert.doesNotMatch(calls[0][10], /Picsart|Renderful|Edanbot|Posbot|Alriz|provider/i);
   assert.equal(calls[0][11], 15);
   assert.deepEqual(errors, []);
 

@@ -3515,7 +3515,7 @@ function hargaText(
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
     line('video_seedance25_p2', `Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
-    line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V (15s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)} / 30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}, gambar/video/audio, 1080p melalui upscale)`),
+    line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V (15s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)} / 30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}, gambar/video/audio, hasil 1080p)`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
     line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
     line('video_creatify', `Creatify Boreal (20 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_creatify_boreal)}`),
@@ -5820,7 +5820,7 @@ bot.on('callback_query', async (ctx) => {
         ? `⚡ *${SEEDANCE25_P3_I2V_LABEL}*\n\n` +
           `Pilih durasi: *15 detik ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)}* atau ` +
           `*30 detik ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}* (default 30 detik).\n` +
-          '*1080p melalui upscale* • pilih rasio.\n' +
+          '*Hasil 1080p* • pilih rasio.\n' +
           `Pilih rasio, lalu kirim minimal satu referensi gambar, video, dan/atau audio/voice note. Maksimal ` +
           `${SEEDANCE25_P3_I2V_MAX_IMAGES} gambar, ${SEEDANCE25_P2.maxVideos} video, dan ${SEEDANCE25_P2.maxAudios} audio; ` +
           'boleh audio saja. Batas 19MB per file, 100MB total, serta 30 detik total untuk masing-masing jenis video/audio. ' +
@@ -5852,7 +5852,7 @@ bot.on('callback_query', async (ctx) => {
     const price = selectedDuration === 15
       ? MODEL_PRICES.seedance25_p3_i2v_15 : MODEL_PRICES.seedance25_p3_i2v;
     return ctx.editMessageText(
-      `${SEEDANCE25_P3_I2V_LABEL} · ${selectedDuration} detik · ${formatRupiah(price)} · 1080p melalui upscale\n\n` +
+      `${SEEDANCE25_P3_I2V_LABEL} · ${selectedDuration} detik · ${formatRupiah(price)} · hasil 1080p\n\n` +
       'Pilih rasio dan unggah referensi gambar/video/audio.',
       seedance25P3I2vInputKeyboard(draft.seedance25Ratio, selectedDuration),
     );
@@ -5870,7 +5870,7 @@ bot.on('callback_query', async (ctx) => {
     const duration = draft.seedance25P3Duration ?? 30;
     const price = duration === 15 ? MODEL_PRICES.seedance25_p3_i2v_15 : MODEL_PRICES.seedance25_p3_i2v;
     return ctx.editMessageText(
-      `${SEEDANCE25_P3_I2V_LABEL} · ${ratio} · ${duration} detik · ${formatRupiah(price)} · 1080p melalui upscale\n\n` +
+      `${SEEDANCE25_P3_I2V_LABEL} · ${ratio} · ${duration} detik · ${formatRupiah(price)} · hasil 1080p\n\n` +
       `Kirim gambar, video, dan/atau audio/voice note sebagai referensi. Maksimal ${SEEDANCE25_P3_I2V_MAX_IMAGES} gambar, ` +
       `${SEEDANCE25_P2.maxVideos} video, dan ${SEEDANCE25_P2.maxAudios} audio; audio saja juga bisa.`,
       seedance25P3I2vInputKeyboard(ratio, duration),
@@ -5917,7 +5917,7 @@ bot.on('callback_query', async (ctx) => {
       (images ? 'Urutan gambar dipertahankan sebagai urutan upload.\n' : '') +
       `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' ? ' atau file .txt UTF-8' : ''} maksimal 20.000 karakter.\n\n` +
       (draft.seedance25FlashProvider === 'p3_i2v'
-        ? `Mode: referensi gambar/video/audio + prompt, video ${draft.seedance25P3Duration ?? 30} detik, 1080p melalui upscale, ${draft.seedance25Ratio}.`
+        ? `Mode: referensi gambar/video/audio + prompt, video ${draft.seedance25P3Duration ?? 30} detik, hasil 1080p, ${draft.seedance25Ratio}.`
         : images > 0 && videos > 0
         ? 'Mode edit karakter: hasil 1080p mengikuti durasi dan rasio video sumber.'
         : images + videos + audios
@@ -7474,7 +7474,7 @@ async function submitSeedance25FlashPrompt(
   });
   if (p3I2v) {
     const statusMsg = await retryTelegramRateLimit<{ message_id: number }>(() => ctx.reply(
-      `⏳ ${SEEDANCE25_P3_I2V_LABEL} · ${activeDraft.seedance25P3Duration ?? 30} detik sedang menyiapkan video 1080p. Hasil akan dikirim otomatis...`
+      `⏳ ${SEEDANCE25_P3_I2V_LABEL} · ${activeDraft.seedance25P3Duration ?? 30} detik sedang memproses video. Hasil 1080p akan dikirim otomatis...`
     ));
     runSeedance25P3I2v(
       ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt,
