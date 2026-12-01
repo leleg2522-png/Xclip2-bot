@@ -152,6 +152,19 @@ sufficient**: the server also required a legitimate `fpRequestId` from the
 account's browser verification. Preserve this distinction when advising users
 which credentials/metadata a pool needs.
 
+### Pool ownership after importing a verified session
+
+Once a tested browser session is imported into the account pool, the pool
+database is the authoritative credential store. HAR files and workspace
+checkpoints are diagnostic snapshots, not independent refresh-token sources.
+
+**Why:** Refresh-token rotation makes copied sessions diverge. A direct helper
+can also bypass the pool's account locks and paid-submit protections.
+
+**How to apply:** Use the pool's session and lease methods for subsequent
+operations. Do not refresh or submit paid jobs from a pre-import snapshot.
+Preserve any already accepted task ID and account association during handoff.
+
 ### Refresh device-verification requirement
 
 POST `https://api2.newtake.tv/api/www/tv/login/v2/token/refresh` takes JSON
