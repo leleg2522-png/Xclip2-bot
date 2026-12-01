@@ -35,7 +35,9 @@ async function main() {
     async prepare(_auth: any, value: any, key: string) {
       const proposal = newtakeProposal(value, [], key); preparedModels.push(proposal.model); return proposal;
     },
-    async quote(_auth: any, proposal: any) { return proposal.model === 'magi-2' ? 360 : 390; },
+    async quote(_auth: any, proposal: any) {
+      return proposal.model === 'magi-2' ? 360 : proposal.model === 'star-video2.5' ? 600 : 390;
+    },
     async submit() {
       submits++;
       if (createMode === 'ambiguous') throw Error('TIMEOUT');
@@ -291,8 +293,82 @@ async function main() {
     await db.query('UPDATE users SET saldo=14999 WHERE id=1');
     assert.equal(await store.create(randomUUID(), 1, 1001, 15000, magi), 'insufficient');
     assert.equal(await charged(1), 14999);
+    await reset();
+
+    // Standard remains a separate encrypted model with its own tariff and power reservation.
+    const standard: NewtakeVideoInput = { ...input, model: 'standard' };
+    const standardKey = randomUUID(), flashKey = randomUUID(), waitingMagi = randomUUID();
+    await assert.rejects(() => store.create(randomUUID(), 1, 1001, 20000, standard), /NEWTAKE_PRICE_REQUIRED/);
+    await db.query('UPDATE newtake_account_pool SET enabled=FALSE WHERE id=$1', [second.ids[0]]);
+    const standardCreates = await Promise.all(Array.from({ length: 4 }, () =>
+      store.create(standardKey, 1, 1001, 23000, standard)));
+    assert.equal(standardCreates.filter(v => v === 'created').length, 1);
+    assert.equal(await charged(1), 77000);
+    assert.equal(store.decodeInput((await store.get(standardKey))!).model, 'standard');
+    await store.create(flashKey, 2, 1002, 20000, input);
+    // Reserve each queued order before polling; this tests mixed-model capacity
+    // without making its result depend on unrelated auth-refresh lock timing.
+    const standardSlot = (await store.claim())!;
+    assert.equal(standardSlot.id, standardKey);
+    await store.reserve(standardSlot);
+    const flashSlot = (await store.claim())!;
+    assert.equal(flashSlot.id, flashKey);
+    await store.reserve(flashSlot);
+    assert.deepEqual((await db.query('SELECT reserved_power FROM newtake_account_slots WHERE released_at IS NULL ORDER BY reserved_power'))
+      .rows.map(row => Number(row.reserved_power)), [390, 600]);
+    for (const key of [standardKey, flashKey]) await worker().process((await store.get(key))!);
+    assert.equal((await store.get(standardKey))!.stage, 'polling');
+    assert.equal((await store.get(flashKey))!.stage, 'polling');
+    assert.ok(preparedModels.includes('star-video2.5'));
+    await store.create(waitingMagi, 3, 1003, 15000, magi);
+    await worker().tick();
+    assert.equal((await store.get(waitingMagi))!.stage, 'queued', 'A third model cannot bypass two-slot account limits');
+    const beforeStandardRecovery = submits;
+    providerComplete = true;
+    await settleTime();
+    await db.query("UPDATE newtake_video_jobs SET next_check=NOW()+INTERVAL '1 day' WHERE stage='queued'");
+    await worker().tick();
+    assert.equal((await store.get(standardKey))!.stage, 'delivered');
+    assert.equal((await store.get(standardKey))!.price, 23000);
+    assert.equal(await charged(1), 77000);
+    assert.equal(await store.refund((await store.get(standardKey))!), false);
+    assert.equal(submits, beforeStandardRecovery, 'Recovery polls the original standard task instead of paying again');
+    await reset();
+
+    for (const failure of ['provider', 'delivery', 'ambiguous'] as const) {
+      const key = randomUUID();
+      await store.create(key, 1, 1001, 23000, standard);
+      providerFail = failure === 'provider';
+      providerComplete = failure === 'delivery';
+      deliverOK = failure !== 'delivery';
+      createMode = failure === 'ambiguous' ? 'ambiguous' : 'accepted';
+      const count = submits;
+      await worker().tick();
+      await settleTime(); await worker().tick();
+      assert.equal((await store.get(key))!.stage, 'refunded', failure);
+      assert.equal(await charged(1), 100000, `${failure}: refund full Rp23.000`);
+      await store.refund((await store.get(key))!);
+      assert.equal(await charged(1), 100000, `${failure}: never double refund`);
+      assert.equal(submits, count + 1, `${failure}: never replay paid submission`);
+      await reset();
+    }
+    const expensiveStandard = randomUUID();
+    await store.create(expensiveStandard, 1, 1001, 23000, standard);
+    const standardClaim = (await store.claim())!;
+    await store.reserve(standardClaim);
+    const preparedStandard = (await store.get(expensiveStandard))!;
+    await assert.rejects(() => store.beginSubmit(preparedStandard, 5000, 601), /NEWTAKE_QUOTE_LIMIT/);
+    await store.refund((await store.get(expensiveStandard))!);
+    assert.equal(await charged(1), 100000);
+    await reset();
+    await db.query('UPDATE users SET saldo=22999 WHERE id=1');
+    const noStandard = randomUUID();
+    assert.equal(await store.create(noStandard, 1, 1001, 23000, standard), 'insufficient');
+    assert.equal(await store.get(noStandard), undefined);
+    assert.equal(await charged(1), 22999);
     console.log('Newtake isolated PostgreSQL tests passed: atomic charge/dedup, two-slot cap, restart recovery, no paid replay, delivery success/failure and idempotent full refunds.');
     console.log('MAGI PostgreSQL passed: Rp15.000 idempotent charge/refund, 360-power versus Flash 390-power slots, persisted model recovery, higher-quote refusal, and conversion failure refund.');
+    console.log('Standard PostgreSQL passed: Rp23.000 idempotent charge/refund, 600-power shared slots, encrypted model recovery without replay, higher-quote refusal, insufficient balance and provider/delivery/ambiguous-submit refunds.');
   } finally {
     await db.end();
     await root.query(`DROP SCHEMA "${schema}" CASCADE`);

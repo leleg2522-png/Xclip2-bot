@@ -5,6 +5,26 @@ description: Verified browser generation, refresh/device proof, power checks, an
 
 # Newtake generation
 
+## Regular Seedance 2.5 product
+
+Add regular Seedance 2.5 as its own pooled option, not a replacement for
+Flash, MAGI, or the existing P1/P2/P3 products. Its customer price is
+**Rp23,000 per 30-second video**, with a maximum of **10 reference images**.
+Use the existing browser-session pool rather than the separate OAuth route.
+
+**Why:** The user requested “tambahkan seedance 2,5 biasa yg dari newtake dan
+maks ref image 10”, then answered `23000` to the proposed 30-second package.
+
+**How to apply:** Keep this product's price, model identity, recovery, and
+power budget independent while sharing the established two-job account cap.
+The public canvas schema identifies regular Seedance as `star-video2.5`,
+supports 480p and 30 seconds, and permits mixed image references. Read-only
+calculator preflights for text-only, 480p/30s/audio returned 600 power for
+16:9, 9:16, and 1:1. These quotes do not verify ten uploaded references,
+completed generation, or delivered output. No paid regular-model generation
+was authorized in this request. Check live quotes and refuse unexpected
+increases before submission; do not silently substitute Flash.
+
 ## MAGI output choice
 
 The user requested MAGI-2 from Newtake at 30 seconds with a final 480p result,
