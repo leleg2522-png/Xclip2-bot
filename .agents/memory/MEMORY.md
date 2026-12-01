@@ -15,7 +15,7 @@
 - [Top-up promotion](october-topup-promo.md) — global Rp50k campaign stays off; separate Kling 2.1 Pro Picsart price is Rp1,999 for everyone.
 - [Flora AI API](flora-ai-api.md) — generate pakai params.image_url/video_url (bukan inputs[]); upload form_fields snake_case; "1 key 1 task" salah (paralel jalan); tak ada endpoint saldo credits
 - [XclipAI referral scheme](xclip-referral-scheme.md) — 5% dari SETIAP top-up undangan masuk saldo utama pengundang; bonus cair hanya saat order PAID, idempotent via UNIQUE(order_id)
-- [Picsart account pools](picsart-account-pools.md) — all Picsart models can use both ~50-credit and higher-credit accounts, with no model exemptions; non-Picsart providers stay unchanged.
+- [Picsart account pools](picsart-account-pools.md) — reserve 500-credit accounts for Seedance 2.5 only; other models must not borrow them; preserve non-Picsart routes.
 - [Seedance 2.5 routes](seedance-api.md) — P2/P3 I2V share Picsart 480p → mandatory 1080p; P3 is Rp5,500/15s or Rp9,999/30s, R2V stays Posbot.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 use Edanbot Kling Motion 2.6 Pro; P1 stays Picsart and P4/P5 stay Alriz.
 - [Kling 2.1 P2 Alriz backend](kling21-p2-alriz.md) — public P2 is single-image I2V on Alriz Kling 2.5 Turbo, selected at 720p; keep it distinct from Motion Control P2.

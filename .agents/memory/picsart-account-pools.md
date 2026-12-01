@@ -14,18 +14,20 @@ Accounts are split by their **current credit balance AT ADD-TIME** (owner's expl
 - **NULL pool = wildcard**: a legacy NULL account matches *every* pool request (`pool = $req OR pool IS NULL`). This is a deliberate backward-compat transition policy so routing never starves the ~259 pre-existing uncategorized accounts. Downside accepted: a legacy account that is actually tier-500 can still be consumed by p100 requests until it is (re)categorized.
 - New accounts are inserted with provisional `pool='p100'` (NOT null), so a NEW account whose categorization API call fails stays scoped to p100 instead of becoming an all-pools wildcard. The wildcard exception is for legacy rows only.
 
-## Current model routing overrides earlier pool decisions
+## Selected model routing reserves the 500-credit pool
 
-All Picsart models may use both ~50-credit accounts and accounts above 50,
-without model-specific pool restrictions or exceptions. This supersedes the
-earlier low-pool-only instruction and Seedance/Kling duration exemptions.
+The 500-credit Picsart accounts are exclusively for Seedance 2.5 and must not
+be used by other models. This supersedes the earlier instruction allowing
+every Picsart model to draw from both credit tiers.
 
-**Why:** User clarified “semua model piscart bisa pake kredi 50 dan di atas 50”.
+**Why:** The user explicitly instructed, “kredit 500 picsart khusus kan untuk
+sd 2,5 jgn di pakai model lain”.
 
-**How to apply:** Keep credit-at-add classification for administration, but
-allow either tier for generation. Preserve per-job credit checks and paid-job
-retry safeguards. The user explicitly requested returning public Seedance 2.5
-to Picsart; do not use that request to migrate other non-Picsart providers.
+**How to apply:** Preserve credit-at-add classification and enforce the
+reservation on sticky assignments, initial selection, and failover. Do not
+silently borrow a 500-credit account for another model when lower-pool
+accounts run out. Preserve per-job credit checks, accepted-job safeguards,
+and unrelated non-Picsart provider routes.
 
 ## Sticky assignment is per (user_id, pool)
 `picsart_user_accounts` PK migrated from `user_id` to composite `(user_id, pool)`. A user can hold one sticky account per pool key (`'p100'`, `'p500'`, or `'any'`; Kling Motion Control Picsart uses `'any'`). Legacy rows default to pool `'any'`.
