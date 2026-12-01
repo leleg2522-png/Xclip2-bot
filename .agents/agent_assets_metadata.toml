@@ -1776,3 +1776,17 @@ mtime_ms = 1796079330835
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/9092b8b6-3396-4dc8-950f-c5d0256c8e85/10c0a7ff-64e5-4414-9d41-593e44e5122f"
 storage_version_token = "1796079447036208"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "q3yqHqvXpiTKC1c20K971"
+uri = "file://generated-artifacts/newtake-flash-text2video-30s-480p/test.mp4"
+type = "video"
+title = "Tes Seedance 2.5 Flash — 30 detik, 480p"
+description = "Hasil job text2video baru: perahu kertas merah di kolam. Terverifikasi 854×480, 30,08 detik, H.264 dan AAC. Biaya aktual 390 power; satu submit."
+logical_id = "c1181e97-528b-4720-bf8e-f87b098bb705"
+content_hash = "sha256:4b34caa439832e9b36cd386df1152e3f37cbc0e97500878e5619f813781863f3"
+size = 21268881
+mtime_ms = 1796086300790
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/c1181e97-528b-4720-bf8e-f87b098bb705/14bbc0e8-ae4a-41ce-99e1-d808eca96942"
+storage_version_token = "1796086384253050"
+content_type = "video/mp4"

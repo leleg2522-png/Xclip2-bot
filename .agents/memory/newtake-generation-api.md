@@ -202,14 +202,18 @@ a captured mixed-mode request does not convert it into text-to-video.
 1–20 and exposes separate `text2video` settings and prompt-only validation.
 Its ordinary duration range is 4–30 seconds, with 480p and 720p options.
 The frontend disables mixed mode when its reference count is below the
-schema minimum. These are format evidence, not a completed text-only test.
+schema minimum. Prompt-only Flash generation has also been live-verified
+at 30 seconds and 480p, producing an approximately 30.08-second 854×480
+H.264 video with an AAC audio stream.
 
 **How to apply:** Read model-specific schemas from the canvas's server-rendered
 React payload (`schema.videoModels`); the supported-model catalog is not the
 full parameter schema. Respect the selected mode's media requirements.
 The browser request builder supplies `node_id` and `project_id` metadata,
-but their backend necessity remains unverified; do not invent or reuse
-cross-account project/asset identifiers.
+but the verified prompt-only request succeeded with `metadata: {}`. Canvas
+project/node creation is therefore not a demonstrated prerequisite for this
+headless text-to-video contract. This does not establish metadata requirements
+for all other modes; do not invent or reuse cross-account project/asset IDs.
 
 ### Acceptance versus completed generation
 
@@ -227,8 +231,8 @@ resubmitting; `power: 0` alone is not proof of the final balance.
 
 The small completion capture starts after upload; its GETs under
 `/upload-images/` are previews, not upload evidence. Browser verification renewal
-and whether project/node metadata is mandatory remain unverified. Never replay
-an accepted paid submission solely because polling or parsing fails.
+remains unverified. Never replay an accepted paid submission solely because
+polling or parsing fails.
 
 ## New image uploads and separate character assets
 
