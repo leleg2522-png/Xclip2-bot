@@ -18,6 +18,16 @@ shorter test or regular non-Flash generation is not a substitute for proving
 this configuration. This choice alone does not authorize changing public bot
 prices or unrelated model routes.
 
+The user also requested image-to-video with a maximum of **10 character
+reference uploads** for this bot workflow.
+
+**Why:** The user said, “Bisa image to video ga tes dan maks upload karakter
+nya 10.”
+
+**How to apply:** Cap this Newtake workflow at ten separately bound reference
+images. Distinguish that upload limit from verified generation quality or
+identity consistency with ten characters.
+
 ## Official MCP is a separate access route
 
 The intended MCP connection is **the Telegram bot itself**, not a Replit Agent
