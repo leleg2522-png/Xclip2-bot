@@ -154,6 +154,16 @@ earlier login traffic or include session refresh traffic.
 HAR, while generation-only captures lacked that header. Export timing alone
 does not establish which requests the file contains.
 
+The captured `X-LVT-FP-REQUEST-ID` matched the fingerprint service's `event_id`,
+not its separate `visitor_id`.
+
+**Why:** Searching only JSON fields named `fpRequestId` misses the proof when it
+is supplied as an HTTP header.
+
+**How to apply:** Inspect header names case-insensitively and compare proof
+values only in memory, without printing them. This match does not establish
+proof lifetime or automatic renewal.
+
 - Submit: `POST /api/task/generation/create`, with `params`, `metadata`,
   `provider: "star-video2.5"`, `model: "star-video2.5-flash"`,
   `taskType: "video"`, and `requestId`.
