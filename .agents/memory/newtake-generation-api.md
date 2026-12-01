@@ -192,6 +192,18 @@ proof lifetime or automatic renewal.
   to read `videos[].previewPath`, the downloadable MP4.
 - This example reports 390 power, not rupiah or a universal tariff.
 
+Job acceptance is not parameter validation: a successful quote and
+`generation/create` response can still end at status `3` with
+`failedCategory: INVALID_PARAMS`.
+
+**Why:** Newtake performs some generation validation asynchronously, after
+issuing the task ID.
+
+**How to apply:** Require completed media before calling a configuration proven.
+Do not infer text-only support from a successful reference-image capture or
+price quote. On failure, inspect the reason and wallet without automatically
+resubmitting; `power: 0` alone is not proof of the final balance.
+
 The small completion capture starts after upload; its GETs under
 `/upload-images/` are previews, not upload evidence. Browser verification renewal
 and whether project/node metadata is mandatory remain unverified. Never replay
