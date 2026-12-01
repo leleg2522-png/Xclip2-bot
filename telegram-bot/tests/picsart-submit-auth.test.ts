@@ -22,6 +22,7 @@ async function scenario(failures: string[], available = [11, 22]) {
     Error, console: { error() {} }, MAX_ACCOUNT_ATTEMPTS: 50,
     ERR_INSUFFICIENT_CREDITS: 'PICSART_INSUFFICIENT_CREDITS',
     isCreditError: () => false,
+    getCredits: async () => ({ credits: 120 }),
     handleCreditError: async () => { throw Error('unexpected credit handling'); },
     isPicsartPostSubmitAuthFailure: () => false,
     q: async (sql: string, params?: number[]) => {

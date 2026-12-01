@@ -14,20 +14,21 @@ Accounts are split by their **current credit balance AT ADD-TIME** (owner's expl
 - **NULL pool = wildcard**: a legacy NULL account matches *every* pool request (`pool = $req OR pool IS NULL`). This is a deliberate backward-compat transition policy so routing never starves the ~259 pre-existing uncategorized accounts. Downside accepted: a legacy account that is actually tier-500 can still be consumed by p100 requests until it is (re)categorized.
 - New accounts are inserted with provisional `pool='p100'` (NOT null), so a NEW account whose categorization API call fails stays scoped to p100 instead of becoming an all-pools wildcard. The wildcard exception is for legacy rows only.
 
-## Selected model routing reserves the 500-credit pool
+## Reserve actual untouched 500-credit balances, not the p500 tag
 
-The 500-credit Picsart accounts are exclusively for Seedance 2.5 and must not
-be used by other models. This supersedes the earlier instruction allowing
-every Picsart model to draw from both credit tiers.
+Only accounts whose **current balance is still exactly 500 credits** are
+reserved for Seedance 2.5. An account with leftover credits may be used by
+other models even when its permanent pool tag is `p500`.
 
-**Why:** The user explicitly instructed, “kredit 500 picsart khusus kan untuk
-sd 2,5 jgn di pakai model lain”.
+**Why:** After requesting “kredit 500 picsart khusus kan untuk sd 2,5 jgn di
+pakai model lain”, the user corrected the interpretation: “maksud gw yg
+bener bener masih 500 kredit bukan yg sisaan”.
 
-**How to apply:** Preserve credit-at-add classification and enforce the
-reservation on sticky assignments, initial selection, and failover. Do not
-silently borrow a 500-credit account for another model when lower-pool
-accounts run out. Preserve per-job credit checks, accepted-job safeguards,
-and unrelated non-Picsart provider routes.
+**How to apply:** Check the actual current balance before non-Seedance-2.5
+work, including sticky assignments and pre-submit failover. Do not ban the
+whole p500 category, reclassify accounts by their remaining balance, or
+infer that all p500 accounts still have 500 credits. Preserve accepted-job
+safeguards and unrelated non-Picsart provider routes.
 
 ## Sticky assignment is per (user_id, pool)
 `picsart_user_accounts` PK migrated from `user_id` to composite `(user_id, pool)`. A user can hold one sticky account per pool key (`'p100'`, `'p500'`, or `'any'`; Kling Motion Control Picsart uses `'any'`). Legacy rows default to pool `'any'`.

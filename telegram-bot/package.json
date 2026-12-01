@@ -33,6 +33,7 @@
     "dev": "tsx src/index.ts",
     "build": "tsc",
     "test:picsart-i2v": "tsx tests/picsart-i2v.test.ts",
+    "test:picsart-account-policy": "tsx tests/picsart-account-policy.test.ts && tsx tests/picsart-submit-auth.test.ts",
     "test:picsart-connection": "tsx tests/picsart-connection.test.ts && tsx tests/picsart-isp-pool.test.ts",
     "test:kling4": "tsx tests/picsart-kling4.test.ts && tsx tests/kling4-pro-prompt.test.ts && tsx tests/kling4-references.test.ts",
     "test:kling21": "tsx tests/kling21-flora.test.ts",

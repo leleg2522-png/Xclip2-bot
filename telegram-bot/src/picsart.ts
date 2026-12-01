@@ -454,11 +454,12 @@ async function runWithAccount<T>(
   userId: number,
   poolFilter: PicsartPool | null,
   fn: (credId: number) => Promise<T>,
-  options: { assignAccount?: boolean } = {},
+  options: { assignAccount?: boolean; seedance25?: boolean } = {},
 ): Promise<T> {
-  // Credit-tier tags remain useful for administration, not model restrictions.
-  // Override historical callers so every generation can use either tier.
-  // Model-specific credit preflight and explicit rejected-submit handling remain.
+  // Pool tags describe credit-at-add, NOT the current balance. Depleted p500
+  // accounts stay usable by other models; only an actual balance of 500 is
+  // reserved for Seedance 2.5. Recheck before any uploads/paid submit, including
+  // sticky selections and every pre-submit failover.
   poolFilter = null;
   const tried: number[] = [];
   let lastErr: unknown = null;
@@ -472,6 +473,13 @@ async function runWithAccount<T>(
     if (credId == null) break;
     tried.push(credId);
     try {
+      if (!options.seedance25) {
+        const { credits } = await getCredits(credId);
+        if (typeof credits !== 'number' || !Number.isFinite(credits) || credits < 0) {
+          throw new Error('PICSART_CREDIT_BALANCE_UNVERIFIED');
+        }
+        if (credits === 500) continue;
+      }
       return await fn(credId);
     } catch (e: any) {
       lastErr = e;
@@ -2044,7 +2052,7 @@ export async function generateSeedance(input: {
     if (items.some(item => !Number.isFinite(item.duration) || item.duration <= 0)
       || items.reduce((sum, item) => sum + item.duration, 0) > 30) throw Error('SEEDANCE25_INVALID_REFERENCE_DURATION');
   }
-  // Any credit tier is eligible; the per-job preflight still checks affordability.
+  // Seedance 2.5 can use full 500-credit accounts and affordable leftovers.
   return runWithAccount(input.userId, null, async (credId) => {
     // Pre-submit credit check: verify the account has enough credits BEFORE
     // uploading images or submitting. This is more reliable than parsing the
@@ -2132,14 +2140,14 @@ export async function generateSeedance(input: {
       }
       throw new Error(`PICSART_SEEDANCE25_POST_SUBMIT_FAILED job=${id}: ${e?.message ?? e}`);
     }
-  });
+  }, { seedance25: true });
 }
 
 export async function generateSeedance25Genjutsu(input: GenjutsuProviderInput): Promise<{ url: string; credits?: number }> {
   return generateGenjutsuWithSeedance25(input, {
     model: SEEDANCE_MODEL,
     prepareVideo: prepareGenjutsuVideo,
-    account: (userId, work, assign) => runWithAccount(userId, null, work, { assignAccount: assign }),
+    account: (userId, work, assign) => runWithAccount(userId, null, work, { assignAccount: assign, seedance25: true }),
     upload: (id, data, name, mime) => uploadFile(id, data, name, mime, { gateway: true }),
     credits: getCredits,
     quote: async (id, params) => {
@@ -2461,7 +2469,7 @@ export async function generateSeedance25Flash(
       const detail = String(error?.message ?? 'poll failed').slice(0, 160);
       throw new Error(`PICSART_SEEDANCE25_FLASH_POST_SUBMIT_FAILED ${detail}`);
     }
-  }, { assignAccount: input.persistAccount ?? !input.quoteOnly });
+  }, { assignAccount: input.persistAccount ?? !input.quoteOnly, seedance25: true });
 }
 
 // ─── Picsart Image-to-Video models captured from the AI Playground HAR ───────
