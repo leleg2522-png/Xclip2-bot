@@ -235,6 +235,7 @@ const newtakeMcpOAuth = new NewtakeMcpOAuth(newtakeMcpStore, publicBaseUrl, asyn
 const vgenvJobs = new VgenvStore({ query: dbq });
 // Lease mutations must not be automatically replayed after an ambiguous DB response.
 const vgenvKeyPool = new VgenvKeyPool(db, process.env.SESSION_SECRET);
+let vgenvPoolReady = false;
 // CRITICAL: a pooled client can error while idle (server closed the socket).
 // The pg Pool emits 'error' for that; with NO listener Node treats it as an
 // unhandled 'error' event and CRASHES the process — which wipes every
@@ -3805,7 +3806,7 @@ const budgetVideoApi = new BudgetVideoApi(deapiKeyPool, SNAPGEN_API_KEY);
 const vgenvBot = createVgenvBot({
   session: getSession, set: setSession,
   available: async () => {
-    try { return (await vgenvKeyPool.stats()).enabled > 0; }
+    try { return vgenvPoolReady && (await vgenvKeyPool.stats()).enabled > 0; }
     catch { return false; }
   },
   download: async (ctx, fileId, ratio) => {
@@ -15177,7 +15178,9 @@ app.listen(PORT, () => {
     await vgenvKeyPool.ensureSchema();
     if (process.env.VGENV_API_KEY) await vgenvKeyPool.addKeys([process.env.VGENV_API_KEY]);
     await vgenvJobs.ensureSchema();
-    console.log('Vgenv video journal ready');
+    const verifiedKeys = await vgenvKeyPool.verifyEncryption();
+    vgenvPoolReady = true;
+    console.log(`Vgenv key pool and video journal ready; encryption verified for ${verifiedKeys} enabled key(s)`);
   } catch {
     console.error('Vgenv video journal unavailable; new tasks will fail before charging');
   }

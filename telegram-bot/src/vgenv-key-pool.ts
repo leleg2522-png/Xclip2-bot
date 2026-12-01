@@ -90,6 +90,12 @@ export class VgenvKeyPool implements VgenvKeySource {
       (submit_started_at IS NOT NULL) AS pinned
       FROM vgenv_key_pool ORDER BY id LIMIT 100`)).rows;
   }
+  /** Read-only startup check: detect a mismatched deployment secret before taking orders. */
+  async verifyEncryption() {
+    const rows = (await this.q('SELECT key_cipher FROM vgenv_key_pool WHERE enabled')).rows;
+    for (const row of rows) this.decrypt(row.key_cipher);
+    return rows.length;
+  }
   async setEnabled(id: number, enabled: boolean) {
     this.id(id);
     return !!(await this.q(`UPDATE vgenv_key_pool SET enabled=$2,

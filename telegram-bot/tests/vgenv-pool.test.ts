@@ -111,6 +111,10 @@ async function scenarios() {
   }
   const empty: VgenvKeySource = { acquire: async () => null } as any;
   await assert.rejects(new PooledVgenvClient(empty).generate(input, async () => {}), /EXHAUSTED_OR_BUSY/);
+  const unreadable = new VgenvKeyPool({ query: async () => ({ rows: [{ key_cipher: 'v1.invalid.invalid.invalid' }], rowCount: 1 }) }, secret);
+  await assert.rejects(unreadable.verifyEncryption(), /DECRYPT_FAILED/);
+  const noKeys = new VgenvKeyPool({ query: async () => ({ rows: [], rowCount: 0 }) }, secret);
+  assert.equal(await noKeys.verifyEncryption(), 0);
   let sql = '', values: any[] = [];
   await new VgenvStore({ query: async (s, v) => { sql = s; values = v; return { rows: [], rowCount: 1 }; } })
     .persist({ key: randomUUID(), stage: 'accepted', id: 'job_test', poolKeyId: 7 }, 1, 1);
@@ -200,11 +204,13 @@ async function postgres() {
     await pool.ensureSchema();
     assert.equal(await pool.addKeys(['mock-key-one', 'mock-key-two', 'mock-key-three']), 3);
     assert.equal(await pool.addKeys(['mock-key-one']), 0);
+    assert.equal(await pool.verifyEncryption(), 3);
     const stored = await db.query('SELECT key_cipher FROM vgenv_key_pool');
     assert.ok(stored.rows.every(r => r.key_cipher.startsWith('v1.') && !r.key_cipher.includes('mock-key')));
     assert.ok(!JSON.stringify(await pool.list()).includes('mock-key'));
     for (const keys of [[], ['short'], ['key with space']]) await assert.rejects(pool.addKeys(keys), /INVALID_KEY_FORMAT/);
     const wrong = new VgenvKeyPool(db, 'a-different-encryption-secret-123456');
+    await assert.rejects(wrong.verifyEncryption(), /DECRYPT_FAILED/);
     await assert.rejects(wrong.acquire(), /DECRYPT_FAILED/);
     const leases = (await Promise.all([pool.acquire(), pool.acquire(), pool.acquire(), pool.acquire()]))
       .filter((l): l is VgenvLease => !!l);
