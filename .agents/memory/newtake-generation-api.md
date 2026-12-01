@@ -5,6 +5,19 @@ description: Verified browser generation, refresh/device proof, power checks, an
 
 # Newtake generation
 
+## Bot reference configuration
+
+The user selected **Seedance 2.5 Flash, 30 seconds, 480p** as the reference
+configuration for the bot.
+
+**Why:** The user said, “yg flash dan tes 30 detik 480 p itu yg nanti jadikan
+patokan bot,” correcting a proposed short test on regular Seedance 2.5.
+
+**How to apply:** Use this configuration for the Newtake reference test. A
+shorter test or regular non-Flash generation is not a substitute for proving
+this configuration. This choice alone does not authorize changing public bot
+prices or unrelated model routes.
+
 ## Official MCP is a separate access route
 
 The intended MCP connection is **the Telegram bot itself**, not a Replit Agent
