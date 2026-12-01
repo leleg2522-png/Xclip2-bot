@@ -18,7 +18,9 @@ export interface NewtakeSessionSource {
 export function validateNewtakeInput(input: NewtakeAccountInput) {
   if (!input || typeof input.refreshToken !== 'string' || typeof input.webid !== 'string'
     || !/^[A-Za-z0-9._~+/=:-]{8,16384}$/.test(input.refreshToken)
-    || !/^[A-Za-z0-9._:-]{3,256}$/.test(input.webid)
+    // Some verified browser sessions omit webid entirely. Represent absence
+    // as an empty string; never invent a device identity for those sessions.
+    || (input.webid !== '' && !/^[A-Za-z0-9._:-]{3,256}$/.test(input.webid))
     || (input.fpRequestId !== undefined && (typeof input.fpRequestId !== 'string' || !/^[A-Za-z0-9._:-]{6,256}$/.test(input.fpRequestId)))
     || (input.label !== undefined && (typeof input.label !== 'string' || input.label.length > 64
       || /[\u0000-\u001f\u007f]/.test(input.label)))) throw Error('NEWTAKE_INVALID_ACCOUNT_INPUT');
@@ -60,7 +62,7 @@ export class NewtakeSessionApi implements NewtakeSessionSource {
         headers: {
           'content-type': 'application/json', origin: 'https://www.newtake.ai',
           referer: 'https://www.newtake.ai/', 'user-agent': 'Mozilla/5.0',
-          'x-language': 'en', webid, ...(accessToken ? { token: accessToken } : {}),
+          'x-language': 'en', ...(webid ? { webid } : {}), ...(accessToken ? { token: accessToken } : {}),
           ...(fpRequestId ? { 'X-LVT-FP-REQUEST-ID': fpRequestId } : {}),
         },
         ...(refreshToken ? { body: JSON.stringify({ refreshToken }) } : {}),

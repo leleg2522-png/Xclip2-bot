@@ -22,6 +22,7 @@ async function unitTests() {
   assert.throws(() => c.decrypt(parts.join('.')), /CREDENTIAL_DECRYPT_FAILED/);
   assert.notEqual(c.fingerprint(accountA.refreshToken, accountA.webid), c.fingerprint(accountA.refreshToken, accountB.webid));
   assert.deepEqual(parseNewtakeAccounts(JSON.stringify([accountA])), [accountA]);
+  assert.deepEqual(parseNewtakeAccounts(JSON.stringify([{ ...accountA, webid: '' }])), [{ ...accountA, webid: '' }]);
   for (const raw of [undefined, '{}', '[]', 'not json', JSON.stringify([{ refreshToken: 'bad', webid: 'a' }]),
     JSON.stringify([{ ...accountA, webid: 'bad\r\nheader' }]), JSON.stringify(Array(101).fill(accountA))]) {
     assert.throws(() => parseNewtakeAccounts(raw));
@@ -44,9 +45,21 @@ async function unitTests() {
   assert.equal((calls[0].init.headers as any).token, undefined, 'Refresh token is never sent as an access header');
   assert.equal(calls[0].init.redirect, 'error', 'Session credentials must not follow third-party redirects');
   assert.equal((calls[0].init.headers as any)['X-LVT-FP-REQUEST-ID'], accountA.fpRequestId);
+  assert.equal((calls[0].init.headers as any).webid, accountA.webid);
+  const noWebidCalls: RequestInit[] = [];
+  const noWebidApi = new NewtakeSessionApi((async (url, init) => {
+    noWebidCalls.push(init!);
+    return request(url, init);
+  }) as typeof fetch);
+  await noWebidApi.refresh(accountA.refreshToken, '', accountA.fpRequestId);
+  await noWebidApi.wallet('mock-access-A', '');
+  assert.equal(noWebidCalls.length, 2);
+  for (const init of noWebidCalls) {
+    assert.equal(Object.hasOwn(init.headers!, 'webid'), false, 'Absent webid is omitted, never fabricated');
+  }
   const wallet = await api.wallet(session.accessToken, accountA.webid);
   assert.deepEqual(wallet, { accountId: 'mock-provider-A', power: 150 });
-  assert.equal((calls[1].init.headers as any).token, session.accessToken);
+  assert.equal((calls.at(-1)!.init.headers as any).token, session.accessToken);
   assert.ok(calls.every(c => !c.url.includes('generation/create')));
   for (const [status, code, expected] of [[200, 10001, 'SESSION_EXPIRED'], [200, 1200000136, 'LOW_POWER'], [503, 0, 'API_UNAVAILABLE']] as const) {
     const broken = new NewtakeSessionApi((async () => new Response(JSON.stringify({ code, data: {} }), { status })) as typeof fetch);

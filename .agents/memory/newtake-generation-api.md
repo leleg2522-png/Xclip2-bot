@@ -177,6 +177,19 @@ Preserve any already accepted task ID and account association during handoff.
 
 ### Refresh device-verification requirement
 
+`webid` is not required by every browser session. A later user-supplied
+account HAR omitted it from both login and wallet requests; live wallet
+access and pool-managed refresh both succeeded without the header. Represent
+its absence as an empty string in pool storage and omit the HTTP header.
+
+**Why:** The original captured account included webid, but requiring a
+fabricated value would misrepresent the second account's actual contract.
+
+**How to apply:** Preserve real webid values when present; do not borrow
+another account's value. Missing webid does not waive the legitimate
+fingerprint proof requirement. Check runtime compatibility before enabling
+a no-webid account on an older deployed bot.
+
 POST `https://api2.newtake.tv/api/www/tv/login/v2/token/refresh` takes JSON
 `{refreshToken}`. The tested working request included
 `X-LVT-FP-REQUEST-ID` from the matching captured browser login.
