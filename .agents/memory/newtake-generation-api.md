@@ -64,6 +64,22 @@ Discovery sources: https://mcp.newtake.ai/.well-known/oauth-authorization-server
 https://mcp.newtake.ai/.well-known/oauth-protected-resource ,
 https://mcp.newtake.ai/docs , and the official marketplace's `newtake-use` skill.
 
+### Browser policy and OAuth form compatibility
+
+Keep the connection form's HTTP and meta referrer policies aligned at
+`same-origin`, while retaining `no-referrer` on callback/error pages. Keep strict
+Origin, browser-cookie, and CSRF checks; never accept `Origin: null` as a shortcut.
+Allow the pinned Newtake authorization origin in the form navigation policy.
+
+**Why:** Native form submissions under `no-referrer` can have an opaque Origin,
+conflicting with strict same-origin validation. Chromium can also apply CSP
+`form-action` to redirects, so a self-only policy can block the OAuth redirect.
+Manually setting Origin in HTTP tests does not exercise either browser behavior.
+
+**How to apply:** Cover both browser-generated request headers and server-side
+rejection checks when changing OAuth page security headers. Synthetic-provider
+tests are not evidence that actual Newtake login completed.
+
 The browser flow uses HTTP against `https://api.newtake.tv`, with origin
 `https://www.newtake.ai` and `token`/`webid` session headers. Its UI labels
 `star-video2.5-flash` as Seedance 2.5 Flash, not Kling 4 or a Picsart route.

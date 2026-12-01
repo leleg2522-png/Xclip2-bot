@@ -1,6 +1,7 @@
 import express, { type Express, type Request, type Response } from 'express';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { NewtakeMcpOAuth, newtakeMcpPublicBase } from './newtake-mcp-oauth';
+import { NEWTAKE_MCP_ORIGIN } from './newtake-mcp-http';
 
 const COOKIE = '__Host-newtake-mcp';
 function browserCookie(req: Request) {
@@ -12,7 +13,7 @@ function browserCookie(req: Request) {
 function page(res: Response, status: number, title: string, text: string, form?: { ticket: string; csrf: string }) {
   res.status(status).type('html').send(`<!doctype html><html lang="id"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="${form ? 'same-origin' : 'no-referrer'}">
 <title>${title}</title><style>body{font:16px/1.6 system-ui,sans-serif;background:#101419;color:#edf1f5;margin:0;padding:48px 20px}
 main{max-width:560px;margin:8vh auto;border:1px solid #35414d;padding:28px;border-radius:16px}
 h1{font-size:26px;line-height:1.25}p{color:#c3cdd7}button{background:#a8f0ca;color:#10251b;border:0;border-radius:8px;padding:13px 20px;font:600 16px system-ui;cursor:pointer}
@@ -27,7 +28,8 @@ export function registerNewtakeMcpRoutes(app: Express, oauth: NewtakeMcpOAuth, b
     res.set({
       'Cache-Control': 'no-store', Pragma: 'no-cache', 'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      // Chromium also applies form-action to the POST's OAuth redirect.
+      'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${NEWTAKE_MCP_ORIGIN}; base-uri 'none'; frame-ancestors 'none'`,
     });
     next();
   });
@@ -35,6 +37,9 @@ export function registerNewtakeMcpRoutes(app: Express, oauth: NewtakeMcpOAuth, b
     try {
       const ticket = String(req.params.ticket);
       if (!await oauth.validLink(ticket)) return page(res, 410, 'Tautan tidak aktif', 'Buat tautan baru melalui /newtakemcp di chat pribadi bot.');
+      // no-referrer makes native form POSTs send Origin: null. Preserve the
+      // same-origin Origin check without leaking the ticket to external sites.
+      res.set('Referrer-Policy', 'same-origin');
       // Link previews and GET requests never register an OAuth client or consume a ticket.
       const browser = browserCookie(req) || randomBytes(32).toString('base64url');
       res.cookie(COOKIE, browser, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 10 * 60 * 1000 });

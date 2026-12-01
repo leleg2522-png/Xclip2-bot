@@ -147,8 +147,11 @@ async function postgresAndHttpTests() {
     const browser = cookie.slice(cookie.indexOf('=') + 1), csrf = html.match(/name="csrf" value="([^"]+)"/)![1];
     assert.match(cookieHeader, /HttpOnly/); assert.match(cookieHeader, /Secure/); assert.match(cookieHeader, /SameSite=Lax/);
     assert.equal(landing.headers.get('cache-control'), 'no-store');
-    assert.equal(landing.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(landing.headers.get('referrer-policy'), 'same-origin');
+    assert.match(html, /<meta name="referrer" content="same-origin">/);
     assert.equal(landing.headers.get('x-frame-options'), 'DENY');
+    assert.ok(landing.headers.get('content-security-policy')!.includes(`form-action 'self' ${ORIGIN};`),
+      'Allow only the bot and pinned OAuth origin for form navigation and its redirect');
     assert.match(html, /Lanjut ke login Newtake/);
     await fetch(local + path);
     assert.equal(provider.config.registrations, 0, 'GET previews must have no OAuth side effects');
@@ -156,10 +159,12 @@ async function postgresAndHttpTests() {
       headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ csrf: csrfValue }).toString() });
     assert.equal((await post(csrf, 'https://attacker.example.com')).status, 403);
+    assert.equal((await post(csrf, 'null')).status, 403, 'Opaque origins must not bypass the origin check');
     assert.equal((await post('wrong')).status, 403);
     assert.equal(provider.config.registrations, 0);
     const begin = await post(csrf);
     assert.equal(begin.status, 303);
+    assert.ok(begin.headers.get('content-security-policy')!.includes(`form-action 'self' ${ORIGIN};`));
     const authorize = new URL(begin.headers.get('location')!);
     assert.equal(authorize.origin, ORIGIN);
     assert.equal(authorize.searchParams.get('code_challenge_method'), 'S256');
@@ -172,7 +177,10 @@ async function postgresAndHttpTests() {
     assert.equal(provider.config.exchanges, 0);
     assert.equal((await fetch(callback + '&state=duplicate', { headers: { Cookie: cookie } })).status, 400);
     assert.equal((await fetch(callback + '&iss=https://attacker.example.com/', { headers: { Cookie: cookie } })).status, 400);
-    assert.equal((await fetch(callback, { headers: { Cookie: cookie } })).status, 200);
+    const completed = await fetch(callback, { headers: { Cookie: cookie } });
+    assert.equal(completed.status, 200);
+    assert.equal(completed.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(await completed.text(), /<meta name="referrer" content="no-referrer">/);
     assert.equal(provider.config.exchanges, 1);
     assert.equal((await fetch(callback, { headers: { Cookie: cookie } })).status, 400);
     assert.equal(provider.config.exchanges, 1, 'Callback replay never re-exchanges the code');
