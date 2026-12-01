@@ -145,7 +145,7 @@ async function botTests() {
   const source = fs.readFileSync('src/index.ts', 'utf8');
   assert.match(source, /return vgenvBot\.message\(ctx\)/);
   assert.match(source, /return vgenvBot\.callback\(ctx, data\)/);
-  assert.match(source, /vgenvJobs\.refund\(key\)/);
+  assert.match(source, /vgenvJobs\.refund\(key, owner\)/);
   assert.match(source, /await inspectVgenv\(output\.buf, input\.ratio\)/);
   assert.match(source, /vgenvJobs\.ensureSchema\(\)/);
 }

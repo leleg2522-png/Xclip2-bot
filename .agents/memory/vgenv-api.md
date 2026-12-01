@@ -9,18 +9,36 @@ description: Official Vgenv documentation distinguishes 30-second Long Videos fr
 
 Use the database pool as the runtime key source. The old single-key secret is
 only an idempotent bootstrap source, not a fallback around disabled, invalid,
-busy, or exhausted pool entries.
+or exhausted pool entries.
 
 **Why:** Falling back to the environment key would bypass deliberate operator
-controls and the per-key paid-job lock.
+controls and request-level paid-job tracking.
 
 **How to apply:** Keep one project key for uploading reference assets, creating
 the job, and polling it. Preflight can select another eligible key, but must
 upload reference material under that new project. This route deliberately
 does not send a second paid POST after any create attempt. Keep ambiguous
-submits pinned until reconciled; enabling a key must not clear that pin.
+submits recorded separately until reconciled; enabling a key must not clear
+those records, and one unresolved job must not block other jobs on that key.
 The setup process and deployed bot must share the same stable encryption
 secret; do not rotate it without a credential re-encryption plan.
+
+## Concurrent paid jobs
+
+Allow multiple paid Xclip jobs using one Vgenv API key rather than serializing
+the entire key. Keep the shared limit of three active generations per user.
+
+**Why:** The user explicitly requested applying Vgenv's multiple-job support
+to the bot after discovering the bot imposed a one-job-per-key restriction.
+Vgenv's official `developers/docs#limits` says paid generation has no fixed
+concurrency cap and supports multiple jobs on one account/key. GPU capacity
+can still cause queues, and request rate limits remain separate.
+
+**How to apply:** Track submission safety per order, not as exclusive ownership
+of a credential. A job finishing or being reconciled must not release another
+job's record. Recovery may poll an existing provider job but must never repeat
+a paid submit or an uncertain Telegram send. Do not describe synthetic
+parallel tests as verified real-provider throughput.
 
 ## Public naming
 

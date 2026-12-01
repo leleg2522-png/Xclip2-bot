@@ -9,7 +9,7 @@
     "test:newtake-standard": "tsx tests/newtake-standard.test.ts",
     "test:newtake-video-pg": "tsx tests/newtake-video-pg.test.ts",
     "test:newtake-mcp": "tsx tests/newtake-mcp.test.ts",
-    "test:vgenv": "tsx tests/vgenv.test.ts",
+    "test:vgenv": "tsx tests/vgenv.test.ts && tsx tests/vgenv-recovery.test.ts",
     "setup:vgenv": "tsx scripts/setup-vgenv.ts",
     "test:newtake-pool": "tsx tests/newtake-pool.test.ts",
     "test:vgenv-pool": "tsx tests/vgenv-pool.test.ts",

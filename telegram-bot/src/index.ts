@@ -48,6 +48,7 @@ import { VgenvKeyPool } from './vgenv-key-pool';
 import { PooledVgenvClient } from './vgenv-pooled';
 import { registerVgenvAdmin } from './vgenv-admin';
 import { executeVgenvOrder } from './vgenv-order';
+import { VgenvRecovery } from './vgenv-recovery';
 import { NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel } from './newtake-video';
 import { createNewtakeVideoBot, type NewtakeVideoMode, type NewtakeVideoDraft } from './newtake-video-bot';
 import { NewtakeVideoStore } from './newtake-video-store';
@@ -247,6 +248,7 @@ const vgenvJobs = new VgenvStore({ query: dbq });
 // Lease mutations must not be automatically replayed after an ambiguous DB response.
 const vgenvKeyPool = new VgenvKeyPool(db, process.env.SESSION_SECRET);
 let vgenvPoolReady = false;
+const vgenvLocalJobs = new Set<string>();
 // CRITICAL: a pooled client can error while idle (server closed the socket).
 // The pg Pool emits 'error' for that; with NO listener Node treats it as an
 // unhandled 'error' event and CRASHES the process — which wipes every
@@ -2233,12 +2235,13 @@ type ChargeResult = { ok: true } | { ok: false; reason: 'busy' | 'insufficient' 
 async function beginCharge(
   dbUserId: number,
   price: number,
-  maxConcurrent = MAX_PARALLEL_GENERATIONS_PER_USER
+  maxConcurrent = MAX_PARALLEL_GENERATIONS_PER_USER,
+  debit: () => Promise<boolean> = () => deductSaldo(dbUserId, price)
 ): Promise<ChargeResult> {
   if ((generating.get(dbUserId) ?? 0) >= maxConcurrent) return { ok: false, reason: 'busy' };
   generating.set(dbUserId, (generating.get(dbUserId) ?? 0) + 1); // sinkron sebelum await pertama
   try {
-    const ok = await deductSaldo(dbUserId, price);
+    const ok = await debit();
     if (!ok) { releaseGenerating(dbUserId); return { ok: false, reason: 'insufficient' }; }
     return { ok: true };
   } catch (e) {
@@ -3929,23 +3932,43 @@ const vgenvBot = createVgenvBot({
   },
   run: async (ctx, dbUserId, input, statusId) => {
     const chatId = ctx.chat.id, userId = ctx.from.id, key = crypto.randomUUID();
-    const persist = (event: Parameters<VgenvStore['persist']>[0]) => vgenvJobs.persist(event, dbUserId, chatId);
-    try { await persist({ key, stage: 'prepared' }); }
+    let owner: string | undefined;
+    const persist = (event: Parameters<VgenvStore['persist']>[0]) => vgenvJobs.persist(event, dbUserId, chatId, owner);
+    try {
+      await persist({ key, stage: 'prepared' });
+      owner = await vgenvJobs.start(key, input.ratio);
+    }
     catch {
       await bot.telegram.editMessageText(chatId, statusId, undefined,
         'Penyimpanan tugas belum siap. Saldo tidak dipotong. /menu untuk kembali.').catch(() => {});
       return;
     }
+    let lost = false;
+    const heartbeat = setInterval(() => {
+      void vgenvJobs.touch(key, owner!).catch(() => { lost = true; });
+    }, 20000);
+    const guard = async () => {
+      if (lost) throw Error('VGENV_WORKER_LOST');
+      await vgenvJobs.touch(key, owner!);
+    };
     let lastProgress = -1;
     await executeVgenvOrder({
-      charge: () => beginCharge(dbUserId, MODEL_PRICES.vgenv_h3),
+      charge: async () => {
+        const result = await beginCharge(dbUserId, MODEL_PRICES.vgenv_h3,
+          MAX_PARALLEL_GENERATIONS_PER_USER, () => vgenvJobs.charge(key, dbUserId, owner!));
+        if (result.ok) vgenvLocalJobs.add(key);
+        return result;
+      },
       rejected: async reason => {
         await bot.telegram.editMessageText(chatId, statusId, undefined,
           chargeFailMsg(reason, MODEL_PRICES.vgenv_h3)).catch(() => {});
       },
       generate: async () => {
         const client = new PooledVgenvClient(vgenvKeyPool);
-        const url = await client.generate(input, persist, progress => {
+        const url = await client.generate(input, async event => {
+          await guard();
+          await persist(event);
+        }, progress => {
           const step = Math.floor(progress / 10) * 10;
           if (step === lastProgress) return;
           lastProgress = step;
@@ -3957,6 +3980,8 @@ const vgenvBot = createVgenvBot({
         return publishMedia(output.buf, true);
       },
       deliver: async url => {
+        await guard();
+        await persist({ key, stage: 'delivering' });
         const delivered = await sendResult(chatId, url,
           `${VGENV_LABEL} · 30 detik · 768p · ${input.ratio}\n\n/menu untuk buat lagi`, true);
         if (delivered) {
@@ -3968,23 +3993,43 @@ const vgenvBot = createVgenvBot({
         }
         return delivered;
       },
-      refund: () => vgenvJobs.refund(key),
+      refund: () => vgenvJobs.refund(key, owner),
       refunded: async () => {
         await bot.telegram.sendMessage(chatId, `Saldo ${formatRupiah(MODEL_PRICES.vgenv_h3)} dikembalikan.`).catch(() => {});
       },
-      failed: async () => {
-        console.error(`[vgenv] generation/delivery failed request=${key}; details withheld`);
+      failed: async error => {
+        const code = error instanceof Error && /^VGENV_[A-Z0-9_]+$/.test(error.message)
+          ? error.message : 'PRIVATE_DETAILS_WITHHELD';
+        console.error(`[vgenv] generation/delivery failed request=${key}; code=${code}`);
         await bot.telegram.editMessageText(chatId, statusId, undefined,
           'Video tidak berhasil dibuat atau dikirim. Saldo akan dikembalikan penuh.\n/menu untuk kembali.').catch(() => {});
       },
-      release: () => releaseGenerating(dbUserId),
+      release: () => { if (vgenvLocalJobs.delete(key)) releaseGenerating(dbUserId); },
     }).catch(async () => {
       console.error(`[vgenv] refund unconfirmed request=${key}`);
       await bot.telegram.sendMessage(chatId,
         `Pengembalian saldo belum dapat dikonfirmasi. Hubungi admin dengan kode ${key}.`).catch(() => {});
-    });
+    }).finally(() => { clearInterval(heartbeat); });
   },
   error: () => console.error('[vgenv] operation requires attention; credential details withheld'),
+});
+const vgenvRecovery = new VgenvRecovery({
+  store: vgenvJobs, pool: vgenvKeyPool,
+  deliver: async (job, url) => {
+    const output = await downloadBuffer(url);
+    await inspectVgenv(output.buf, job.ratio as '16:9' | '9:16' | '1:1');
+    const publicUrl = await publishMedia(output.buf, true);
+    // Verify the recovery claim again after download/validation and before sending.
+    await vgenvJobs.touch(job.request_key, job.work_owner);
+    return sendResult(Number(job.chat_id), publicUrl,
+      `${VGENV_LABEL} · 30 detik · 768p · ${job.ratio}\n\n/menu untuk buat lagi`, true);
+  },
+  refunded: async job => {
+    await bot.telegram.sendMessage(Number(job.chat_id),
+      `Video tidak berhasil dibuat atau dikirim. Saldo ${formatRupiah(VGENV_PRICE)} dikembalikan.\nKode: ${job.request_key}`);
+  },
+  settled: job => { if (vgenvLocalJobs.delete(job.request_key)) releaseGenerating(job.user_id); },
+  error: (code, key) => console.error(`[vgenv] ${code} request=${key}`),
 });
 const budgetVideoBot = createBudgetVideoBot({
   session: getSession, set: setSession,
@@ -15311,8 +15356,15 @@ app.listen(PORT, () => {
     if (process.env.VGENV_API_KEY) await vgenvKeyPool.addKeys([process.env.VGENV_API_KEY]);
     await vgenvJobs.ensureSchema();
     const verifiedKeys = await vgenvKeyPool.verifyEncryption();
+    for (const job of await vgenvJobs.recoverableUsers()) {
+      vgenvLocalJobs.add(job.request_key);
+      generating.set(job.user_id, (generating.get(job.user_id) ?? 0) + 1);
+    }
     vgenvPoolReady = true;
-    console.log(`Vgenv key pool and video journal ready; encryption verified for ${verifiedKeys} enabled key(s)`);
+    console.log(`Vgenv concurrent key pool and recovery ready; encryption verified for ${verifiedKeys} enabled key(s)`);
+    const recover = () => vgenvRecovery.tick().catch(() => console.error('[vgenv] recovery requires attention'));
+    setInterval(() => { void recover(); }, 15000);
+    void recover();
   } catch {
     console.error('Vgenv video journal unavailable; new tasks will fail before charging');
   }

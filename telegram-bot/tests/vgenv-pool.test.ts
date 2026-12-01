@@ -157,7 +157,7 @@ async function admins() {
   const checkPool: any = {
     acquireForCheck: async () => lease, mark: async () => {},
     releaseBeforeRequest: async () => { checkRelease++; },
-    pinned: async () => ({ lease, taskId: 'job_recover' }),
+    pinnedJobs: async () => [{ lease, taskId: 'job_recover' }],
     finish: async () => { finishCount++; },
   };
   const readOnlyFactory = (key: string) => new VgenvClient(key, (async (url: any) => {
@@ -212,30 +212,47 @@ async function postgres() {
     const wrong = new VgenvKeyPool(db, 'a-different-encryption-secret-123456');
     await assert.rejects(wrong.verifyEncryption(), /DECRYPT_FAILED/);
     await assert.rejects(wrong.acquire(), /DECRYPT_FAILED/);
-    const leases = (await Promise.all([pool.acquire(), pool.acquire(), pool.acquire(), pool.acquire()]))
+    await pool.setEnabled(2, false);
+    await pool.setEnabled(3, false);
+    const leases = (await Promise.all(Array.from({ length: 12 }, () => pool.acquire())))
       .filter((l): l is VgenvLease => !!l);
-    assert.equal(leases.length, 3);
-    assert.equal(new Set(leases.map(l => l.id)).size, 3);
+    assert.equal(leases.length, 12, 'A single key supports many simultaneous independent leases');
+    assert.equal(new Set(leases.map(l => l.id)).size, 1);
+    assert.equal(new Set(leases.map(l => l.owner)).size, 12);
     assert.ok(leases.every(l => l.apiKey.startsWith('mock-key-')));
     const first = leases[0], others = leases.slice(1);
     await pool.beginSubmit(first, randomUUID());
     await assert.rejects(pool.beginSubmit(first, randomUUID()), /ALREADY_SUBMITTED/);
     await pool.pin(first, 'job_sticky');
-    await db.query("UPDATE vgenv_key_pool SET lease_until=NOW()-INTERVAL '1 hour' WHERE id=$1", [first.id]);
-    assert.equal(await pool.acquire(), null, 'Accepted jobs remain pinned past lease expiry');
+    await db.query("UPDATE vgenv_key_leases SET expires_at=NOW()-INTERVAL '1 hour' WHERE owner=$1", [first.owner]);
+    const parallel = await pool.acquire();
+    assert.ok(parallel, 'An accepted job must not block another request on the same key');
+    await pool.releaseBeforeRequest(parallel);
     await assert.rejects(pool.releaseBeforeRequest(first), /PINNED/);
     assert.equal((await pool.pinned(first.id))?.lease.apiKey, first.apiKey);
     await pool.setEnabled(first.id, false); await pool.setEnabled(first.id, true);
-    assert.equal(await pool.acquire(), null, 'Restore must never unpin a paid job');
+    assert.equal((await pool.pinned(first.id))?.lease.owner, first.owner, 'Restore must never unpin a paid job');
+    const second = others[0];
+    const secondKey = randomUUID();
+    await pool.beginSubmit(second, secondKey);
+    await pool.pin(second, 'job_second');
     await pool.finish(first);
+    assert.equal((await pool.pinned(first.id))?.taskId, 'job_second', 'Finishing one job must not release another');
+    await pool.finish(second);
     const again = await pool.acquire();
     assert.equal(again?.id, first.id);
     assert.ok(again);
     await pool.beginSubmit(again, randomUUID());
-    await db.query("UPDATE vgenv_key_pool SET lease_until=NOW()-INTERVAL '1 hour' WHERE id=$1", [again.id]);
-    assert.equal(await pool.acquire(), null, 'Ambiguous submits without job IDs remain pinned too');
+    const ambiguous = (await db.query('SELECT request_key FROM vgenv_key_leases WHERE owner=$1', [again.owner])).rows[0];
+    await db.query("UPDATE vgenv_key_leases SET expires_at=NOW()-INTERVAL '1 hour' WHERE owner=$1", [again.owner]);
+    const duringAmbiguous = await pool.acquire();
+    assert.ok(duringAmbiguous, 'An ambiguous request stays recorded without blocking other requests');
+    assert.equal((await pool.forRequest(ambiguous.request_key))?.submitted, true);
+    await assert.rejects(pool.beginSubmit(duringAmbiguous, ambiguous.request_key), /DATABASE_FAILED/);
+    await pool.releaseBeforeRequest(duringAmbiguous);
     await pool.releaseBeforeRequest(again); // Test only: no HTTP request actually occurred.
-    for (const lease of others) await pool.releaseBeforeRequest(lease);
+    for (const lease of others.slice(1)) await pool.releaseBeforeRequest(lease);
+    assert.equal((await pool.stats()).active_jobs, 0);
     await pool.setEnabled(1, false);
     await pool.addKeys(['mock-key-one']);
     assert.equal((await pool.list()).find(r => Number(r.id) === 1)?.enabled, false);
@@ -245,6 +262,45 @@ async function postgres() {
     await pool.mark(checked, 'low_credit', 0);
     await pool.releaseBeforeRequest(checked);
     assert.equal((await pool.list()).find(r => Number(r.id) === 1)?.credit_micros, '0');
+
+    // Legacy in-flight jobs survive migration; ensureSchema is idempotent.
+    const legacyOwner = randomUUID(), legacyRequest = randomUUID();
+    await db.query(`UPDATE vgenv_key_pool SET lease_owner=$2,request_key=$3,pinned_task_id='job_legacy',
+      submit_started_at=NOW(),lease_until=NOW()-INTERVAL '1 hour' WHERE id=$1`,
+    [1, legacyOwner, legacyRequest]);
+    await pool.ensureSchema(); await pool.ensureSchema();
+    assert.equal((await pool.forRequest(legacyRequest))?.taskId, 'job_legacy');
+    const legacy = await pool.pinned(1);
+    assert.ok(legacy);
+    await pool.finish(legacy.lease);
+    await pool.ensureSchema();
+    assert.equal((await pool.stats()).active_jobs, 0, 'Migration must not reactivate a completed legacy job');
+
+    // Isolated real-PostgreSQL charges, recovery claims, owner fencing, and atomic refunds.
+    await db.query('CREATE TABLE users(id INTEGER PRIMARY KEY,saldo INTEGER NOT NULL)');
+    await db.query('INSERT INTO users VALUES(1,100000)');
+    const journal = new VgenvStore(db);
+    await journal.ensureSchema();
+    const keys = [randomUUID(), randomUUID(), randomUUID()];
+    const owners: string[] = [];
+    for (const key of keys) {
+      await journal.persist({ key, stage: 'prepared' }, 1, 1);
+      owners.push(await journal.start(key, '16:9'));
+    }
+    await Promise.all(keys.map((key, i) => journal.charge(key, 1, owners[i])));
+    await journal.charge(keys[0], 1, owners[0]);
+    assert.equal((await db.query('SELECT saldo FROM users WHERE id=1')).rows[0].saldo, 88000);
+    await journal.persist({ key: keys[0], stage: 'accepted', id: 'job_resume', poolKeyId: 1 }, 1, 1, owners[0]);
+    assert.equal(await journal.claimRecovery(), undefined, 'Live work must not be claimed by recovery');
+    await db.query("UPDATE vgenv_video_jobs SET work_until=NOW()-INTERVAL '1 second'");
+    const recovered = await Promise.all(keys.map(() => journal.claimRecovery()));
+    assert.equal(new Set(recovered.map(r => r.request_key)).size, 3);
+    const resumed = recovered.find(r => r.request_key === keys[0]);
+    await assert.rejects(journal.persist({ key: keys[0], stage: 'delivering' }, 1, 1, owners[0]), /STATE_CHANGED/);
+    await assert.rejects(journal.refund(keys[0], owners[0]), /UNCONFIRMED/);
+    await Promise.all([journal.refund(keys[0], resumed.work_owner), journal.refund(keys[0], resumed.work_owner)]);
+    assert.equal((await db.query('SELECT saldo FROM users WHERE id=1')).rows[0].saldo, 92000);
+    await assert.rejects(journal.persist({ key: keys[0], stage: 'accepted' }, 1, 1), /STATE_CHANGED/);
   } finally {
     await db.end();
     await root.query(`DROP SCHEMA "${schema}" CASCADE`);

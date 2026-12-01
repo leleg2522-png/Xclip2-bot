@@ -31,8 +31,8 @@ export function registerVgenvAdmin(bot: Telegraf<any>, pool: VgenvKeyPool,
     if (!await allowed(ctx)) return;
     try {
       const stats = await pool.stats(), rows = await pool.list();
-      return ctx.reply(`Pool API Vgenv · Xclip\nTotal: ${stats.total} · Aktif: ${stats.enabled} · Siap: ${stats.available} · Sibuk: ${stats.busy}\n\n` +
-        rows.map(r => `ID ${r.id}: ${r.enabled ? 'aktif' : 'nonaktif'} / ${r.status}${r.busy ? ' / terkunci' : ''}` +
+      return ctx.reply(`Pool API Vgenv · Xclip\nTotal: ${stats.total} · Aktif: ${stats.enabled} · Siap: ${stats.available} · Job aktif: ${stats.active_jobs ?? 0}\nSatu key mendukung banyak job bersamaan. Batas pengguna tetap 3 generate aktif.\n\n` +
+        rows.map(r => `ID ${r.id}: ${r.enabled ? 'aktif' : 'nonaktif'} / ${r.status} / ${r.active_jobs ?? 0} job aktif` +
           (r.credit_micros === null ? '' : ` / CNY ${(Number(r.credit_micros) / 1e6).toFixed(4)}`)).join('\n') +
         '\n\n/importvgenvkeys\n/cekvgenvkey ID\n/nonaktifvgenvkey ID\n/restorevgenvkey ID\n/pulihkanvgenvkey ID\nPemeriksaan tidak membuat video.');
     } catch { return ctx.reply('Pool belum dapat dibaca. Kredensial tidak ditampilkan.'); }
@@ -49,16 +49,18 @@ export function registerVgenvAdmin(bot: Telegraf<any>, pool: VgenvKeyPool,
           return ctx.reply(`Key ID ${id}: mendukung Xclip 30 detik / 768p.\nSaldo CNY ${((result.creditMicros ?? 0) / 1e6).toFixed(4)} · Estimasi CNY ${(result.quoteMicros / 1e6).toFixed(4)}.\nTidak ada generate.`);
         }
         if (command === 'pulihkanvgenvkey') {
-          const pinned = await pool.pinned(id);
-          if (!pinned) return ctx.reply('Tidak ada job ber-ID yang dapat diperiksa. Submit ambigu tanpa ID tidak dibuka otomatis; periksa jurnal/provider terlebih dahulu.');
-          try { await factory(pinned.lease.apiKey).poll(pinned.taskId, undefined, 1); }
-          catch (error) {
-            if (!(error instanceof Error) || error.message !== 'VGENV_GENERATION_FAILED') {
-              return ctx.reply('Job belum terbukti selesai. Key tetap terkunci; tidak ada submit ulang.');
+          const jobs = await pool.pinnedJobs(id);
+          if (!jobs.length) return ctx.reply('Tidak ada job ber-ID yang dapat diperiksa. Submit ambigu tanpa ID tidak dibuka otomatis; periksa jurnal/provider terlebih dahulu.');
+          let finished = 0;
+          for (const pinned of jobs) {
+            try { await factory(pinned.lease.apiKey).poll(pinned.taskId, undefined, 1); }
+            catch (error) {
+              if (!(error instanceof Error) || error.message !== 'VGENV_GENERATION_FAILED') continue;
             }
+            await pool.finish(pinned.lease);
+            finished++;
           }
-          await pool.finish(pinned.lease);
-          return ctx.reply(`Key ID ${id}: job telah berakhir, kunci dilepas. Tidak mengulang generate atau pengiriman pelanggan.`);
+          return ctx.reply(`Key ID ${id}: ${finished} job selesai dilepas; ${jobs.length - finished} job belum terbukti selesai tetap tercatat.\nTidak mengulang generate atau pengiriman pelanggan. Job lain dapat berjalan bersamaan dengan key ini.`);
         }
         const enabled = command === 'restorevgenvkey';
         const changed = await pool.setEnabled(id, enabled);
