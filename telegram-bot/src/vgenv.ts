@@ -7,6 +7,7 @@ export type VgenvRatio = '9:16' | '16:9' | '1:1';
 export interface VgenvInput { prompt: string; ratio: VgenvRatio; image?: Buffer }
 export interface VgenvEvent {
   key: string; stage: string; id?: string; request?: Record<string, unknown>;
+  poolKeyId?: number;
 }
 export type VgenvPersist = (event: VgenvEvent) => Promise<void>;
 const BASE = 'https://api.vgenv.com';
@@ -32,6 +33,7 @@ export function vgenvBody(input: VgenvInput, assetId?: string) {
 }
 
 export class VgenvClient {
+  availableCreditMicros: number | null = null;
   constructor(
     private readonly key: string,
     private readonly transport: typeof fetch = fetch,
@@ -104,9 +106,10 @@ export class VgenvClient {
       throw Error('VGENV_QUOTE_LIMIT_EXCEEDED');
     }
     const credits = await this.request('/v1/credits');
-    if (!Array.isArray(credits.data) || !credits.data.some((b: any) =>
-      b.currency === q.price.currency && Number.isSafeInteger(b.availableMicros)
-      && b.availableMicros >= q.price.amount_micros)) throw Error('VGENV_INSUFFICIENT_CREDITS');
+    const balance = Array.isArray(credits.data) ? credits.data.find((b: any) =>
+      b.currency === q.price.currency && Number.isSafeInteger(b.availableMicros) && b.availableMicros >= 0) : undefined;
+    this.availableCreditMicros = balance?.availableMicros ?? null;
+    if (!balance || balance.availableMicros < q.price.amount_micros) throw Error('VGENV_INSUFFICIENT_CREDITS');
     return { currency: q.price.currency, max_amount_micros: q.price.amount_micros,
       price_catalog_version: q.price.catalog_version };
   }

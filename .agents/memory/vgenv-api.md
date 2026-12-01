@@ -5,6 +5,23 @@ description: Official Vgenv documentation distinguishes 30-second Long Videos fr
 
 # Vgenv duration and API selection
 
+## Pool migration and safety
+
+Use the database pool as the runtime key source. The old single-key secret is
+only an idempotent bootstrap source, not a fallback around disabled, invalid,
+busy, or exhausted pool entries.
+
+**Why:** Falling back to the environment key would bypass deliberate operator
+controls and the per-key paid-job lock.
+
+**How to apply:** Keep one project key for uploading reference assets, creating
+the job, and polling it. Preflight can select another eligible key, but must
+upload reference material under that new project. This route deliberately
+does not send a second paid POST after any create attempt. Keep ambiguous
+submits pinned until reconciled; enabling a key must not clear that pin.
+The setup process and deployed bot must share the same stable encryption
+secret; do not rotate it without a credential re-encryption plan.
+
 ## Public naming
 
 Call this new 30-second option **Xclip**, not MiniMax, in customer menus,

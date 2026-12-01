@@ -10,6 +10,7 @@ export class VgenvStore {
       refunded_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`);
+    await this.db.query('ALTER TABLE vgenv_video_jobs ADD COLUMN IF NOT EXISTS pool_key_id INTEGER');
   }
   async refund(key: string) {
     // One atomic statement, safe even when dbq retries an ambiguous DB response.
@@ -24,12 +25,14 @@ export class VgenvStore {
     }
   }
   async persist(event: VgenvEvent, userId: number, chatId: number) {
-    await this.db.query(`INSERT INTO vgenv_video_jobs(request_key,user_id,chat_id,provider_id,stage,request)
-      VALUES($1,$2,$3,$4,$5,$6::jsonb)
+    await this.db.query(`INSERT INTO vgenv_video_jobs(request_key,user_id,chat_id,provider_id,stage,request,pool_key_id)
+      VALUES($1,$2,$3,$4,$5,$6::jsonb,$7)
       ON CONFLICT(request_key) DO UPDATE SET
         provider_id=COALESCE(EXCLUDED.provider_id,vgenv_video_jobs.provider_id),
         request=COALESCE(EXCLUDED.request,vgenv_video_jobs.request),
+        pool_key_id=COALESCE(EXCLUDED.pool_key_id,vgenv_video_jobs.pool_key_id),
         stage=EXCLUDED.stage,updated_at=NOW()`,
-    [event.key, userId, chatId, event.id ?? null, event.stage, event.request ? JSON.stringify(event.request) : null]);
+    [event.key, userId, chatId, event.id ?? null, event.stage, event.request ? JSON.stringify(event.request) : null,
+      event.poolKeyId ?? null]);
   }
 }

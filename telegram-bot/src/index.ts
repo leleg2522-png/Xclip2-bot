@@ -40,10 +40,13 @@ import { NewtakeMcpStore } from './newtake-mcp-store';
 import { NewtakeMcpOAuth } from './newtake-mcp-oauth';
 import { registerNewtakeMcpAdmin } from './newtake-mcp-admin';
 import { registerNewtakeMcpRoutes } from './newtake-mcp-routes';
-import { VgenvClient, VGENV_PRICE, VGENV_LABEL } from './vgenv';
+import { VGENV_PRICE, VGENV_LABEL } from './vgenv';
 import { createVgenvBot, type VgenvMode, type VgenvDraft } from './vgenv-bot';
 import { inspectVgenv } from './vgenv-media';
 import { VgenvStore } from './vgenv-store';
+import { VgenvKeyPool } from './vgenv-key-pool';
+import { PooledVgenvClient } from './vgenv-pooled';
+import { registerVgenvAdmin } from './vgenv-admin';
 import { executeVgenvOrder } from './vgenv-order';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
@@ -230,6 +233,8 @@ const newtakeMcpOAuth = new NewtakeMcpOAuth(newtakeMcpStore, publicBaseUrl, asyn
   return result.rows[0]?.is_admin === true;
 });
 const vgenvJobs = new VgenvStore({ query: dbq });
+// Lease mutations must not be automatically replayed after an ambiguous DB response.
+const vgenvKeyPool = new VgenvKeyPool(db, process.env.SESSION_SECRET);
 // CRITICAL: a pooled client can error while idle (server closed the socket).
 // The pg Pool emits 'error' for that; with NO listener Node treats it as an
 // unhandled 'error' event and CRASHES the process — which wipes every
@@ -1754,6 +1759,7 @@ registerVivareelAdmin(bot, vivareelKeyPool, requireAdmin);
 registerDeapiAdmin(bot, deapiKeyPool, requireAdmin);
 registerVeniceAdmin(bot, veniceKeyPool, requireAdmin);
 registerNewtakeAdmin(bot, newtakeAccountPool, requireAdmin);
+registerVgenvAdmin(bot, vgenvKeyPool, requireAdmin);
 registerNewtakeMcpAdmin(bot, newtakeMcpOAuth, requireAdmin);
 const microdramaStore = new PgDramaStore(db);
 function registerLegacyMicrodrama() {
@@ -3798,7 +3804,10 @@ async function pollPendingTopups(): Promise<void> {
 const budgetVideoApi = new BudgetVideoApi(deapiKeyPool, SNAPGEN_API_KEY);
 const vgenvBot = createVgenvBot({
   session: getSession, set: setSession,
-  available: () => !!process.env.VGENV_API_KEY,
+  available: async () => {
+    try { return (await vgenvKeyPool.stats()).enabled > 0; }
+    catch { return false; }
+  },
   download: async (ctx, fileId, ratio) => {
     const link = await ctx.telegram.getFileLink(fileId);
     const response = await telegramHttp.get(link.href, {
@@ -3825,7 +3834,7 @@ const vgenvBot = createVgenvBot({
           chargeFailMsg(reason, MODEL_PRICES.vgenv_h3)).catch(() => {});
       },
       generate: async () => {
-        const client = new VgenvClient(process.env.VGENV_API_KEY ?? '');
+        const client = new PooledVgenvClient(vgenvKeyPool);
         const url = await client.generate(input, persist, progress => {
           const step = Math.floor(progress / 10) * 10;
           if (step === lastProgress) return;
@@ -15165,6 +15174,8 @@ app.listen(PORT, () => {
     console.error('Newtake MCP OAuth storage unavailable; credential details withheld');
   }
   try {
+    await vgenvKeyPool.ensureSchema();
+    if (process.env.VGENV_API_KEY) await vgenvKeyPool.addKeys([process.env.VGENV_API_KEY]);
     await vgenvJobs.ensureSchema();
     console.log('Vgenv video journal ready');
   } catch {

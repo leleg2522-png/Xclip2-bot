@@ -8,6 +8,8 @@
     "test:vgenv": "tsx tests/vgenv.test.ts",
     "setup:vgenv": "tsx scripts/setup-vgenv.ts",
     "test:newtake-pool": "tsx tests/newtake-pool.test.ts",
+    "test:vgenv-pool": "tsx tests/vgenv-pool.test.ts",
+    "setup:vgenv-pool": "tsx scripts/setup-vgenv-pool.ts",
     "setup:newtake-pool": "tsx scripts/setup-newtake-pool.ts",
     "test:venice-pool": "tsx tests/venice-pool.test.ts",
     "setup:venice-pool": "tsx scripts/setup-venice-pool.ts",

@@ -7,7 +7,7 @@ export interface VgenvDraft { id: string; ratio?: VgenvRatio; image?: Buffer; lo
 export function createVgenvBot(deps: {
   session(id: number): { mode: string; dbUserId?: number; vgenvDraft?: VgenvDraft };
   set(id: number, patch: any): void;
-  available(): boolean;
+  available(): boolean | Promise<boolean>;
   download(ctx: any, id: string, ratio: VgenvRatio): Promise<Buffer>;
   run(ctx: any, userId: number, input: VgenvInput, statusId: number): Promise<void>;
   error(error: unknown): void;
@@ -19,7 +19,7 @@ export function createVgenvBot(deps: {
   async function callback(ctx: any, data: string) {
     const id = ctx.from.id;
     if (data === 'mode_vgenv_h3') {
-      if (!deps.available()) {
+      if (!await deps.available()) {
         deps.set(id, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
         return ctx.reply('Model belum tersedia. Saldo tidak dipotong.');
       }
