@@ -127,6 +127,24 @@ of a supported public API or that every stored session works from the bot host.
 
 ## Live HTTP verification
 
+### Two simultaneous requests on one pooled account
+
+A user-authorized test submitted two Flash text-to-video requests on the same
+pooled account about 8 ms apart: each 30 seconds, 480p, with audio. Both were
+accepted, appeared as processing in overlapping polls, completed, and yielded
+independently probed 854×480 MP4s of approximately 30.08 seconds. The observed
+combined wallet decrease matched the 780-power combined quote.
+
+**Why:** The user asked whether two simultaneous generations on one account
+were safe and explicitly authorized a test using the first account.
+
+**How to apply:** This establishes two successful outstanding requests for
+this configuration, not a universal concurrency limit, simultaneous GPU
+execution, or guaranteed Telegram delivery. The experiment held one aggregate
+pool lease until both jobs ended; it did not convert the production pool into
+a per-job, two-slot scheduler. Verify bot submission, recovery, and Telegram
+delivery separately before claiming customers receive these results.
+
 An authorized new generation completed directly from the workspace over HTTP,
 without browser automation: one captured image asset, 16:9, 30 seconds, 480p,
 and sound enabled. The downloaded output was independently verified as

@@ -1804,3 +1804,31 @@ mtime_ms = 1796087187610
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/0ad1f8a6-fadc-47f6-a853-476a5758d31f/96fc1e4b-9953-4091-8d5a-8b03366a3ee2"
 storage_version_token = "1796087286218274"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "YQmze8qlg9uzzASQW1VJF"
+uri = "file://generated-artifacts/newtake-account-one-concurrency/video-1.mp4"
+type = "video"
+title = "Tes Newtake paralel — video 1"
+description = "Akun pertama, Flash 30 detik, 480p dengan audio. Hasil sudah diunduh dan diperiksa."
+logical_id = "2f57d5b8-0173-4cd4-a123-ab1358d073f8"
+content_hash = "sha256:6b21166a482ba1b671be944277504ac01ddbe7f7a9dfb3c9fcfa5cf1bf5e4e9a"
+size = 19927189
+mtime_ms = 1796120503803
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/2f57d5b8-0173-4cd4-a123-ab1358d073f8/802f73c8-ee0d-48c1-9d8d-c99b09f519e8"
+storage_version_token = "1796120541378664"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "HUN7HLPpHl-YmaKfjvZzS"
+uri = "file://generated-artifacts/newtake-account-one-concurrency/video-2.mp4"
+type = "video"
+title = "Tes Newtake paralel — video 2"
+description = "Job kedua pada akun yang sama, dikirim 8 ms setelah job pertama. Hasil 30 detik, 480p dengan audio."
+logical_id = "13ae66c9-0a5b-464d-ae2c-523c20fb3f59"
+content_hash = "sha256:676231c0ccd654de199f5debd03410b950095055d29e6e38bc83daf2657bbaee"
+size = 23066039
+mtime_ms = 1796120505295
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/13ae66c9-0a5b-464d-ae2c-523c20fb3f59/3fd4b902-439b-407f-b94d-88509f022f4d"
+storage_version_token = "1796120543095065"
+content_type = "video/mp4"
