@@ -315,9 +315,9 @@ const MODEL_PRICES = {
   kling_mc: 3500,      // Kling MC3.0 PRO (Picsart Motion Control)
   kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Picsart Motion Control)
   kling_p2: 4000,      // Kling MC V3 PRO P2 (Picsart Motion Control)
-  seedance25_p2: 8500, // Seedance 2.5 P2: Picsart P1 route with mandatory 1080p finishing.
+  seedance25_p2: 20000, // Seedance 2.5 P2, 30 seconds, mandatory 1080p finishing.
   seedance25_p3_i2v_15: 5500, // Seedance 2.5 P3 I2V, 15 seconds.
-  seedance25_p3_i2v: 9999, // Seedance 2.5 P3 I2V: Picsart native 480p with mandatory 1080p finishing.
+  seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
   kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz native)
   kling_v3_standard: 2500, // Kling MC V3 Pro P5 (Alriz native)

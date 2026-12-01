@@ -211,7 +211,7 @@ async function billingTests() {
   let weekendPromo = { active: true, eligible: true };
   const context = vm.createContext({
     ...referenceLabels, SEEDANCE25_P2, validateP2References, validateSeedance25Prompt,
-    MODEL_PRICES: { seedance25_p2: 8500 },
+    MODEL_PRICES: { seedance25_p2: 20000 },
     db: {},
     seedance25P2WeekendPromoStatus: async () => weekendPromo,
     seedance25P2WeekendPromoPrice,
@@ -250,7 +250,7 @@ async function billingTests() {
     prompt: 'move', ratio: '16:9', refs,
   });
   assert.equal(calls.length, 2);
-  assert.equal(calls[1][9], 8500, 'Ineligible accounts retain the regular P2 price');
+  assert.equal(calls[1][9], 20000, 'Ineligible accounts retain the regular P2 price');
 
   await context.runSeedance25P2({
     chatId: 1, userId: 1, dbUserId: 77, statusMsgId: 9,
@@ -267,7 +267,7 @@ async function billingTests() {
   const runner = fn('runSeedance25P2');
   assert.match(runner, /runPicsartSeedance25/);
   assert.doesNotMatch(runner, /generateSeedance25P2|edanbot|720p|upscaleGeneratedVideo/);
-  assert.ok(source.includes('seedance25_p2: 8500'));
+  assert.ok(source.includes('seedance25_p2: 20000'));
   assert.ok(source.includes("mode_oneover_seedance25: 'oneover'"));
 }
 
@@ -338,6 +338,6 @@ async function adapterTests() {
 
 async function main() {
   await providerTests(); await uiTests(); await tenPlusTenTests(); await billingTests(); await adapterTests();
-  console.log('PASS Seedance 2.5 P2: mixed references/TXT, Picsart route, regular Rp8500 / promo Rp6500, 1080p finishing and full refunds.');
+  console.log('PASS Seedance 2.5 P2: mixed references/TXT, Picsart route, regular Rp20000 / historical promo Rp6500, 1080p finishing and full refunds.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

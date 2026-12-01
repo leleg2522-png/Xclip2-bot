@@ -16,7 +16,7 @@
 - [Flora AI API](flora-ai-api.md) — generate pakai params.image_url/video_url (bukan inputs[]); upload form_fields snake_case; "1 key 1 task" salah (paralel jalan); tak ada endpoint saldo credits
 - [XclipAI referral scheme](xclip-referral-scheme.md) — 5% dari SETIAP top-up undangan masuk saldo utama pengundang; bonus cair hanya saat order PAID, idempotent via UNIQUE(order_id)
 - [Picsart account pools](picsart-account-pools.md) — reserve actual balances still exactly 500 for Seedance 2.5; leftovers remain usable by other models regardless of p500 tag.
-- [Seedance 2.5 routes](seedance-api.md) — P2/P3 I2V share Picsart 480p → mandatory 1080p; P3 is Rp5,500/15s or Rp9,999/30s, R2V stays Posbot.
+- [Seedance 2.5 routes](seedance-api.md) — P1/P2/P3 30s cost Rp20,000, including P3 R2V; P3 I2V 15s stays Rp5,500. Providers, Flash and MAGI stay unchanged.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 use Edanbot Kling Motion 2.6 Pro; P1 stays Picsart and P4/P5 stay Alriz.
 - [Kling 2.1 P2 Alriz backend](kling21-p2-alriz.md) — public P2 is single-image I2V on Alriz Kling 2.5 Turbo, selected at 720p; keep it distinct from Motion Control P2.
 - [Picsart Kling 4 and Omni](picsart-kling4.md) — all Kling 4 delivers native 720p without upscale; non-Pro Flash/Flash Omni 10/15s; Pro/start–end stays regular.

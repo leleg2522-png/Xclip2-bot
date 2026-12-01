@@ -29,8 +29,8 @@ const context = vm.createContext({
   SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
   MODEL_PRICES: {
     vgenv_h3: 4000,
-    seedance25_p2: 8500, picsart_seedance_25_flash: 6000,
-    seedance25_p3_i2v_15: 5500, seedance25_p3_i2v: 9999, posbot_seedance25: 7000,
+    seedance25_p2: 20000, picsart_seedance_25_flash: 6000,
+    seedance25_p3_i2v_15: 5500, seedance25_p3_i2v: 20000, posbot_seedance25: 20000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
@@ -57,17 +57,17 @@ for (const key of ['video_kling_mc_p1', 'video_kling_mc_p3', 'video_kling_mc_p4'
 const noMotionControlRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert(!noMotionControlRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
 disabledModelKeys.clear();
-assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp8\.500/);
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp20\.000/);
 const promoModelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows(6500)', context)));
 assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp6\.500.*PROMO/);
 const flashButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text;
 const p3I2vButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text;
 assert.match(flashButton, /Rp6\.000/);
-assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 15s Rp5\.500 \/ 30s Rp9\.999 · 1080p/);
+assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 15s Rp5\.500 \/ 30s Rp20\.000 · 1080p/);
 for (const publicLabel of [flashButton, p3I2vButton]) {
   assert.doesNotMatch(publicLabel, /Picsart|Renderful|Edanbot|Posbot|Alriz|provider|upscale/i);
 }
-assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_r2v').text, /Rp7\.000/);
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_r2v').text, /Rp20\.000/);
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_posbot_s25_i2v')", context), 'seedance25_flash');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_posbot_s25_r2v')", context), 'posbot_seedance25');
 assert.equal(vm.runInContext("generationDraftKindForContinuation('seedance25_p3_i2v_duration_15')", context), 'seedance25_flash');

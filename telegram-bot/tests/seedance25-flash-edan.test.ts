@@ -17,7 +17,7 @@ const context = vm.createContext({
   SEEDANCE25_MAX_REFERENCE_SECONDS: 30,
   SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
   SEEDANCE25_RATIOS: ['16:9', '9:16'],
-  MODEL_PRICES: { seedance25_p3_i2v_15: 5500, seedance25_p3_i2v: 9999 },
+  MODEL_PRICES: { seedance25_p3_i2v_15: 5500, seedance25_p3_i2v: 20000 },
   validateSeedanceImageMentions: (prompt: string, count: number) => {
     if (count > 0) assert.equal(prompt, 'Animate the subject in @1.');
     else assert.equal(prompt, 'Use the audio reference.');
@@ -76,14 +76,14 @@ async function main() {
   assert.deepEqual(JSON.parse(JSON.stringify(calls[1][8])), [
     { url: 'https://telegram.example/audio-only', mime: 'audio/ogg', duration: 8 },
   ]);
-  assert.equal(calls[1][9], 9999);
+  assert.equal(calls[1][9], 20000);
   assert.equal(calls[1][11], 30);
 
   await context.runSeedance25P3I2v(1, 2, 3, 4, 'bad', [], [], [], '4:3', 25);
   assert.equal(calls.length, 2, 'invalid references must not reach the paid Picsart route');
   assert.match(errors.join(' '), /Saldo tidak dipotong/);
 
-  assert.match(source, /seedance25_p3_i2v: 9999/);
+  assert.match(source, /seedance25_p3_i2v: 20000/);
   assert.match(source, /seedance25_p3_i2v_15: 5500/);
   assert.match(source, /SEEDANCE25_P3_I2V_MAX_IMAGES = 10/);
   assert.match(source, /seedance25_p3_i2v_duration_15/);
@@ -95,7 +95,7 @@ async function main() {
   assert.match(source, /mode_posbot_s25_i2v\s*:\s*'seedance25_flash'/);
   assert.match(source, /MODEL_PRICES\.posbot_seedance25\)\}`, 'mode_posbot_s25_r2v'/);
   assert.doesNotMatch(source, /runEdanbotSeedance25Flash|edanbot_seedance25_p3/);
-  console.log('Seedance 2.5 P3 I2V routes references to Picsart and 1080p finishing at Rp5.500/15s or Rp9.999/30s.');
+  console.log('Seedance 2.5 P3 I2V routes references to Picsart and 1080p finishing at Rp5.500/15s or Rp20.000/30s.');
 }
 
 main().catch(error => {

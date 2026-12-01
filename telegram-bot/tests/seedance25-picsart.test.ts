@@ -260,8 +260,8 @@ async function main() {
     assert.deepEqual(h.events.order, ['generate', 'finish', 'deliver']);
   }
   const p2 = harness();
-  await p2.run(settings, 1, 9, 1, 0, 8500, 'Seedance 2.5 P2');
-  assert.deepEqual(p2.events.charges, [8500]);
+  await p2.run(settings, 1, 9, 1, 0, 20000, 'Seedance 2.5 P2');
+  assert.deepEqual(p2.events.charges, [20000]);
   assert.deepEqual(p2.events.refunds, []);
   assert.equal(p2.events.inputs[0].resolution, '480p');
   assert.equal(p2.events.inputs[0].generateAudio, true);
@@ -278,9 +278,9 @@ async function main() {
   assert.deepEqual(p3ShortFinishFailure.events.refunds, [5500]);
   assert.deepEqual(p3ShortFinishFailure.events.deliveries, []);
   const p2FinishFailure = harness({ finishingFails: true });
-  await p2FinishFailure.run(settings, 1, 10, 1, 0, 8500, 'Seedance 2.5 P2');
-  assert.deepEqual(p2FinishFailure.events.charges, [8500]);
-  assert.deepEqual(p2FinishFailure.events.refunds, [8500]);
+  await p2FinishFailure.run(settings, 1, 10, 1, 0, 20000, 'Seedance 2.5 P2');
+  assert.deepEqual(p2FinishFailure.events.charges, [20000]);
+  assert.deepEqual(p2FinishFailure.events.refunds, [20000]);
   assert.equal(p2FinishFailure.events.deliveries.length, 0);
   for (const options of [{ mediaInvalid: true }, { mediaSeconds: 16 }]) {
     const h = harness(options); await h.run(settings, 0, 1, 2, 0);

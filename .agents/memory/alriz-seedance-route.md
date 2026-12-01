@@ -14,7 +14,10 @@ Venice and confirmed “kita pake harga 20 k dan juga maks 30 detik resolusi
 
 **How to apply:** Keep provider-specific names internal in customer copy.
 This primary-route change does not migrate the separately priced P2/P3 products,
-Flash, Genjutsu, or Uncensored. Preserve their existing provider choices and prices.
+Flash, Genjutsu, or Uncensored. Preserve their existing provider choices.
+The user's later unified Rp20,000/30-second P1/P2/P3 pricing instruction is
+recorded in [Seedance routes](seedance-api.md); it supersedes earlier P2/P3 tariffs,
+without changing Flash, Genjutsu, or Uncensored pricing.
 Use Venice's verified input contract, not Picsart-specific parameter assumptions.
 Generate native 480p through Venice and require successful 1080p finishing
 through the existing Renderful pool. Never silently deliver native output if

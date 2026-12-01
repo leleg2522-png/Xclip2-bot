@@ -119,10 +119,11 @@ from a completed job's actual deduction.
 
 Keep **Seedance 2.5 P2** as a separate menu product, but route it through the
 same Picsart Seedance 2.5 generation and mandatory 1080p finishing path as P1.
-P2 is **30 seconds and Rp8,500**; its final output is 1080p via upscale.
+P2 is **30 seconds and Rp20,000**; its final output is 1080p via upscale.
 
 **Why:** The user explicitly changed P2 to use P1's provider route while keeping
-it separate, then raised its price from Rp7,500 to Rp8,500; the accepted delivery is 1080p.
+it separate. The latest instruction is “naikan harga sd 2,5 p 1 dan 2 dan 3
+jadi 20 k untuk 30 detik”, superseding the older P2 tariff. The accepted delivery is 1080p.
 
 **How to apply:** Keep P2's separate reference-only wizard and tariff, but call
 the shared Picsart route with P2's price override. Preserve mandatory finishing
@@ -132,17 +133,21 @@ public P2 jobs to the legacy Edan endpoint.
 ### P3 I2V route
 
 Public Seedance 2.5 P3 I2V uses the same Picsart 480p generation and mandatory
-1080p finishing path as P2, with 15-second/Rp5,500 and 30-second/Rp9,999 options.
+1080p finishing path as P2, with 15-second/Rp5,500 and 30-second/Rp20,000 options.
 It accepts the P2-style
 reference combinations and limits (up to 10 images, videos, and audios; audio-only
-is allowed), both ratios, and text/TXT prompts. P3 R2V remains on Posbot.
+is allowed), both ratios, and text/TXT prompts. P3 R2V remains on Posbot and
+also costs Rp20,000 for 30 seconds.
 
-**Why:** The user asked to switch P3 I2V to P2's route, keep its 30-second price
-at Rp9,999, and add a 15-second option for Rp5,500.
+**Why:** The user selected P2's route and a separate 15-second option, then
+requested Rp20,000 for the 30-second packages across P1, P2, and P3.
+The 15-second package was not included in that price increase.
 
-**How to apply:** Keep the separate P3 I2V price while matching P2's reference
+**How to apply:** Keep P3's 15-second price unchanged while matching P2's reference
 types/limits, ratio choices, text/TXT prompts, Picsart generation, mandatory
-finishing, and full-refund behavior. Do not change P3 R2V.
+finishing, and full-refund behavior. Keep P3 R2V's provider unchanged, but
+apply the same Rp20,000 price to its 30-second package. This instruction does
+not change separate Flash or MAGI prices.
 
 For P2, “dua jalur” means two prompt-input methods after reference uploads:
 an ordinary text message or a UTF-8 TXT file. Both still require references;
