@@ -5,6 +5,16 @@ description: Verified browser generation, refresh/device proof, power checks, an
 
 # Newtake generation
 
+## Current integration choice
+
+Continue Newtake through the browser-session account pool, not OAuth/MCP.
+
+**Why:** The user explicitly corrected the route: “Kita ga pake MCP kita pake yg satu lagi yg pake pool.”
+
+**How to apply:** Resume pool-based integration. Do not direct the user to
+`/newtakemcp` or require MCP login to continue this work. Historical MCP
+research below is separate and is not the selected implementation route.
+
 ## Bot reference configuration
 
 The user selected **Seedance 2.5 Flash, 30 seconds, 480p** as the reference
