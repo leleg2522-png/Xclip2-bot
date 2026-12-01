@@ -19,12 +19,14 @@ export function createNewtakeVideoBot(deps: {
   }
   async function callback(ctx: any, data: string) {
     const user = ctx.from.id;
-    if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi') {
+    if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi' || data === 'mode_ntvideo_standard') {
       if (!deps.available()) {
         deps.set(user, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
         return ctx.reply('Model belum siap menerima pesanan. Saldo tidak dipotong.');
       }
-      const draft: NewtakeVideoDraft = { id: randomUUID(), model: data === 'mode_ntvideo_magi' ? 'magi' : 'flash', images: [] };
+      const model: NewtakeModel = data === 'mode_ntvideo_standard' ? 'standard'
+        : data === 'mode_ntvideo_magi' ? 'magi' : 'flash';
+      const draft: NewtakeVideoDraft = { id: randomUUID(), model, images: [] };
       const config = newtakeModel(draft.model);
       deps.set(user, { mode: 'ntvideo_ratio', newtakeDraft: draft });
       return ctx.editMessageText(`${config.label} · 30 detik · hasil 480p${config.audio ? ' · audio' : ''}\nHarga Rp${config.price.toLocaleString('id-ID')}/video.` +

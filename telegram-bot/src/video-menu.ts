@@ -27,7 +27,7 @@ const button = (text: string, callback_data: string): VideoMenuButton => ({ text
 
 export function videoFamilyForCallback(data: string): VideoFamilyId | undefined {
   if (data === 'mode_ntvideo_magi') return 'magi';
-  if (data === 'mode_ntvideo') return 'seedance';
+  if (data === 'mode_ntvideo' || data === 'mode_ntvideo_standard') return 'seedance';
   if (data === 'mode_vgenv_h3') return 'xclip';
   if (data === 'mode_genjutsu') return 'genjutsu';
   if (data === 'mode_bvideo_vela') return 'vela';

@@ -2319,7 +2319,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
 ]);
 
 function generationDraftKindForStart(data: string): GenerationDraftKind | undefined {
-  if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi') return 'newtake_video';
+  if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi' || data === 'mode_ntvideo_standard') return 'newtake_video';
   if (data === 'mode_vgenv_h3') return 'vgenv';
   if (data.startsWith('mode_bvideo_') && isBudgetVideoModel(data.slice('mode_bvideo_'.length))) return 'budget_video';
   if (data.startsWith('mode_china_') && isChinaVideoModel(data.slice('mode_china_'.length))) return 'china_video';
@@ -2966,6 +2966,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('🌊 Seedance 2.5 • Teks / Gambar / Video / Audio', 'mode_oneover_seedance25')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
+    [Markup.button.callback(`${newtakeModel('standard').label} · 30 detik · 480p · ${formatRupiah(newtakeModel('standard').price)}`, 'mode_ntvideo_standard')],
     [Markup.button.callback(`MAGI-2 · 30 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
     [Markup.button.callback(`Genjutsu · 15s ${formatRupiah(GENJUTSU_PRICES[15])} · 30s ${formatRupiah(GENJUTSU_PRICES[30])}`, 'mode_genjutsu')],
     [Markup.button.callback(`Seedance 2.5 P2 · Gambar / Video / Audio · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
@@ -3598,6 +3599,7 @@ function hargaText(
     line('video_seedance25_oneover', `Seedance 2.5 Teks / Gambar / Video / Audio (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
+    line('video_seedance25_standard_30', `${newtakeModel('standard').label} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(newtakeModel('standard').price)}`),
     line('video_magi_30', `MAGI-2 Teks / 1–10 foto (30s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
@@ -3836,7 +3838,8 @@ const newtakeVideoWorker = newtakeVideoStore ? new NewtakeVideoWorker({
     // One send strategy per delivery attempt. Never fall through to a second send after a timeout.
     if (bytes.length <= 48 * 1024 * 1024) {
       await retryTelegramRateLimit(() => bot.telegram.sendVideo(Number(job.chat_id),
-        { source: bytes, filename: input.model === 'magi' ? 'magi-2.mp4' : 'seedance-flash.mp4' }, { caption, supports_streaming: true }));
+        { source: bytes, filename: input.model === 'magi' ? 'magi-2.mp4'
+          : input.model === 'standard' ? 'seedance-2.5.mp4' : 'seedance-flash.mp4' }, { caption, supports_streaming: true }));
     } else {
       const link = await publishMedia(bytes, true);
       await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(job.chat_id),
@@ -5336,7 +5339,7 @@ bot.on('callback_query', async (ctx) => {
   if (data === 'mode_vgenv_h3' || data.startsWith('vgenv_')) {
     return vgenvBot.callback(ctx, data);
   }
-  if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi' || data.startsWith('ntvideo_')) {
+  if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi' || data === 'mode_ntvideo_standard' || data.startsWith('ntvideo_')) {
     return newtakeVideoBot.callback(ctx, data);
   }
 

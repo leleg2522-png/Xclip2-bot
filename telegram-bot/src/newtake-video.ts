@@ -7,11 +7,13 @@ export const NEWTAKE_MODELS = {
     provider: 'star-video2.5', model: 'star-video2.5-flash', resolution: '480p', maxPrompt: 30_000, audio: true },
   magi: { label: 'MAGI-2', price: 15_000, maxPower: 360,
     provider: 'SandAI', model: 'magi-2', resolution: '1080p', maxPrompt: 15_000, audio: false },
+  standard: { label: 'Seedance 2.5 Biasa', price: 23_000, maxPower: 600,
+    provider: 'star-video2.5', model: 'star-video2.5', resolution: '480p', maxPrompt: 30_000, audio: true },
 } as const;
 export type NewtakeModel = keyof typeof NEWTAKE_MODELS;
 export function newtakeModel(model: unknown = 'flash') {
   // Old encrypted orders have no model field and MUST remain Flash on recovery.
-  if (model !== 'flash' && model !== 'magi') throw Error('NEWTAKE_INVALID_MODEL');
+  if (model !== 'flash' && model !== 'magi' && model !== 'standard') throw Error('NEWTAKE_INVALID_MODEL');
   return NEWTAKE_MODELS[model];
 }
 export type NewtakeRatio = '16:9' | '9:16' | '1:1';
@@ -45,7 +47,8 @@ export function newtakeProposal(input: NewtakeVideoInput, assets: NewtakeAsset[]
       prompt: input.prompt.trim(), model: config.model, modeType: assets.length ? 'mixed2video' : 'text2video',
       count: 1, ratio: input.ratio, resolution: config.resolution, duration: 30,
       ...(input.model === 'magi' ? {} : {
-        enableSound: 'on', enablePortraitCheck: 1, search_enabled: 1, autoCompliance: 1, infiniteSwitch: 0,
+        enableSound: 'on', search_enabled: 1, autoCompliance: 1,
+        ...(input.model === 'standard' ? {} : { enablePortraitCheck: 1, infiniteSwitch: 0 }),
       }),
       textList: [], imageList: [], imageLabelList: [], videoList: [], audioList: [],
       imageListV2: assets.map(a => ({ url: a.url, actualUrl: a.url, assetId: `asset://${a.id}`, width: a.width, height: a.height })),
