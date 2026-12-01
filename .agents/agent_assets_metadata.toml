@@ -1790,3 +1790,17 @@ mtime_ms = 1796086300790
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/c1181e97-528b-4720-bf8e-f87b098bb705/14bbc0e8-ae4a-41ce-99e1-d808eca96942"
 storage_version_token = "1796086384253050"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "u81BRFWBAs_e2VrGOpCI5"
+uri = "file://generated-artifacts/newtake-three-reference-30s/test.mp4"
+type = "video"
+title = "Tes I2V Seedance 2.5 Flash — 3 referensi, 30 detik"
+description = "Hasil satu job baru dengan tiga foto karakter yang diunggah dan diikat terpisah. Terverifikasi 854×480, 30,08 detik, H.264 dan AAC; biaya aktual 390 power. Menjelang akhir, zoom memotong karakter di sisi kiri dan kanan."
+logical_id = "0ad1f8a6-fadc-47f6-a853-476a5758d31f"
+content_hash = "sha256:17d4baff309f922b9fdb1e2eebb5fc06c2c894fec52418d3d5fb6cb32c4fc017"
+size = 12126790
+mtime_ms = 1796087187610
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/0ad1f8a6-fadc-47f6-a853-476a5758d31f/96fc1e4b-9953-4091-8d5a-8b03366a3ee2"
+storage_version_token = "1796087286218274"
+content_type = "video/mp4"

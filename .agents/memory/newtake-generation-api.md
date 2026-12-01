@@ -220,10 +220,11 @@ H.264 video with an AAC audio stream.
 React payload (`schema.videoModels`); the supported-model catalog is not the
 full parameter schema. Respect the selected mode's media requirements.
 The browser request builder supplies `node_id` and `project_id` metadata,
-but the verified prompt-only request succeeded with `metadata: {}`. Canvas
-project/node creation is therefore not a demonstrated prerequisite for this
-headless text-to-video contract. This does not establish metadata requirements
-for all other modes; do not invent or reuse cross-account project/asset IDs.
+but verified prompt-only and three-image mixed-mode requests succeeded with
+`metadata: {}`. Canvas project/node creation is therefore not a demonstrated
+prerequisite for these headless Flash contracts. This does not establish
+metadata requirements for every model or mode; do not invent or reuse
+cross-account project/asset IDs.
 
 ### Acceptance versus completed generation
 
@@ -247,15 +248,16 @@ polling or parsing fails.
 ## New image uploads and separate character assets
 
 Three different new JPEGs were successfully uploaded and registered as three
-distinct assets from the workspace, using the fuller browser capture's flow.
-Downloaded CDN bytes matched each source SHA-1. A separately authorized
-ten-second Flash generation with all three assets also completed: the MP4
-was 854×480, 10.08 seconds, with AAC audio, and reported 130 power.
-Samples near the beginning, middle, and end show all three principal adults
-together in the requested left/center/right order with their distinct cream,
-white, and grey outfits. This establishes that specific three-character
-workflow, not perfect face fidelity, exact gesture timing, or a guarantee for
-every photo. Background cafe patrons were present despite the no-extras prompt.
+distinct assets from the workspace under the active account's own namespace.
+Downloaded CDN bytes matched each source SHA-1. Flash generation with all
+three assets is live-verified at 30 seconds, 480p, with audio and empty canvas
+metadata. This establishes three separately bound character references, not
+ten simultaneously consistent characters or perfect face fidelity.
+
+**Quality boundary:** A camera push-in can crop side characters near the end,
+and background cafe patrons can appear despite explicit instructions to keep
+all three visible and include no extras. Distinguish successful asset binding
+from exact framing, identity consistency, and prompt adherence.
 
 **Why:** Simply reusing an old image URL, creating an image collage, or adding
 character labels does not establish real multi-reference support. This test
@@ -292,5 +294,4 @@ with the same authenticated session; available power is
 `data.attr.usablePower`, not total historical power. Treat application code
 `1200000136` as insufficient balance, not unsupported multi-image input.
 Do not claim multi-character generation succeeded from uploads and a quote
-alone; distinguish the completed ten-second example above from uncompleted
-30-second multi-character requests.
+alone; verify the actual result for the exact duration and reference count.
