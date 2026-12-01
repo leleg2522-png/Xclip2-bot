@@ -5,6 +5,20 @@ description: Verified browser generation, refresh/device proof, power checks, an
 
 # Newtake generation
 
+## MAGI output choice
+
+The user requested MAGI-2 from Newtake at 30 seconds with a final 480p result,
+and chose generating at native 1080p then downscaling to 480p.
+
+**Why:** Newtake's live canvas schema offered MAGI-2 only at 1080p, with a
+4–30-second duration range. The user selected “Turunkan hasil ke 480p”
+after being told that provider billing still follows native 1080p generation.
+
+**How to apply:** Do not send an unsupported 480p generation parameter or
+substitute Seedance Flash for MAGI. Retrieve current quotes separately from
+generation. One text-to-video quote for `magi-2` / `SandAI`, 30s, 1080p,
+16:9 returned 360 power; this is observed pricing, not a universal guarantee.
+
 ## Current integration choice
 
 Continue Newtake through the browser-session account pool, not OAuth/MCP.
