@@ -21,8 +21,7 @@ The public canvas schema identifies regular Seedance as `star-video2.5`,
 supports 480p and 30 seconds, and permits mixed image references. Read-only
 calculator preflights for text-only, 480p/30s/audio returned 600 power for
 16:9, 9:16, and 1:1. These quotes do not verify ten uploaded references,
-completed generation, or delivered output. No paid regular-model generation
-was authorized in this request. Check live quotes and refuse unexpected
+completed generation, or delivered output. Check live quotes and refuse unexpected
 increases before submission; do not silently substitute Flash.
 
 ## MAGI output choice
