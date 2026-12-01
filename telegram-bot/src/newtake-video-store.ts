@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { NewtakeCrypto } from './newtake-crypto';
-import { NEWTAKE_MAX_POWER, type NewtakeVideoInput, validateNewtakeVideo } from './newtake-video';
+import { newtakeModel, type NewtakeVideoInput, validateNewtakeVideo } from './newtake-video';
 
 export interface NewtakeVideoJob {
   id: string; user_id: number; chat_id: string; price: number; stage: string;
@@ -54,7 +54,7 @@ export class NewtakeVideoStore {
   }
   async create(id: string, userId: number, chatId: number, price: number, input: NewtakeVideoInput) {
     validateNewtakeVideo(input);
-    if (!Number.isSafeInteger(price) || price <= 0) throw Error('NEWTAKE_PRICE_REQUIRED');
+    if (!Number.isSafeInteger(price) || price !== newtakeModel(input.model).price) throw Error('NEWTAKE_PRICE_REQUIRED');
     const encrypted = this.crypto.encrypt(JSON.stringify(input));
     return this.transaction(async c => {
       const user = (await c.query('SELECT saldo FROM users WHERE id=$1 FOR UPDATE', [userId])).rows[0];
@@ -90,6 +90,7 @@ export class NewtakeVideoStore {
       next_check=NOW()+$3*INTERVAL '1 second' WHERE id=$1 AND worker=$2`, [job.id, job.worker, seconds]);
   }
   async reserve(job: NewtakeVideoJob) {
+    const { maxPower } = newtakeModel(this.decodeInput(job).model);
     return this.transaction(async c => {
       const current = (await c.query('SELECT * FROM newtake_account_slots WHERE id=$1', [job.id])).rows[0];
       if (current) return current.released_at ? null : Number(current.account_id);
@@ -103,9 +104,9 @@ export class NewtakeVideoStore {
           COALESCE(SUM(reserved_power) FILTER(WHERE submitting_at IS NULL),0)::numeric AS pending_power
           FROM newtake_account_slots WHERE account_id=$1 AND released_at IS NULL
             AND (submitting_at IS NOT NULL OR expires_at>NOW())`, [a.id])).rows[0];
-        if (active.n >= 2 || (a.usable_power !== null && Number(a.usable_power) < Number(active.pending_power) + NEWTAKE_MAX_POWER)) continue;
+        if (active.n >= 2 || (a.usable_power !== null && Number(a.usable_power) < Number(active.pending_power) + maxPower)) continue;
         await c.query(`INSERT INTO newtake_account_slots(id,account_id,reserved_power) VALUES($1,$2,$3)`,
-          [job.id, a.id, NEWTAKE_MAX_POWER]);
+          [job.id, a.id, maxPower]);
         const updated = await c.query(`UPDATE newtake_video_jobs SET account_id=$3,stage='preparing'
           WHERE id=$1 AND worker=$2 AND stage='queued' RETURNING id`, [job.id, job.worker, a.id]);
         if (updated.rowCount !== 1) throw Error('NEWTAKE_RESERVATION_LOST');
@@ -115,7 +116,8 @@ export class NewtakeVideoStore {
     });
   }
   async beginSubmit(job: NewtakeVideoJob, availablePower: number, quote: number) {
-    if (!Number.isFinite(quote) || quote <= 0 || quote > NEWTAKE_MAX_POWER) throw Error('NEWTAKE_QUOTE_LIMIT');
+    const { maxPower } = newtakeModel(this.decodeInput(job).model);
+    if (!Number.isFinite(quote) || quote <= 0 || quote > maxPower) throw Error('NEWTAKE_QUOTE_LIMIT');
     await this.transaction(async c => {
       const account = (await c.query('SELECT enabled FROM newtake_account_pool WHERE id=$1 FOR UPDATE', [job.account_id])).rows[0];
       if (!account?.enabled) throw Error('NEWTAKE_ACCOUNT_DISABLED');

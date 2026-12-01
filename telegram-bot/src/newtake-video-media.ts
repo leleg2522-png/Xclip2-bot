@@ -3,27 +3,58 @@ import { promisify } from 'node:util';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { NewtakeRatio } from './newtake-video';
-export function validateNewtakeFacts(probe: any, ratio: NewtakeRatio) {
+import { newtakeModel, type NewtakeRatio, type NewtakeVideoInput } from './newtake-video';
+export function validateNewtakeFacts(probe: any, ratio: NewtakeRatio,
+  options: { shortEdge?: number; requireAudio?: boolean } = {}) {
   const video = probe.streams?.find((s: any) => s.codec_type === 'video');
   const width = Number(video?.width), height = Number(video?.height), seconds = Number(probe.format?.duration);
   const expected = ratio === '16:9' ? 16 / 9 : ratio === '9:16' ? 9 / 16 : 1;
-  if (!Number.isInteger(width) || !Number.isInteger(height) || Math.min(width, height) !== 480
+  if (!Number.isInteger(width) || !Number.isInteger(height) || Math.min(width, height) !== (options.shortEdge ?? 480)
     || Math.abs(width / height / expected - 1) > 0.04 || !Number.isFinite(seconds)
-    || seconds < 29.5 || seconds > 30.5 || !probe.streams.some((s: any) => s.codec_type === 'audio')) {
+    || seconds < 29.5 || seconds > 30.5
+    || ((options.requireAudio ?? true) && !probe.streams.some((s: any) => s.codec_type === 'audio'))) {
     throw Error('NEWTAKE_OUTPUT_SPEC_MISMATCH');
   }
   return { width, height, seconds };
+}
+async function probeNewtakeFile(file: string) {
+  const { stdout } = await promisify(execFile)('ffprobe',
+    ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file],
+    { timeout: 30000, maxBuffer: 1024 * 1024 });
+  return JSON.parse(stdout);
+}
+/** A MAGI result is never delivered as native 1080p if finishing fails. */
+export async function prepareNewtakeDelivery(bytes: Buffer, input: NewtakeVideoInput): Promise<Buffer> {
+  const config = newtakeModel(input.model);
+  if (config.resolution === '480p') {
+    await inspectNewtakeVideo(bytes, input.ratio);
+    return bytes;
+  }
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'newtake-magi-'));
+  try {
+    const source = path.join(dir, 'source.mp4'), output = path.join(dir, '480p.mp4');
+    await fs.writeFile(source, bytes);
+    const before = await probeNewtakeFile(source);
+    validateNewtakeFacts(before, input.ratio, { shortEdge: 1080, requireAudio: false });
+    const hasAudio = before.streams.some((s: any) => s.codec_type === 'audio');
+    const scale = input.ratio === '16:9' ? '-2:480' : input.ratio === '9:16' ? '480:-2' : '480:480';
+    await promisify(execFile)('ffmpeg', [
+      '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', source,
+      '-map', '0:v:0', '-map', '0:a:0?', '-vf', `scale=${scale}`,
+      '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-pix_fmt', 'yuv420p', '-threads', '2',
+      '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', output,
+    ], { timeout: 180000, maxBuffer: 1024 * 1024 });
+    validateNewtakeFacts(await probeNewtakeFile(output), input.ratio, { requireAudio: hasAudio });
+    return await fs.readFile(output);
+  } catch { throw Error('NEWTAKE_MAGI_FINISHING_FAILED'); }
+  finally { await fs.rm(dir, { recursive: true, force: true }); }
 }
 export async function inspectNewtakeVideo(bytes: Buffer, ratio: NewtakeRatio) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'newtake-'));
   try {
     const file = path.join(dir, 'video.mp4');
     await fs.writeFile(file, bytes);
-    const { stdout } = await promisify(execFile)('ffprobe',
-      ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file],
-      { timeout: 30000, maxBuffer: 1024 * 1024 });
-    return validateNewtakeFacts(JSON.parse(stdout), ratio);
+    return validateNewtakeFacts(await probeNewtakeFile(file), ratio);
   } catch { throw Error('NEWTAKE_OUTPUT_SPEC_MISMATCH'); }
   finally { await fs.rm(dir, { recursive: true, force: true }); }
 }

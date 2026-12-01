@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Markup } from 'telegraf';
-import { NEWTAKE_LABEL, NEWTAKE_PRICE, validateNewtakeVideo, type NewtakeImage, type NewtakeRatio, type NewtakeVideoInput } from './newtake-video';
+import { newtakeModel, validateNewtakeVideo, type NewtakeModel, type NewtakeImage, type NewtakeRatio, type NewtakeVideoInput } from './newtake-video';
 export type NewtakeVideoMode = 'ntvideo_ratio' | 'ntvideo_images' | 'ntvideo_prompt';
 export interface NewtakeVideoDraft {
-  id: string; ratio?: NewtakeRatio;
+  id: string; model?: NewtakeModel; ratio?: NewtakeRatio;
   images: { fileId: string; image?: NewtakeImage }[];
 }
 export function createNewtakeVideoBot(deps: {
@@ -19,14 +19,15 @@ export function createNewtakeVideoBot(deps: {
   }
   async function callback(ctx: any, data: string) {
     const user = ctx.from.id;
-    if (data === 'mode_ntvideo') {
+    if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi') {
       if (!deps.available()) {
         deps.set(user, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
         return ctx.reply('Model belum siap menerima pesanan. Saldo tidak dipotong.');
       }
-      const draft: NewtakeVideoDraft = { id: randomUUID(), images: [] };
+      const draft: NewtakeVideoDraft = { id: randomUUID(), model: data === 'mode_ntvideo_magi' ? 'magi' : 'flash', images: [] };
+      const config = newtakeModel(draft.model);
       deps.set(user, { mode: 'ntvideo_ratio', newtakeDraft: draft });
-      return ctx.editMessageText(`${NEWTAKE_LABEL} · 30 detik · 480p · audio\nHarga Rp${NEWTAKE_PRICE.toLocaleString('id-ID')}/video.` +
+      return ctx.editMessageText(`${config.label} · 30 detik · hasil 480p${config.audio ? ' · audio' : ''}\nHarga Rp${config.price.toLocaleString('id-ID')}/video.` +
         '\nPrompt saja atau maksimal 10 foto referensi terpisah. Gagal generate/kirim = saldo kembali.\n\nPilih rasio:',
       Markup.inlineKeyboard([
         ...(['9:16', '16:9', '1:1'] as const).map(r => [Markup.button.callback(r, `ntvideo_${r.replace(':', '')}:${draft.id}`)]),
@@ -49,7 +50,7 @@ export function createNewtakeVideoBot(deps: {
     if (action === 'ntvideo_done' && deps.session(user).mode === 'ntvideo_images') {
       if (draft.images.some(i => !i.image)) return ctx.reply('Foto masih diperiksa. Tunggu semuanya selesai.');
       deps.set(user, { mode: 'ntvideo_prompt' });
-      return ctx.editMessageText(`${draft.images.length} foto referensi siap.\nKirim prompt teks untuk video 30 detik. Maksimal 30.000 karakter. /menu untuk batal.`);
+      return ctx.editMessageText(`${draft.images.length} foto referensi siap.\nKirim prompt teks untuk video 30 detik. Maksimal ${newtakeModel(draft.model).maxPrompt.toLocaleString('id-ID')} karakter. /menu untuk batal.`);
     }
     return ctx.reply('Ikuti langkah yang aktif atau gunakan /menu.');
   }
@@ -82,10 +83,10 @@ export function createNewtakeVideoBot(deps: {
       }
     }
     if (session.mode !== 'ntvideo_prompt') return ctx.reply('Ikuti langkah pada tombol sebelumnya.');
-    const input: NewtakeVideoInput = { prompt: ctx.message.text ?? '', ratio: draft.ratio,
+    const input: NewtakeVideoInput = { model: draft.model, prompt: ctx.message.text ?? '', ratio: draft.ratio,
       images: draft.images.map(i => i.image!) };
     try { validateNewtakeVideo(input); }
-    catch { return ctx.reply('Kirim prompt teks 1–30.000 karakter. /menu untuk batal.'); }
+    catch { return ctx.reply(`Kirim prompt teks 1–${newtakeModel(draft.model).maxPrompt.toLocaleString('id-ID')} karakter. /menu untuk batal.`); }
     if (!session.dbUserId) return ctx.reply('Login dahulu melalui /menu.');
     deps.set(user, { mode: 'idle', newtakeDraft: undefined, generationDraft: false, generationDraftKind: undefined });
     try { await deps.run(ctx, session.dbUserId, draft.id, input); } catch { deps.error(); }

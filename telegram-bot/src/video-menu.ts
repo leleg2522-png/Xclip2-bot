@@ -4,6 +4,7 @@ export interface VideoMenuScreen { text: string; rows: VideoMenuButton[][] }
 export const VIDEO_FAMILIES = [
   { id: 'kling', label: 'Kling' },
   { id: 'seedance', label: 'Seedance' },
+  { id: 'magi', label: 'MAGI' },
   { id: 'genjutsu', label: 'Genjutsu' },
   { id: 'veo', label: 'Veo' },
   { id: 'wan', label: 'Wan' },
@@ -25,6 +26,7 @@ const FAMILY_PREFIX = 'menu_video_family_';
 const button = (text: string, callback_data: string): VideoMenuButton => ({ text, callback_data });
 
 export function videoFamilyForCallback(data: string): VideoFamilyId | undefined {
+  if (data === 'mode_ntvideo_magi') return 'magi';
   if (data === 'mode_ntvideo') return 'seedance';
   if (data === 'mode_vgenv_h3') return 'xclip';
   if (data === 'mode_genjutsu') return 'genjutsu';

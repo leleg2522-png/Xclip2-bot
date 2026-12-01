@@ -19,6 +19,7 @@ async function main() {
   await root.connect(); await root.query(`CREATE SCHEMA "${schema}"`);
   const db = new Pool({ connectionString, ssl, options: `-c search_path=${schema}`, max: 12, connectionTimeoutMillis: 10000 });
   let submits = 0, sends = 0, notifications = 0, createMode = 'accepted', deliverOK = true;
+  const preparedModels: string[] = [];
   let providerComplete = false, providerFail = false;
   const logs: string[] = [];
   const sessionApi = {
@@ -31,8 +32,10 @@ async function main() {
   const accounts = new NewtakeAccountPool(db, secret, sessionApi);
   const store = new NewtakeVideoStore(db, secret);
   const api = {
-    async prepare(_auth: any, value: any, key: string) { return newtakeProposal(value, [], key); },
-    async quote() { return 390; },
+    async prepare(_auth: any, value: any, key: string) {
+      const proposal = newtakeProposal(value, [], key); preparedModels.push(proposal.model); return proposal;
+    },
+    async quote(_auth: any, proposal: any) { return proposal.model === 'magi-2' ? 360 : 390; },
     async submit() {
       submits++;
       if (createMode === 'ambiguous') throw Error('TIMEOUT');
@@ -232,7 +235,64 @@ async function main() {
     assert.deepEqual(distribution.map(row => row.n), [2, 2]);
     assert.equal((await db.query("SELECT COUNT(*)::int n FROM newtake_video_jobs WHERE stage='polling'")).rows[0].n, 4);
     assert.equal(ids.length, 4);
+    await reset();
+
+    // Both models share two account slots, but prices and reserved power remain independent.
+    const magi: NewtakeVideoInput = { ...input, model: 'magi' };
+    const mk = randomUUID(), fk = randomUUID();
+    await assert.rejects(() => store.create(randomUUID(), 1, 1001, 20000, magi), /NEWTAKE_PRICE_REQUIRED/);
+    await assert.rejects(() => store.create(randomUUID(), 1, 1001, 15000, input), /NEWTAKE_PRICE_REQUIRED/);
+    await db.query('UPDATE newtake_account_pool SET enabled=FALSE WHERE id=$1', [second.ids[0]]);
+    const magiCreates = await Promise.all(Array.from({ length: 4 }, () => store.create(mk, 1, 1001, 15000, magi)));
+    assert.equal(magiCreates.filter(result => result === 'created').length, 1);
+    assert.equal(await charged(1), 85000);
+    await store.create(fk, 2, 1002, 20000, input);
+    for (let i = 0; i < 3; i++) { await settleTime(); await worker().tick(); }
+    const pairedSlots = (await db.query('SELECT reserved_power FROM newtake_account_slots ORDER BY reserved_power')).rows;
+    assert.deepEqual(pairedSlots.map(row => Number(row.reserved_power)), [360, 390]);
+    assert.equal(store.decodeInput((await store.get(mk))!).model, 'magi');
+    assert.ok(preparedModels.includes('magi-2'));
+    assert.equal((await store.get(mk))!.price, 15000);
+    assert.equal((await store.get(fk))!.price, 20000);
+    const beforeMagiRecovery = submits;
+    providerComplete = true;
+    await settleTime(); await worker().tick();
+    assert.equal((await store.get(mk))!.stage, 'delivered');
+    assert.equal(submits, beforeMagiRecovery, 'Recovery polls the accepted MAGI job, not a new paid submit');
+    assert.equal(await charged(1), 85000);
+    await reset();
+
+    // An increased MAGI quote must stop before paid submit, even below Flash's 390 cap.
+    const highQuote = randomUUID();
+    await store.create(highQuote, 1, 1001, 15000, magi);
+    const hq = (await store.claim())!;
+    await store.reserve(hq);
+    const preparedHighQuote = (await store.get(highQuote))!;
+    await assert.rejects(() => store.beginSubmit(preparedHighQuote, 5000, 361), /NEWTAKE_QUOTE_LIMIT/);
+    await store.refund((await store.get(highQuote))!);
+    await store.refund((await store.get(highQuote))!);
+    assert.equal(await charged(1), 100000);
+    await reset();
+
+    // A conversion/delivery exception refunds exactly MAGI's 15k, once.
+    const failedMagi = randomUUID();
+    await store.create(failedMagi, 1, 1001, 15000, magi);
+    const throwingWorker = () => new NewtakeVideoWorker({
+      store, accounts, api, deliver: async () => { throw Error('NEWTAKE_MAGI_FINISHING_FAILED'); },
+      refunded: async () => {}, settled: () => {}, log: () => {},
+    });
+    await throwingWorker().tick();
+    providerComplete = true;
+    await settleTime(); await throwingWorker().tick();
+    assert.equal((await store.get(failedMagi))!.stage, 'refunded');
+    await store.refund((await store.get(failedMagi))!);
+    assert.equal(await charged(1), 100000);
+    await reset();
+    await db.query('UPDATE users SET saldo=14999 WHERE id=1');
+    assert.equal(await store.create(randomUUID(), 1, 1001, 15000, magi), 'insufficient');
+    assert.equal(await charged(1), 14999);
     console.log('Newtake isolated PostgreSQL tests passed: atomic charge/dedup, two-slot cap, restart recovery, no paid replay, delivery success/failure and idempotent full refunds.');
+    console.log('MAGI PostgreSQL passed: Rp15.000 idempotent charge/refund, 360-power versus Flash 390-power slots, persisted model recovery, higher-quote refusal, and conversion failure refund.');
   } finally {
     await db.end();
     await root.query(`DROP SCHEMA "${schema}" CASCADE`);

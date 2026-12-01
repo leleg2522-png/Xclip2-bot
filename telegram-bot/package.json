@@ -5,6 +5,7 @@
   "main": "dist/index.js",
   "scripts": {
     "test:newtake-video": "tsx tests/newtake-video.test.ts",
+    "test:newtake-magi": "tsx tests/newtake-magi.test.ts",
     "test:newtake-video-pg": "tsx tests/newtake-video-pg.test.ts",
     "test:newtake-mcp": "tsx tests/newtake-mcp.test.ts",
     "test:vgenv": "tsx tests/vgenv.test.ts",

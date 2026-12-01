@@ -8,11 +8,13 @@ description: Verified browser generation, refresh/device proof, power checks, an
 ## MAGI output choice
 
 The user requested MAGI-2 from Newtake at 30 seconds with a final 480p result,
-and chose generating at native 1080p then downscaling to 480p.
+chose generating at native 1080p then downscaling to 480p, and set the
+customer price to **Rp15,000 per video**. Keep Flash's Rp20,000 price separate.
 
 **Why:** Newtake's live canvas schema offered MAGI-2 only at 1080p, with a
 4–30-second duration range. The user selected “Turunkan hasil ke 480p”
-after being told that provider billing still follows native 1080p generation.
+after being told that provider billing still follows native 1080p generation,
+then entered `15000` for MAGI's selling price.
 
 **How to apply:** Do not send an unsupported 480p generation parameter or
 substitute Seedance Flash for MAGI. Retrieve current quotes separately from

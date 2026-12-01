@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { NEWTAKE_LABEL, NEWTAKE_PRICE } from '../src/newtake-video';
+import { NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel } from '../src/newtake-video';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
@@ -17,7 +17,7 @@ const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true
 const priceFn = ast.statements.find(s => ts.isFunctionDeclaration(s) && s.name?.text === 'hargaText')!;
 const disabledPrices = new Set<string>();
 const prices = vm.createContext({
-  NEWTAKE_LABEL, NEWTAKE_PRICE,
+  NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel,
   picsart: { kling4DurationsForModel },
   CHINA_VIDEO_MODELS, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, GENJUTSU_PRICES,
   modelAvailability: {

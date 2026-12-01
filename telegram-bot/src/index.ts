@@ -48,12 +48,12 @@ import { VgenvKeyPool } from './vgenv-key-pool';
 import { PooledVgenvClient } from './vgenv-pooled';
 import { registerVgenvAdmin } from './vgenv-admin';
 import { executeVgenvOrder } from './vgenv-order';
-import { NEWTAKE_LABEL, NEWTAKE_PRICE } from './newtake-video';
+import { NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel } from './newtake-video';
 import { createNewtakeVideoBot, type NewtakeVideoMode, type NewtakeVideoDraft } from './newtake-video-bot';
 import { NewtakeVideoStore } from './newtake-video-store';
 import { NewtakeVideoApi } from './newtake-video-api';
 import { NewtakeVideoWorker } from './newtake-video-worker';
-import { inspectNewtakeVideo } from './newtake-video-media';
+import { prepareNewtakeDelivery } from './newtake-video-media';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
 import {
@@ -2319,7 +2319,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
 ]);
 
 function generationDraftKindForStart(data: string): GenerationDraftKind | undefined {
-  if (data === 'mode_ntvideo') return 'newtake_video';
+  if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi') return 'newtake_video';
   if (data === 'mode_vgenv_h3') return 'vgenv';
   if (data.startsWith('mode_bvideo_') && isBudgetVideoModel(data.slice('mode_bvideo_'.length))) return 'budget_video';
   if (data.startsWith('mode_china_') && isChinaVideoModel(data.slice('mode_china_'.length))) return 'china_video';
@@ -2966,6 +2966,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('🌊 Seedance 2.5 • Teks / Gambar / Video / Audio', 'mode_oneover_seedance25')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
+    [Markup.button.callback(`MAGI-2 · 30 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
     [Markup.button.callback(`Genjutsu · 15s ${formatRupiah(GENJUTSU_PRICES[15])} · 30s ${formatRupiah(GENJUTSU_PRICES[30])}`, 'mode_genjutsu')],
     [Markup.button.callback(`Seedance 2.5 P2 · Gambar / Video / Audio · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
     [Markup.button.callback(
@@ -3597,6 +3598,7 @@ function hargaText(
     line('video_seedance25_oneover', `Seedance 2.5 Teks / Gambar / Video / Audio (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
+    line('video_magi_30', `MAGI-2 Teks / 1–10 foto (30s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
     line('video_seedance25_p2', `Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
@@ -3828,14 +3830,15 @@ const newtakeVideoWorker = newtakeVideoStore ? new NewtakeVideoWorker({
   deliver: async (job, url) => {
     const input = newtakeVideoStore!.decodeInput(job);
     const output = await downloadBuffer(url);
-    await inspectNewtakeVideo(output.buf, input.ratio);
-    const caption = `${NEWTAKE_LABEL} · 30 detik · 480p · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
+    const bytes = await prepareNewtakeDelivery(output.buf, input);
+    const config = newtakeModel(input.model);
+    const caption = `${config.label} · 30 detik · 480p · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
     // One send strategy per delivery attempt. Never fall through to a second send after a timeout.
-    if (output.buf.length <= 48 * 1024 * 1024) {
+    if (bytes.length <= 48 * 1024 * 1024) {
       await retryTelegramRateLimit(() => bot.telegram.sendVideo(Number(job.chat_id),
-        { source: output.buf, filename: 'seedance-flash.mp4' }, { caption, supports_streaming: true }));
+        { source: bytes, filename: input.model === 'magi' ? 'magi-2.mp4' : 'seedance-flash.mp4' }, { caption, supports_streaming: true }));
     } else {
-      const link = await publishMedia(output.buf, true);
+      const link = await publishMedia(bytes, true);
       await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(job.chat_id),
         `Video selesai. Segera simpan karena tautan berlaku sementara:\n${link}\n\n${caption}`));
     }
@@ -3866,15 +3869,16 @@ const newtakeVideoBot = createNewtakeVideoBot({
     return { bytes: data.toString('base64'), width: info.width, height: info.height };
   },
   run: async (ctx, userId, key, input) => {
+    const config = newtakeModel(input.model);
     if (!newtakeVideoReady || !newtakeVideoStore) return ctx.reply('Model belum siap. Saldo tidak dipotong.');
     if ((generating.get(userId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
-      return ctx.reply(chargeFailMsg('busy', NEWTAKE_PRICE));
+      return ctx.reply(chargeFailMsg('busy', config.price));
     }
     generating.set(userId, (generating.get(userId) ?? 0) + 1);
     let tracked = false;
     try {
       let result: 'created' | 'existing' | 'busy' | 'insufficient' | 'error';
-      try { result = await newtakeVideoStore.create(key, userId, ctx.chat.id, NEWTAKE_PRICE, input); }
+      try { result = await newtakeVideoStore.create(key, userId, ctx.chat.id, config.price, input); }
       catch {
         // An ambiguous COMMIT is reconciled by the same key, never another debit.
         const saved = await newtakeVideoStore.get(key);
@@ -3882,11 +3886,11 @@ const newtakeVideoBot = createNewtakeVideoBot({
         result = 'existing';
       }
       if (result !== 'created' && result !== 'existing') {
-        return ctx.reply(chargeFailMsg(result === 'error' ? 'error' : result, NEWTAKE_PRICE));
+        return ctx.reply(chargeFailMsg(result === 'error' ? 'error' : result, config.price));
       }
       if (!newtakeLocalJobs.has(key)) { newtakeLocalJobs.add(key); tracked = true; }
-      await ctx.reply(`${NEWTAKE_LABEL} · 30 detik · 480p masuk antrean.\n` +
-        `Harga ${formatRupiah(NEWTAKE_PRICE)}. Hasil dikirim otomatis; gagal generate/kirim = saldo kembali.\n` +
+      await ctx.reply(`${config.label} · 30 detik · 480p masuk antrean.\n` +
+        `Harga ${formatRupiah(config.price)}. Hasil dikirim otomatis; gagal generate/kirim = saldo kembali.\n` +
         `Kode: ${key}\nPesanan yang sudah tersimpan tetap dipulihkan setelah bot restart.`).catch(() => {});
       void newtakeVideoWorker?.tick().catch(() => console.error('[newtake] worker requires attention'));
     } catch {
@@ -5332,7 +5336,7 @@ bot.on('callback_query', async (ctx) => {
   if (data === 'mode_vgenv_h3' || data.startsWith('vgenv_')) {
     return vgenvBot.callback(ctx, data);
   }
-  if (data === 'mode_ntvideo' || data.startsWith('ntvideo_')) {
+  if (data === 'mode_ntvideo' || data === 'mode_ntvideo_magi' || data.startsWith('ntvideo_')) {
     return newtakeVideoBot.callback(ctx, data);
   }
 
