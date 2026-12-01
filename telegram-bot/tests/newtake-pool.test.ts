@@ -159,7 +159,7 @@ async function postgresTests() {
     const rows = await pool.list(), a = rows[0].id, b = rows[1].id;
     assert.deepEqual(Object.keys(rows[0]).sort(), [
       'id', 'label', 'status', 'enabled', 'usable_power', 'checked_at',
-      'access_expires_at', 'busy', 'pinned',
+      'access_expires_at', 'busy', 'pinned', 'slots_in_use',
     ].sort());
     const stored = (await db.query('SELECT refresh_cipher,webid_cipher,fp_cipher FROM newtake_account_pool WHERE id=$1', [a])).rows[0];
     assert.ok(!stored.refresh_cipher.includes(accountA.refreshToken));
@@ -240,7 +240,9 @@ async function main() {
   await unitTests();
   if (process.argv.includes('--postgres')) await postgresTests();
 }
-main().catch(() => {
+main().catch(error => {
   console.error('Newtake pool tests failed; inspect assertions locally without printing credentials.');
+  console.error(error instanceof Error ? error.stack?.split('\n').filter(line =>
+    /^\s+at /.test(line) && /tests\/newtake-pool\.test\.ts/.test(line)).join('\n') : 'ERROR');
   process.exitCode = 1;
 });

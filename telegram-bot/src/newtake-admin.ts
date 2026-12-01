@@ -14,12 +14,11 @@ export function registerNewtakeAdmin(
     }
     return true;
   };
-  const help = '\n\n/newtakemcp — hubungkan OAuth MCP untuk pemeriksaan tanpa generate' +
-    '\n/importnewtakeakun — impor dari Secrets\n/ceknewtakepool — cek semua sesi dan power' +
+  const help = '\n\n/importnewtakeakun — impor dari Secrets\n/ceknewtakepool — cek semua sesi dan power' +
     '\n/ceknewtakeakun ID\n/nonaktifnewtakeakun ID\n/restorenewtakeakun ID' +
     '\n\nJangan kirim refresh token atau webid lewat Telegram. Simpan pasangan akun di NEWTAKE_ACCOUNTS_JSON melalui Secrets. ' +
     'Status challenge berarti verifikasi perangkat perlu diperbarui; gunakan fpRequestId yang sah dari browser akun sendiri. ' +
-    'Pool ini belum mengubah jalur generate/model yang ada.';
+    'Flash 30 detik memakai maksimal dua slot per akun; model lama tetap memakai jalur masing-masing.\n/newtakejobs — status job Flash 30 detik.';
   async function pages(ctx: any, text: string) {
     let page = '';
     for (const line of text.split('\n')) {
@@ -36,7 +35,7 @@ export function registerNewtakeAdmin(
         `\nSedang dipakai: ${stats.busy}\nTotal power terpantau akun siap: ${stats.power}` +
         '\n\n' + (rows.length ? rows.map(r =>
           `ID ${r.id}${r.label ? ` (${r.label})` : ''}: ${r.enabled ? r.status : 'disabled'}` +
-          ` • ${r.usable_power ?? '?'} power${r.pinned ? ' • submit/job terkunci' : r.busy ? ' • dicadangkan' : ''}`,
+          ` • ${r.usable_power ?? '?'} power • slot ${r.slots_in_use ?? 0}/2${r.pinned ? ' • submit/job terkunci' : r.busy ? ' • dicadangkan' : ''}`,
         ).join('\n') : 'Pool masih kosong.') + help);
     } catch { await ctx.reply('Pool Newtake belum dapat dibaca. Periksa database dan konfigurasi bot.'); }
   });

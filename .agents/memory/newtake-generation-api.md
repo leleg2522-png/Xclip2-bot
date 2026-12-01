@@ -17,6 +17,17 @@ research below is separate and is not the selected implementation route.
 
 ## Bot reference configuration
 
+The user set this Newtake workflow's customer price to **Rp20,000 per video**
+and approved integrating **two independent jobs per account**, recovery, and
+Telegram delivery. Keep it separate from the existing Flash route.
+
+**Why:** The user entered `20000` when asked the per-video price for the
+separate Flash 30-second/480p option; the existing model prices were explicitly
+left unchanged.
+
+**How to apply:** Preserve the separate price and route. An implementation
+approval is not an approval for a new production release or paid live test.
+
 The user selected **Seedance 2.5 Flash, 30 seconds, 480p** as the reference
 configuration for the bot.
 
@@ -144,6 +155,16 @@ execution, or guaranteed Telegram delivery. The experiment held one aggregate
 pool lease until both jobs ended; it did not convert the production pool into
 a per-job, two-slot scheduler. Verify bot submission, recovery, and Telegram
 delivery separately before claiming customers receive these results.
+
+Keep slot reservation independent from the account's refresh mutex.
+
+**Why:** During concurrency testing, polling an existing job could repeatedly
+hold the refresh flag just as queued orders tried to reserve capacity. That
+made an otherwise free second slot starve despite no provider rejection.
+
+**How to apply:** Serialize credential rotation, not the entire account's job
+capacity. Test a second queued order while the first is actively polling,
+not only two reservations made before polling begins.
 
 An authorized new generation completed directly from the workspace over HTTP,
 without browser automation: one captured image asset, 16:9, 30 seconds, 480p,

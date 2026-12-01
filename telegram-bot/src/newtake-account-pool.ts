@@ -15,10 +15,16 @@ export interface NewtakePublicAccount {
   id: number; label: string | null; status: string; enabled: boolean;
   usable_power: number | null; checked_at: string | null;
   access_expires_at: string | null; busy: boolean; pinned: boolean;
+  slots_in_use?: number;
 }
 const publicColumns = `id,label,status,enabled,usable_power,checked_at,access_expires_at,
-  (lease_owner IS NOT NULL AND (submit_started_at IS NOT NULL OR lease_until>NOW())) AS busy,
-  (submit_started_at IS NOT NULL) AS pinned`;
+  ((lease_owner IS NOT NULL AND (submit_started_at IS NOT NULL OR lease_until>NOW()))
+    OR EXISTS(SELECT 1 FROM newtake_account_slots s WHERE s.account_id=newtake_account_pool.id
+      AND s.released_at IS NULL AND (s.submitting_at IS NOT NULL OR s.expires_at>NOW()))) AS busy,
+  (submit_started_at IS NOT NULL OR EXISTS(SELECT 1 FROM newtake_account_slots s
+    WHERE s.account_id=newtake_account_pool.id AND s.released_at IS NULL AND s.submitting_at IS NOT NULL)) AS pinned,
+  (SELECT COUNT(*)::int FROM newtake_account_slots s WHERE s.account_id=newtake_account_pool.id
+    AND s.released_at IS NULL AND (s.submitting_at IS NOT NULL OR s.expires_at>NOW())) AS slots_in_use`;
 
 /** Account storage and leases only. Never submits a generation or charges saldo. */
 export class NewtakeAccountPool {
@@ -57,6 +63,14 @@ export class NewtakeAccountPool {
     await this.q('ALTER TABLE newtake_account_pool ADD COLUMN IF NOT EXISTS fp_cipher TEXT');
     await this.q(`CREATE INDEX IF NOT EXISTS newtake_pool_selection
       ON newtake_account_pool(status,enabled,usable_power)`);
+    await this.q(`CREATE TABLE IF NOT EXISTS newtake_account_slots (
+      id UUID PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES newtake_account_pool(id),
+      reserved_power NUMERIC NOT NULL CHECK(reserved_power>0),
+      submitting_at TIMESTAMPTZ, provider_id TEXT UNIQUE, released_at TIMESTAMPTZ,
+      expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW()+INTERVAL '15 minutes',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
+    await this.q('CREATE INDEX IF NOT EXISTS newtake_slots_account ON newtake_account_slots(account_id) WHERE released_at IS NULL');
   }
   async addAccounts(inputs: NewtakeAccountInput[]) {
     if (!Array.isArray(inputs) || !inputs.length || inputs.length > 100) throw Error('NEWTAKE_INVALID_ACCOUNT_COUNT');
@@ -82,7 +96,9 @@ export class NewtakeAccountPool {
     const result = await this.q(`SELECT COUNT(*)::int AS total,
       COUNT(*) FILTER(WHERE enabled)::int AS enabled,
       COUNT(*) FILTER(WHERE enabled AND status='ready')::int AS ready,
-      COUNT(*) FILTER(WHERE lease_owner IS NOT NULL AND (submit_started_at IS NOT NULL OR lease_until>NOW()))::int AS busy,
+      COUNT(*) FILTER(WHERE (lease_owner IS NOT NULL AND (submit_started_at IS NOT NULL OR lease_until>NOW()))
+        OR EXISTS(SELECT 1 FROM newtake_account_slots s WHERE s.account_id=newtake_account_pool.id
+          AND s.released_at IS NULL AND (s.submitting_at IS NOT NULL OR s.expires_at>NOW())))::int AS busy,
       COALESCE(SUM(usable_power) FILTER(WHERE enabled AND status='ready'),0)::float8 AS power
       FROM newtake_account_pool`);
     return result.rows[0];
@@ -104,6 +120,8 @@ export class NewtakeAccountPool {
       WHERE id=$1 AND submit_started_at IS NULL
         AND (lease_owner IS NULL OR lease_until<=NOW())
         AND (session_lock IS NULL OR session_lock_until<=NOW())
+        AND NOT EXISTS (SELECT 1 FROM newtake_account_slots s WHERE s.account_id=newtake_account_pool.id
+          AND s.released_at IS NULL AND (s.submitting_at IS NOT NULL OR s.expires_at>NOW()))
       RETURNING id`,
     [id, c.fingerprint(input.refreshToken, input.webid), c.encrypt(input.refreshToken), c.encrypt(input.webid),
       input.fpRequestId ? c.encrypt(input.fpRequestId) : null]);
@@ -204,6 +222,8 @@ export class NewtakeAccountPool {
           AND submit_started_at IS NULL
           AND (lease_owner IS NULL OR lease_until<=NOW())
           AND (session_lock IS NULL OR session_lock_until<=NOW())
+          AND NOT EXISTS (SELECT 1 FROM newtake_account_slots s WHERE s.account_id=newtake_account_pool.id
+            AND s.released_at IS NULL AND (s.submitting_at IS NOT NULL OR s.expires_at>NOW()))
           AND NOT(id=ANY($3::int[]))
           ORDER BY checked_at ASC NULLS FIRST,id FOR UPDATE SKIP LOCKED LIMIT 1)
         RETURNING id`, [requiredPower, owner, skipped]);
@@ -253,6 +273,20 @@ export class NewtakeAccountPool {
     const r = await this.q('SELECT id,lease_owner FROM newtake_account_pool WHERE pinned_task_id=$1', [taskId]);
     if (!r.rows[0]) throw Error('NEWTAKE_TASK_ACCOUNT_NOT_FOUND');
     return this.inspect(Number(r.rows[0].id), r.rows[0].lease_owner);
+  }
+  /** Slots share the account's serialized refresh lock, never copied HAR tokens. */
+  async credentialsForSlot(slotId: string) {
+    const r = await this.q(`SELECT account_id FROM newtake_account_slots
+      WHERE id=$1 AND released_at IS NULL AND (submitting_at IS NOT NULL OR expires_at>NOW())`, [slotId]);
+    if (!r.rows[0]) throw Error('NEWTAKE_SLOT_NOT_FOUND');
+    for (let attempt = 0; attempt < 10; attempt++) {
+      try { return await this.inspect(Number(r.rows[0].account_id)); }
+      catch (error) {
+        if (!(error instanceof Error) || error.message !== 'NEWTAKE_ACCOUNT_MISSING_OR_BUSY' || attempt === 9) throw error;
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    }
+    throw Error('NEWTAKE_ACCOUNT_MISSING_OR_BUSY');
   }
   async release(lease: NewtakeLease) {
     const r = await this.q(`UPDATE newtake_account_pool SET lease_owner=NULL,lease_until=NULL,reserved_power=NULL

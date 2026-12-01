@@ -48,6 +48,12 @@ import { VgenvKeyPool } from './vgenv-key-pool';
 import { PooledVgenvClient } from './vgenv-pooled';
 import { registerVgenvAdmin } from './vgenv-admin';
 import { executeVgenvOrder } from './vgenv-order';
+import { NEWTAKE_LABEL, NEWTAKE_PRICE } from './newtake-video';
+import { createNewtakeVideoBot, type NewtakeVideoMode, type NewtakeVideoDraft } from './newtake-video-bot';
+import { NewtakeVideoStore } from './newtake-video-store';
+import { NewtakeVideoApi } from './newtake-video-api';
+import { NewtakeVideoWorker } from './newtake-video-worker';
+import { inspectNewtakeVideo } from './newtake-video-media';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
 import {
@@ -225,7 +231,12 @@ const vivareelKeyPool = new VivareelKeyPool({ query: dbq });
 const generateVivareelWan = (input: WanInput) => generateVivareelWanFromPool(input, vivareelKeyPool);
 const deapiKeyPool = new DeapiKeyPool({ query: dbq });
 const veniceKeyPool = new VeniceKeyPool({ query: dbq });
-const newtakeAccountPool = new NewtakeAccountPool({ query: dbq }, process.env.SESSION_SECRET);
+const newtakeAccountPool = new NewtakeAccountPool(db, process.env.SESSION_SECRET);
+// Fail closed without the encryption secret, but leave unrelated bot models available.
+let newtakeVideoStore: NewtakeVideoStore | undefined;
+try { newtakeVideoStore = new NewtakeVideoStore(db, process.env.SESSION_SECRET); } catch {}
+let newtakeVideoReady = false;
+const newtakeLocalJobs = new Set<string>();
 // OAuth code/refresh exchanges use the raw pool, not the auto-retry DB wrapper.
 const newtakeMcpStore = new NewtakeMcpStore(db, process.env.SESSION_SECRET);
 const newtakeMcpOAuth = new NewtakeMcpOAuth(newtakeMcpStore, publicBaseUrl, async owner => {
@@ -1856,6 +1867,7 @@ picsart.initPicsart(db, (msg: string) => {
 // ─── Session state ────────────────────────────────────────────────────────────
 
 type Mode =
+  | NewtakeVideoMode
   | VgenvMode
   | 'genjutsu'
   | BudgetVideoMode
@@ -1960,6 +1972,7 @@ type Mode =
   | 'topup_wait_custom';
 
 type GenerationDraftKind =
+  | 'newtake_video'
   | 'vgenv'
   | 'genjutsu'
   | 'kling'
@@ -2000,6 +2013,7 @@ type GenerationDraftKind =
 
 interface Session {
   vgenvDraft?: VgenvDraft;
+  newtakeDraft?: NewtakeVideoDraft;
   activeModelControlId?: string;
   genjutsuDraft?: GenjutsuDraft;
   seedanceAudioDraft?: SeedanceAudioDraft;
@@ -2256,10 +2270,12 @@ function setSession(userId: number, data: Partial<Session>) {
     ...data,
     ...(generationCompleted ? { generationDraft: false, generationDraftKind: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('vgenv_') ? { vgenvDraft: undefined } : {}),
+    ...(data.mode && !data.mode.startsWith('ntvideo_') ? { newtakeDraft: undefined } : {}),
   });
 }
 
 const GENERATION_DRAFT_MODES = new Set<Mode>([
+  'ntvideo_ratio', 'ntvideo_images', 'ntvideo_prompt',
   'vgenv_ratio', 'vgenv_image', 'vgenv_prompt',
   'genjutsu',
   'budget_video_ratio', 'budget_video_image', 'budget_video_end', 'budget_video_prompt',
@@ -2303,6 +2319,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
 ]);
 
 function generationDraftKindForStart(data: string): GenerationDraftKind | undefined {
+  if (data === 'mode_ntvideo') return 'newtake_video';
   if (data === 'mode_vgenv_h3') return 'vgenv';
   if (data.startsWith('mode_bvideo_') && isBudgetVideoModel(data.slice('mode_bvideo_'.length))) return 'budget_video';
   if (data.startsWith('mode_china_') && isChinaVideoModel(data.slice('mode_china_'.length))) return 'china_video';
@@ -2354,6 +2371,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
 }
 
 function generationDraftKindForContinuation(data: string): GenerationDraftKind | undefined {
+  if (data.startsWith('ntvideo_')) return 'newtake_video';
   if (data.startsWith('vgenv_')) return 'vgenv';
   if (data.startsWith('genjutsu_')) return 'genjutsu';
   if (data.startsWith('bvideo_')) return 'budget_video';
@@ -2947,6 +2965,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('🌊 Seedance 2.0 1080p', 'mode_pi2v_seedance_2')],
     [Markup.button.callback('🌊 Seedance 2.5 • Teks / Gambar / Video / Audio', 'mode_oneover_seedance25')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
+    [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
     [Markup.button.callback(`Genjutsu · 15s ${formatRupiah(GENJUTSU_PRICES[15])} · 30s ${formatRupiah(GENJUTSU_PRICES[30])}`, 'mode_genjutsu')],
     [Markup.button.callback(`Seedance 2.5 P2 · Gambar / Video / Audio · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
     [Markup.button.callback(
@@ -3577,6 +3596,7 @@ function hargaText(
     line('video_seedance2', `Seedance 2.0 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2'))}`),
     line('video_seedance25_oneover', `Seedance 2.5 Teks / Gambar / Video / Audio (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
+    line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
     line('video_seedance25_p2', `Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
@@ -3803,6 +3823,88 @@ async function pollPendingTopups(): Promise<void> {
 // ─── Commands ─────────────────────────────────────────────────────────────────
 
 const budgetVideoApi = new BudgetVideoApi(deapiKeyPool, SNAPGEN_API_KEY);
+const newtakeVideoWorker = newtakeVideoStore ? new NewtakeVideoWorker({
+  store: newtakeVideoStore, accounts: newtakeAccountPool, api: new NewtakeVideoApi(),
+  deliver: async (job, url) => {
+    const input = newtakeVideoStore!.decodeInput(job);
+    const output = await downloadBuffer(url);
+    await inspectNewtakeVideo(output.buf, input.ratio);
+    const caption = `${NEWTAKE_LABEL} · 30 detik · 480p · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
+    // One send strategy per delivery attempt. Never fall through to a second send after a timeout.
+    if (output.buf.length <= 48 * 1024 * 1024) {
+      await retryTelegramRateLimit(() => bot.telegram.sendVideo(Number(job.chat_id),
+        { source: output.buf, filename: 'seedance-flash.mp4' }, { caption, supports_streaming: true }));
+    } else {
+      const link = await publishMedia(output.buf, true);
+      await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(job.chat_id),
+        `Video selesai. Segera simpan karena tautan berlaku sementara:\n${link}\n\n${caption}`));
+    }
+    return true;
+  },
+  refunded: async job => {
+    await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(job.chat_id),
+      `Video tidak berhasil dibuat atau pengirimannya tidak dapat dikonfirmasi. Saldo ${formatRupiah(job.price)} dikembalikan penuh.\n` +
+      `Kode: ${job.id}\n/menu untuk kembali.`));
+  },
+  settled: (job, delivered) => {
+    if (newtakeLocalJobs.delete(job.id)) releaseGenerating(job.user_id);
+    if (delivered) markGenSuccess(Number(job.chat_id));
+  },
+  log: (key, kind) => console.error(`[newtake] ${kind} request=${key}; details withheld`),
+}) : undefined;
+const newtakeVideoBot = createNewtakeVideoBot({
+  session: getSession, set: setSession, available: () => newtakeVideoReady,
+  download: async fileId => {
+    const link = await bot.telegram.getFileLink(fileId);
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer', timeout: 60000, maxContentLength: 10 * 1024 * 1024,
+    });
+    const { data, info } = await sharp(Buffer.from(response.data), { limitInputPixels: 25_000_000 })
+      .rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#fff' }).jpeg({ quality: 85 }).toBuffer({ resolveWithObject: true });
+    if (data.length > 2 * 1024 * 1024) throw Error('NEWTAKE_IMAGE_TOO_LARGE');
+    return { bytes: data.toString('base64'), width: info.width, height: info.height };
+  },
+  run: async (ctx, userId, key, input) => {
+    if (!newtakeVideoReady || !newtakeVideoStore) return ctx.reply('Model belum siap. Saldo tidak dipotong.');
+    if ((generating.get(userId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
+      return ctx.reply(chargeFailMsg('busy', NEWTAKE_PRICE));
+    }
+    generating.set(userId, (generating.get(userId) ?? 0) + 1);
+    let tracked = false;
+    try {
+      let result: 'created' | 'existing' | 'busy' | 'insufficient' | 'error';
+      try { result = await newtakeVideoStore.create(key, userId, ctx.chat.id, NEWTAKE_PRICE, input); }
+      catch {
+        // An ambiguous COMMIT is reconciled by the same key, never another debit.
+        const saved = await newtakeVideoStore.get(key);
+        if (!saved || saved.user_id !== userId) throw Error('NEWTAKE_CHARGE_NOT_CONFIRMED');
+        result = 'existing';
+      }
+      if (result !== 'created' && result !== 'existing') {
+        return ctx.reply(chargeFailMsg(result === 'error' ? 'error' : result, NEWTAKE_PRICE));
+      }
+      if (!newtakeLocalJobs.has(key)) { newtakeLocalJobs.add(key); tracked = true; }
+      await ctx.reply(`${NEWTAKE_LABEL} · 30 detik · 480p masuk antrean.\n` +
+        `Harga ${formatRupiah(NEWTAKE_PRICE)}. Hasil dikirim otomatis; gagal generate/kirim = saldo kembali.\n` +
+        `Kode: ${key}\nPesanan yang sudah tersimpan tetap dipulihkan setelah bot restart.`).catch(() => {});
+      void newtakeVideoWorker?.tick().catch(() => console.error('[newtake] worker requires attention'));
+    } catch {
+      await ctx.reply(`Status pesanan belum dapat dikonfirmasi. Jangan kirim ulang; hubungi admin dengan kode ${key}.`).catch(() => {});
+    } finally {
+      if (!tracked) releaseGenerating(userId);
+    }
+  },
+  error: () => console.error('[newtake] draft operation failed; private details withheld'),
+});
+bot.command('newtakejobs', async ctx => {
+  if (ctx.chat?.type !== 'private' || !await requireAdmin(ctx)) return;
+  if (!newtakeVideoStore) return ctx.reply('Penyimpanan job belum siap.');
+  const rows = await newtakeVideoStore.recent();
+  return ctx.reply('Job Flash 30 detik terbaru:\n\n' + (rows.map(row =>
+    `${row.id}\n${row.stage} · akun ${row.account_id ?? '-'} · refund ${row.refunded ? 'ya' : 'tidak'} · terkirim ${row.delivered ? 'ya' : 'tidak'}`,
+  ).join('\n\n') || 'Belum ada job.') + '\n\nJob diterima tidak pernah disubmit ulang. Status submitting/refunded tanpa hasil terminal tetap mengunci slot untuk pemeriksaan.');
+});
 const vgenvBot = createVgenvBot({
   session: getSession, set: setSession,
   available: async () => {
@@ -3983,6 +4085,13 @@ bot.use(async (ctx, next) => {
     return;
   }
   return next();
+});
+
+bot.use(async (ctx, next) => {
+  if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('ntvideo_')
+    || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
+  if (!await requireLogin(ctx)) return;
+  return newtakeVideoBot.message(ctx);
 });
 
 bot.use(async (ctx, next) => {
@@ -5222,6 +5331,9 @@ bot.on('callback_query', async (ctx) => {
   }
   if (data === 'mode_vgenv_h3' || data.startsWith('vgenv_')) {
     return vgenvBot.callback(ctx, data);
+  }
+  if (data === 'mode_ntvideo' || data.startsWith('ntvideo_')) {
+    return newtakeVideoBot.callback(ctx, data);
   }
 
   if (data === 'mode_seedance25_p2' || data.startsWith('s25p2_')) {
@@ -15164,7 +15276,20 @@ app.listen(PORT, () => {
   }
   try {
     await newtakeAccountPool.ensureSchema();
-    console.log('Newtake account pool ready');
+    if (newtakeVideoStore && newtakeVideoWorker) {
+      await newtakeVideoStore.ensureSchema();
+      const verified = await newtakeVideoStore.verifyEncryption();
+      const active = await newtakeVideoStore.active();
+      for (const job of active) {
+        newtakeLocalJobs.add(job.id);
+        generating.set(job.user_id, (generating.get(job.user_id) ?? 0) + 1);
+      }
+      newtakeVideoReady = verified > 0;
+      // Recovery is independent of the menu gate: disabling new orders never abandons paid jobs.
+      void newtakeVideoWorker.tick().catch(() => console.error('[newtake] recovery pending'));
+      setInterval(() => { void newtakeVideoWorker.tick().catch(() => console.error('[newtake] recovery pending')); }, 15000);
+      console.log(`Newtake two-slot worker ready; ${verified} enabled account(s) decrypted; ${active.length} order(s) recovered`);
+    }
   } catch {
     console.error('Newtake pool initialization failed; credential details withheld');
   }
