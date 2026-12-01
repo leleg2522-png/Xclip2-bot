@@ -192,6 +192,27 @@ proof lifetime or automatic renewal.
   to read `videos[].previewPath`, the downloadable MP4.
 - This example reports 390 power, not rupiah or a universal tariff.
 
+### Flash input modes and schema discovery
+
+Use `text2video` for a prompt without reference media. Flash's `mixed2video`
+mode requires at least one actual reference; emptying the reference arrays of
+a captured mixed-mode request does not convert it into text-to-video.
+
+**Why:** The captured canvas schema gives `mixed2video` a reference range of
+1–20 and exposes separate `text2video` settings and prompt-only validation.
+Its ordinary duration range is 4–30 seconds, with 480p and 720p options.
+The frontend disables mixed mode when its reference count is below the
+schema minimum. These are format evidence, not a completed text-only test.
+
+**How to apply:** Read model-specific schemas from the canvas's server-rendered
+React payload (`schema.videoModels`); the supported-model catalog is not the
+full parameter schema. Respect the selected mode's media requirements.
+The browser request builder supplies `node_id` and `project_id` metadata,
+but their backend necessity remains unverified; do not invent or reuse
+cross-account project/asset identifiers.
+
+### Acceptance versus completed generation
+
 Job acceptance is not parameter validation: a successful quote and
 `generation/create` response can still end at status `3` with
 `failedCategory: INVALID_PARAMS`.
