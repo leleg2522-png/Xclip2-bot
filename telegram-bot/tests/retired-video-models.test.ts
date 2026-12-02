@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel } from '../src/newtake-video';
+import { SEEDANCE12 } from '../src/seedance12';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
@@ -17,13 +18,14 @@ const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true
 const priceFn = ast.statements.find(s => ts.isFunctionDeclaration(s) && s.name?.text === 'hargaText')!;
 const disabledPrices = new Set<string>();
 const prices = vm.createContext({
+  SEEDANCE12,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel,
   picsart: { kling4DurationsForModel },
   CHINA_VIDEO_MODELS, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, GENJUTSU_PRICES,
   modelAvailability: {
     isEnabled: (key: string) => MODEL_CONTROL_ITEMS.some(item => item.key === key) && !disabledPrices.has(key),
   },
-  MODEL_PRICES: new Proxy({}, { get: () => 1000 }),
+  MODEL_PRICES: new Proxy({}, { get: (_target, key) => key === 'seedance25_12' ? SEEDANCE12.price : 1000 }),
   formatRupiah: (n: number) => `Rp${n}`, octoberPromoText: () => '',
   octoberPromoPrice: (_model: string, price: number, _status: unknown) => price,
   seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText,
@@ -36,6 +38,7 @@ vm.runInContext(ts.transpileModule(priceFn.getText(ast), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText, prices);
 const tariff = vm.runInContext('hargaText()', prices);
+assert.match(tariff, /Seedance 2\.5 · 12 detik \(480p, 1–10 gambar\) — Rp4499/);
 assert.doesNotMatch(tariff, /Wan v2|Wan 3\.0 \(30 detik · 480p\)|Seedance 2\.0 \(15 detik · 480p\)|HappyHorse/i);
 assert.match(tariff, /Wan 3\.0 \(hingga 30 detik · 1080p\)/);
 assert.match(tariff, /Seedance 2 Uncensored/);

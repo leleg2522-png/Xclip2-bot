@@ -1872,7 +1872,7 @@ export type SeedanceAspectRatio = '9:16' | '16:9';
 // HAR options endpoint reports 120 credits for 480p/30s/audio and 210 credits
 // for 720p/30s/audio. Keep a small buffer before accepting a paid order.
 export const SEEDANCE_MIN_CREDITS: Record<SeedanceResolution, Record<number, number>> = {
-  '480p': { 15: 70, 30: 130 },
+  '480p': { 12: 58, 15: 70, 30: 130 },
   '720p': { 15: 115, 30: 220 },
 };
 // Sentinel error thrown when a pre-submit credit check shows insufficient credits.
@@ -1885,7 +1885,7 @@ export async function submitSeedance(credId: number, input: {
   videoUrl?: string;
   videoUrls?: string[];
   audioUrls?: string[];
-  duration: number; // 15 | 30 for reference generation; -1 for edit
+  duration: number; // 4–30 for reference generation; -1 for edit
   ratio: SeedanceAspectRatio | 'adaptive';
   taskType?: 'reference' | 'edit';
   resolution?: SeedanceResolution; // default "480p"
@@ -1970,6 +1970,9 @@ export async function submitSeedance(credId: number, input: {
       'x-sub-package-id': 'subscription_pro_monthly',
     }),
     validateStatus: () => true,
+  }).catch(() => {
+    // A lost submit response is not evidence that the provider did no work.
+    throw new Error('PICSART_SEEDANCE25_POST_SUBMIT_FAILED ambiguous transport failure');
   });
   const id = r.data?.response?.id;
   // A gateway failure or successful response without a usable job ID may
@@ -2037,7 +2040,7 @@ export async function generateSeedance(input: {
   video?: { buffer: Buffer; name?: string; mime?: string };
   videos?: Array<{ buffer: Buffer; name?: string; mime?: string; duration: number }>;
   audios?: Array<{ buffer: Buffer; name?: string; mime?: string; duration: number }>;
-  duration: number; // 15 | 30
+  duration: number; // 12 | 15 | 30
   ratio: SeedanceAspectRatio;
   resolution?: SeedanceResolution; // default "480p"
   generateAudio?: boolean;

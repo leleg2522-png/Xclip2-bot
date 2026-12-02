@@ -11,6 +11,7 @@ import { BUDGET_VIDEO_MODELS, isBudgetVideoModel } from '../src/budget-video-api
 import { GENJUTSU_PRICES } from '../src/genjutsu';
 import { NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel } from '../src/newtake-video';
 import { filterModelRows, modelControlKeyForCallback } from '../src/model-availability';
+import { SEEDANCE12 } from '../src/seedance12';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
@@ -22,6 +23,7 @@ const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s)
 assert.equal(functions.match(/function /g)?.length, functionNames.length);
 const disabledModelKeys = new Set<string>();
 const context = vm.createContext({
+  SEEDANCE12,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
   filterModelRows, modelControlKeyForCallback,
@@ -29,6 +31,7 @@ const context = vm.createContext({
   SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
   MODEL_PRICES: {
     vgenv_h3: 4000,
+    seedance25_12: SEEDANCE12.price,
     seedance25_p2: 20000, picsart_seedance_25_flash: 6000,
     seedance25_p3_i2v_15: 5500, seedance25_p3_i2v: 20000, posbot_seedance25: 20000,
   },
@@ -44,6 +47,16 @@ vm.runInContext(ts.transpileModule(functions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText, context);
 const modelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
+assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance12')", context), 'seedance12');
+assert.equal(vm.runInContext("generationDraftKindForContinuation('s12_done:token')", context), 'seedance12');
+assert.equal(vm.runInContext("isGenerationEntryCallback('mode_seedance12')", context), true);
+assert.equal(videoFamilyForCallback('mode_seedance12'), 'seedance');
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance12').text,
+  /12 detik · 480p · 1–10 gambar · Rp4\.499/);
+disabledModelKeys.add('video_seedance25_12');
+assert(!JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)))
+  .flat().some((b: any) => b.callback_data === 'mode_seedance12'));
+disabledModelKeys.delete('video_seedance25_12');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_ntvideo_standard').text,
   /Seedance 2\.5 Biasa · 30 detik · 480p · Rp23\.000/);
 disabledModelKeys.add('video_seedance25_standard_30');
@@ -84,6 +97,7 @@ assert(!modelRows.flat().some((b: any) => b.callback_data === 'mode_seedance25_f
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjutsu').text, /15s Rp4\.500 · 30s Rp8\.000/);
 const main = JSON.parse(JSON.stringify(vm.runInContext('mainMenuKeyboard().reply_markup.inline_keyboard', context)));
 const expected = [
+  'mode_seedance12',
   'mode_ntvideo', 'mode_ntvideo_magi', 'mode_ntvideo_standard',
   'mode_genjutsu',
   'mode_bvideo_vela', 'mode_bvideo_muse', 'mode_bvideo_deapi_ltx', 'mode_bvideo_deapi_h3',
@@ -138,7 +152,7 @@ for (const family of VIDEO_FAMILIES) {
   assert.equal(vm.runInContext(`isGenerationEntryCallback(${JSON.stringify(callback)})`, context), false);
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
-assert.deepEqual(counts, { kling: 11, seedance: 12, magi: 1, genjutsu: 1, veo: 3, wan: 2, minimax: 4, xclip: 1,
+assert.deepEqual(counts, { kling: 11, seedance: 13, magi: 1, genjutsu: 1, veo: 3, wan: 2, minimax: 4, xclip: 1,
   gemini: 3, ltx: 3, grok: 1, pixverse: 1, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);

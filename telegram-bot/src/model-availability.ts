@@ -16,6 +16,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_seedance2_fast', label: 'Seedance 2.0 Fast', group: 'Video', callbacks: ['mode_pi2v_seedance_2_fast'] },
   { key: 'video_seedance2', label: 'Seedance 2.0', group: 'Video', callbacks: ['mode_pi2v_seedance_2'] },
   { key: 'video_seedance25_oneover', label: 'Seedance 2.5', group: 'Video', callbacks: ['mode_oneover_seedance25'] },
+  { key: 'video_seedance25_12', label: 'Seedance 2.5 · 12 detik · 480p', group: 'Video', callbacks: ['mode_seedance12'] },
   { key: 'video_seedance25_flash', label: 'Seedance 2.5 Flash', group: 'Video', callbacks: ['mode_seedance25_flash', 'mode_seedance25_flash_edanbot'] },
   { key: 'video_seedance25_flash_30', label: 'Seedance 2.5 Flash 30 detik', group: 'Video', callbacks: ['mode_ntvideo'] },
   { key: 'video_seedance25_standard_30', label: 'Seedance 2.5 Biasa 30 detik', group: 'Video', callbacks: ['mode_ntvideo_standard'] },

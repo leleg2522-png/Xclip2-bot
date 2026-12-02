@@ -4,6 +4,7 @@
   "description": "Telegram bot for video generation, including Kling Motion Control via Picsart",
   "main": "dist/index.js",
   "scripts": {
+    "test:seedance12": "tsx tests/seedance12.test.ts",
     "test:newtake-video": "tsx tests/newtake-video.test.ts",
     "test:newtake-magi": "tsx tests/newtake-magi.test.ts",
     "test:newtake-standard": "tsx tests/newtake-standard.test.ts",

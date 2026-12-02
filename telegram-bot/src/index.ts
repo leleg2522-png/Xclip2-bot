@@ -2,6 +2,9 @@ import { generateVivareelWan as generateVivareelWanFromPool, wanOutputDuration, 
 import { VivareelKeyPool } from './vivareel-key-pool';
 import { registerVivareelAdmin } from './vivareel-admin';
 import { generationErrorMessage } from './generation-errors';
+import { SEEDANCE12, executeSeedance12Order, seedance12Request, validateSeedance12Output } from './seedance12';
+import { createSeedance12Bot, type Seedance12Mode, type Seedance12Draft } from './seedance12-bot';
+import { normalizeSeedance12Reference } from './seedance12-media';
 import { FLORA_SEEDANCE2_MAX_IMAGES, validateFloraSeedance2Mentions } from './flora-seedance2-references';
 import { SEEDANCE_IMAGE_LABEL_HELP, seedanceImageLabels, validateSeedanceImageMentions } from './seedance-reference-labels';
 import { createSeedanceAudioHandler, supportsSeedance2Audio, SEEDANCE2_AUDIO_HELP,
@@ -318,6 +321,7 @@ const MODEL_PRICES = {
   kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Picsart Motion Control)
   kling_p2: 4000,      // Kling MC V3 PRO P2 (Picsart Motion Control)
   seedance25_p2: 20000, // Seedance 2.5 P2, 30 seconds, mandatory 1080p finishing.
+  seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v_15: 5500, // Seedance 2.5 P3 I2V, 15 seconds.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
@@ -1869,6 +1873,7 @@ picsart.initPicsart(db, (msg: string) => {
 // ─── Session state ────────────────────────────────────────────────────────────
 
 type Mode =
+  | Seedance12Mode
   | NewtakeVideoMode
   | VgenvMode
   | 'genjutsu'
@@ -1974,6 +1979,7 @@ type Mode =
   | 'topup_wait_custom';
 
 type GenerationDraftKind =
+  | 'seedance12'
   | 'newtake_video'
   | 'vgenv'
   | 'genjutsu'
@@ -2030,6 +2036,7 @@ interface Session {
   // durasi sebelum mode berubah menjadi *_wait_*. Satu user hanya boleh
   // mengisi satu draft agar media/prompt tidak bisa tertukar.
   generationDraft?: boolean;
+  seedance12Draft?: Seedance12Draft;
   generationDraftKind?: GenerationDraftKind;
   dbUserId?: number;
   dbUsername?: string;
@@ -2273,11 +2280,13 @@ function setSession(userId: number, data: Partial<Session>) {
     ...data,
     ...(generationCompleted ? { generationDraft: false, generationDraftKind: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('vgenv_') ? { vgenvDraft: undefined } : {}),
+    ...(data.mode && !data.mode.startsWith('s12_') ? { seedance12Draft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('ntvideo_') ? { newtakeDraft: undefined } : {}),
   });
 }
 
 const GENERATION_DRAFT_MODES = new Set<Mode>([
+  's12_ratio', 's12_images', 's12_prompt',
   'ntvideo_ratio', 'ntvideo_images', 'ntvideo_prompt',
   'vgenv_ratio', 'vgenv_image', 'vgenv_prompt',
   'genjutsu',
@@ -2346,6 +2355,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_flora_seedance_2_5_480: 'flora_seedance_2_5_480',
     mode_oneover_seedance25: 'oneover',
     mode_seedance25_flash: 'seedance25_flash',
+    mode_seedance12: 'seedance12',
     mode_seedance25_flash_edanbot: 'seedance25_flash',
     mode_genjutsu: 'genjutsu',
     mode_seedance25_p2: 'seedance25_p2',
@@ -2374,6 +2384,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
 }
 
 function generationDraftKindForContinuation(data: string): GenerationDraftKind | undefined {
+  if (data.startsWith('s12_')) return 'seedance12';
   if (data.startsWith('ntvideo_')) return 'newtake_video';
   if (data.startsWith('vgenv_')) return 'vgenv';
   if (data.startsWith('genjutsu_')) return 'genjutsu';
@@ -2967,6 +2978,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('🌊 Seedance 2.0 Fast 1080p', 'mode_pi2v_seedance_2_fast')],
     [Markup.button.callback('🌊 Seedance 2.0 1080p', 'mode_pi2v_seedance_2')],
     [Markup.button.callback('🌊 Seedance 2.5 • Teks / Gambar / Video / Audio', 'mode_oneover_seedance25')],
+    [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
     [Markup.button.callback(`${newtakeModel('standard').label} · 30 detik · 480p · ${formatRupiah(newtakeModel('standard').price)}`, 'mode_ntvideo_standard')],
@@ -3600,6 +3612,7 @@ function hargaText(
     line('video_seedance2_fast', `Seedance 2.0 Fast 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2_fast'))}`),
     line('video_seedance2', `Seedance 2.0 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2'))}`),
     line('video_seedance25_oneover', `Seedance 2.5 Teks / Gambar / Video / Audio (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}`),
+    line('video_seedance25_12', `${SEEDANCE12.label} (480p, 1–10 gambar) — ${formatRupiah(MODEL_PRICES.seedance25_12)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
     line('video_seedance25_standard_30', `${newtakeModel('standard').label} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(newtakeModel('standard').price)}`),
@@ -4031,6 +4044,66 @@ const vgenvRecovery = new VgenvRecovery({
   settled: job => { if (vgenvLocalJobs.delete(job.request_key)) releaseGenerating(job.user_id); },
   error: (code, key) => console.error(`[vgenv] ${code} request=${key}`),
 });
+const seedance12Bot = createSeedance12Bot({
+  session: getSession, set: setSession,
+  download: async fileId => {
+    const link = await retryTelegramFileRead<{ href: string }>(() => bot.telegram.getFileLink(fileId));
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer', timeout: 60000, maxContentLength: SEEDANCE12.maxImageBytes,
+    });
+    const buffer = Buffer.from(response.data);
+    if (!buffer.length || buffer.length > SEEDANCE12.maxImageBytes) throw Error('SEEDANCE12_IMAGE_SIZE');
+    return normalizeSeedance12Reference({ buffer, name: 'reference.jpg', mime: 'image/jpeg' });
+  },
+  run: async (ctx, dbUserId, input, statusId) => {
+    const chatId = ctx.chat.id, userId = ctx.from.id, price = MODEL_PRICES.seedance25_12;
+    await executeSeedance12Order(input, {
+      charge: () => modelAvailability.isEnabled('video_seedance25_12')
+        ? beginCharge(dbUserId, price) : Promise.resolve({ ok: false, reason: 'error' }),
+      rejected: async reason => {
+        await bot.telegram.editMessageText(chatId, statusId, undefined, chargeFailMsg(reason, price)).catch(() => {});
+      },
+      generate: async () => {
+        await bot.telegram.editMessageText(chatId, statusId, undefined,
+          `${SEEDANCE12.label} · 480p · ${input.ratio}\nHarga ${formatRupiah(price)}. Hasil dikirim otomatis; gagal generate/kirim = saldo kembali.`).catch(() => {});
+        const result = await picsart.generateSeedance(seedance12Request(input, userId));
+        return result.url;
+      },
+      verify: async url => {
+        const response = await telegramHttp.get(url, {
+          responseType: 'arraybuffer', timeout: 180000, maxContentLength: 250 * 1024 * 1024,
+        });
+        validateSeedance12Output(await inspectFloraUpscaleVideo(Buffer.from(response.data)), input.ratio);
+      },
+      deliver: async url => {
+        const sent = await sendResult(chatId, url,
+          `${SEEDANCE12.label} · 480p · ${input.ratio}\n${input.images.length} gambar referensi · ${formatRupiah(price)}\n\n/menu untuk buat lagi`, true);
+        if (sent) {
+          markGenSuccess(userId);
+          await bot.telegram.deleteMessage(chatId, statusId).catch(() => {});
+        }
+        return sent;
+      },
+      refund: async () => { await addSaldo(dbUserId, price); },
+      refunded: async () => {
+        await bot.telegram.sendMessage(chatId, `Saldo ${formatRupiah(price)} dikembalikan penuh.`).catch(() => {});
+      },
+      failed: async () => {
+        console.error('[seedance12] Generation, output verification or delivery failed; no replay');
+        await bot.telegram.editMessageText(chatId, statusId, undefined,
+          'Video 12 detik tidak berhasil dibuat atau dikirim. Saldo dikembalikan penuh. /menu untuk kembali.').catch(() => {});
+      },
+      release: () => releaseGenerating(dbUserId),
+    });
+  },
+  error: () => {
+    console.error('[seedance12] Preparation or refund failed; inspect account before retrying');
+    const owner = process.env.PICSART_OWNER_CHAT_ID;
+    if (owner) void bot.telegram.sendMessage(owner,
+      'Paket Seedance 12 detik gagal diselesaikan. Periksa status refund; jangan ulangi job provider otomatis.').catch(() => {});
+  },
+});
+
 const budgetVideoBot = createBudgetVideoBot({
   session: getSession, set: setSession,
   download: async (ctx, fileId) => {
@@ -4158,6 +4231,13 @@ bot.use(async (ctx, next) => {
     || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
   if (!await requireLogin(ctx)) return;
   return budgetVideoBot.message(ctx);
+});
+
+bot.use(async (ctx, next) => {
+  if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('s12_')
+    || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
+  if (!await requireLogin(ctx)) return;
+  return seedance12Bot.message(ctx);
 });
 
 const seedance25P2Bot = createSeedance25P2Bot({
@@ -5380,6 +5460,9 @@ bot.on('callback_query', async (ctx) => {
 
   if (data.startsWith('mode_bvideo_') || data.startsWith('bvideo_')) {
     return budgetVideoBot.callback(ctx, data);
+  }
+  if (data === 'mode_seedance12' || data.startsWith('s12_')) {
+    return seedance12Bot.callback(ctx, data);
   }
   if (data === 'mode_vgenv_h3' || data.startsWith('vgenv_')) {
     return vgenvBot.callback(ctx, data);
