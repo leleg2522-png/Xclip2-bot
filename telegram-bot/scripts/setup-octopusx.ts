@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { OctopusxStore } from '../src/octopusx-store';
 import { OctopusxClient, OctopusxError } from '../src/octopusx';
+import { parseOctopusxKeys } from '../src/octopusx-key-pool';
 
 async function main() {
   if (!process.argv.includes('--apply') || !process.env.RAILWAY_DATABASE_URL) throw Error('EXPLICIT_TARGET_REQUIRED');
@@ -16,29 +17,29 @@ async function main() {
       await client.query('SELECT pg_advisory_xact_lock(807240018)');
       const target = await client.query("SELECT to_regclass('public.users') IS NOT NULL AS bot");
       if (!target.rows[0].bot) throw Error('UNEXPECTED_TARGET');
-      // Schema only: keys stay in environment, job data is written by the Railway runtime.
-      await new OctopusxStore(client as any, undefined).ensureSchema();
+      // Schema only: never encrypt production keys with Replit's different session secret.
+      const schemaStore = new OctopusxStore(client as any, undefined);
+      await schemaStore.ensureSchema();
+      const stats = await schemaStore.keys.stats();
       await client.query('COMMIT');
       console.log(JSON.stringify({ target: 'Railway bot database', apiMode: 'key_pool',
-        configuredKeys: store.keys.hashes().length, balanceVerified: false,
-        credentialStorage: 'environment_only',
+        storedDatabaseKeys: stats.stored, awaitingImport: stats.awaiting_import, balanceVerified: false,
+        credentialStorage: 'encrypted_database', schemaOnly: true,
         tables: ['octopusx_key_pool', 'octopusx_video_jobs', 'octopusx_video_references'],
         generationSubmitted: false, customerBalancesChanged: false }));
     } catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error; }
     finally { client.release(); }
     if (process.argv.includes('--verify')) {
-      // Read-only provider requests; authentication does not prove wallet funds.
-      for (const row of await store.keys.list()) {
+      // Verify environment bootstrap candidates without writing encrypted keys from this machine.
+      const keys = parseOctopusxKeys(process.env.OCTOPUSX_API_KEY, process.env.OCTOPUSX_API_KEYS_JSON);
+      for (const [index, key] of keys.entries()) {
         try {
-          const entry = await store.keys.entry(Number(row.id));
-          await new OctopusxClient(entry.key).check();
-          console.log(JSON.stringify({ id: row.id, authentication: 'valid', modelVisible: true, balanceVerified: false }));
+          await new OctopusxClient(key).check();
+          console.log(JSON.stringify({ bootstrapCandidate: index + 1, authentication: 'valid',
+            modelVisible: true, balanceVerified: false, databaseKeyImported: false }));
         } catch (error) {
-          if (error instanceof OctopusxError && ['invalid', 'low_credit', 'cooldown'].includes(error.kind)) {
-            const entry = await store.keys.entry(Number(row.id));
-            await store.keys.mark(entry.hash, error.kind as 'invalid' | 'low_credit' | 'cooldown');
-          }
-          console.log(JSON.stringify({ id: row.id, authentication: 'unverified', credentialsWithheld: true }));
+          console.log(JSON.stringify({ bootstrapCandidate: index + 1, authentication: 'unverified',
+            category: error instanceof OctopusxError ? error.kind : 'unavailable', credentialsWithheld: true }));
         }
       }
     }

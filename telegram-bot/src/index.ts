@@ -245,7 +245,7 @@ let newtakeVideoStore: NewtakeVideoStore | undefined;
 try { newtakeVideoStore = new NewtakeVideoStore(db, process.env.SESSION_SECRET); } catch {}
 let newtakeVideoReady = false;
 const newtakeLocalJobs = new Set<string>();
-// API keys stay in Secrets; the pool stores only fingerprints/health, with no extra secret.
+// DB-backed API key pool; encryption reuses Railway's existing SESSION_SECRET.
 const octopusxStore = new OctopusxStore(db, process.env.SESSION_SECRET);
 let octopusxReady = false;
 const octopusxLocalJobs = new Set<string>();
@@ -3916,7 +3916,7 @@ const newtakeVideoBot = createNewtakeVideoBot({
   available: async model => {
     if (model !== 'standard') return newtakeVideoReady;
     try {
-      return octopusxReady && hasPublicMediaHost() && octopusxStore.configured()
+      return octopusxReady && hasPublicMediaHost() && await octopusxStore.configured()
         && await octopusxStore.keys.availableCount() > 0;
     } catch { return false; }
   },
@@ -3940,7 +3940,7 @@ const newtakeVideoBot = createNewtakeVideoBot({
     if (!(useOctopusx ? octopusxReady && hasPublicMediaHost() : newtakeVideoReady) || !orderStore) {
       return ctx.reply('Model belum siap. Saldo tidak dipotong.');
     }
-    if (useOctopusx && (!octopusxStore.configured() || !await octopusxStore.keys.availableCount())) {
+    if (useOctopusx && (!await octopusxStore.configured() || !await octopusxStore.keys.availableCount())) {
       return ctx.reply('Model belum tersedia atau kuota habis. Saldo tidak dipotong.');
     }
     if ((generating.get(userId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
@@ -15500,6 +15500,10 @@ app.listen(PORT, () => {
   }
   try {
     await octopusxStore.ensureSchema();
+    try { await octopusxStore.keys.sync(); }
+    catch {
+      console.warn('Optional OctopusX environment import failed; existing DB keys remain available; details withheld');
+    }
     await octopusxStore.verifyConfiguration();
     const active = await octopusxStore.active();
     for (const job of active) {

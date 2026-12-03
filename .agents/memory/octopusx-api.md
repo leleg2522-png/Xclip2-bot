@@ -33,10 +33,22 @@ Replit and Railway. Preserve job persistence and idempotent saldo/refund safegua
 asked whether the pool had been made and explicitly selected “Buat pool API key”.
 The correction concerns extra setup complexity, not removal of pooled keys.
 
-**How to apply:** Keep the pool simple: credentials in existing environment
-configuration, safe persistent key health/selection metadata, and no additional
-encryption form. Rotate only after explicit pre-acceptance rejection; accepted
-or ambiguous paid jobs must never fail over to a new submission.
+The pool must store **actual API keys in Railway's database**, encrypted, and
+let the user add keys through admin commands in the bot without restarting.
+An environment-only pool or a database containing only fingerprints/status is
+not what the user requested.
+
+**Why:** The user clarified: “maksud gw buat pool key nya di db agar gw mudah
+masukin lewat bot”. Earlier attempts incorrectly substituted environment
+configuration for database-backed credential entry.
+
+**How to apply:** Reuse the existing Railway bot secret for encryption; do not
+ask for a new encryption secret. Let private bot admin commands add and manage
+stored keys immediately. Optional environment import is only a bootstrap, not
+the required way to add keys. From Replit, prepare schema only rather than
+encrypt production credentials with a possibly different local session secret.
+Rotate only after explicit pre-acceptance rejection; accepted or ambiguous paid
+jobs must never fail over to a new submission.
 
 ## Contracts and billing
 

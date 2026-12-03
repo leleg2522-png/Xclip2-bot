@@ -5,6 +5,7 @@ import { OctopusxStore, type OctopusxJob } from '../src/octopusx-store';
 import { OctopusxWorker } from '../src/octopusx-worker';
 import { OctopusxError } from '../src/octopusx';
 import { octopusxKeyHash } from '../src/octopusx-key-pool';
+import { registerOctopusxAdmin } from '../src/octopusx-admin';
 import type { NewtakeVideoInput } from '../src/newtake-video';
 
 const input: NewtakeVideoInput = { model: 'standard', prompt: 'A lighthouse at dusk.', ratio: '16:9', images: [] };
@@ -75,8 +76,9 @@ async function main() {
     const tables = (await db.query("SELECT tablename FROM pg_tables WHERE schemaname=current_schema()")).rows.map(row => row.tablename);
     assert.ok(tables.includes('octopusx_key_pool'), 'Real pool metadata is persisted');
     const poolRow = (await db.query('SELECT * FROM octopusx_key_pool LIMIT 1')).rows[0];
-    assert.ok(!JSON.stringify(poolRow).includes(apiKey), 'Pool stores no API key value');
-    assert.ok(!('key_cipher' in poolRow) && !('api_key' in poolRow));
+    assert.ok(!JSON.stringify(poolRow).includes(apiKey), 'Pool never stores plaintext API keys');
+    assert.ok(poolRow.key_cipher.startsWith('v1.') && !('api_key' in poolRow));
+    assert.equal(store.crypto.decrypt(poolRow.key_cipher), apiKey, 'The actual key is recoverable from encrypted DB storage');
     assert.equal(await store.keys.sync(), 0, 'Re-sync does not duplicate configured keys');
 
     await reset();
@@ -251,16 +253,44 @@ async function main() {
     apiKey = 'test-api-key-replaced';
     await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
     await worker().tick();
-    assert.equal((await store.get(changedKeyId))!.stage, 'refunded');
+    assert.equal((await store.get(changedKeyId))!.stage, 'polling');
     assert.equal((await store.get(changedKeyId))!.provider_id, originalTask);
-    assert.equal(await saldo(), 100000);
-    assert.equal(submits, 1, 'Changing the configured key cannot resubmit an accepted job');
-    await worker().tick();
-    assert.equal(submits, 1);
+    assert.equal(await saldo(), 82000);
+    assert.equal(submits, 1, 'Changing environment keys cannot resubmit an accepted job');
     apiKey = '';
-    assert.equal(store.configured(), false);
+    assert.equal(await store.configured(), true, 'Database keys work without environment credentials');
+    const dbOnly = new OctopusxStore(db, 'test-only-session-secret-at-least-32-chars', () => '');
+    await dbOnly.verifyConfiguration();
+    assert.equal(await dbOnly.credential((await store.get(changedKeyId))!), 'test-api-key-first');
+    behavior = 'complete';
+    await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
+    await worker().tick();
+    assert.equal((await store.get(changedKeyId))!.stage, 'delivered');
+    assert.equal(delivered, 1);
+    assert.equal(submits, 1);
+    await db.query('DELETE FROM octopusx_key_pool');
+    assert.equal(await store.configured(), false);
+    await store.verifyConfiguration(); // Empty pool must not prevent bot startup or adding the first key.
     await assert.rejects(store.create(randomUUID(), 1, 42, input));
-    assert.equal(await saldo(), 100000, 'Missing key fails before charging');
+    assert.equal(await saldo(), 82000, 'Missing DB key fails before charging');
+    const commands = new Map<string, (ctx: any) => Promise<any>>();
+    registerOctopusxAdmin({ command: (name: string, fn: any) => { commands.set(name, fn); } } as any, store, async () => true);
+    let commandDeleted = false;
+    await commands.get('addoctopuskey')!({
+      chat: { type: 'private' }, message: { text: '/addoctopuskey test-key-added-via-bot' },
+      deleteMessage: async () => { commandDeleted = true; },
+      reply: async (text: string) => { assert.ok(!text.includes('test-key-added-via-bot')); },
+    });
+    assert.equal(commandDeleted, true);
+    assert.equal(await store.configured(), true, 'Admin-added DB key is usable immediately without restart');
+    assert.equal(await dbOnly.credential(), 'test-key-added-via-bot', 'A separate runtime sees the database key immediately');
+    const addedOrder = randomUUID();
+    await store.create(addedOrder, 1, 42, input);
+    await worker().tick();
+    assert.equal((await store.get(addedOrder))!.stage, 'delivered');
+    assert.equal(submittedKeys.at(-1), 'test-key-added-via-bot', 'Bot-added key reaches the real worker without any environment key');
+    const wrongSecret = new OctopusxStore(db, 'wrong-session-secret-at-least-32-chars', () => '');
+    await assert.rejects(wrongSecret.verifyConfiguration(), /DECRYPT_FAILED/);
 
     await reset();
     const refsId = randomUUID();

@@ -1,4 +1,4 @@
-# Seedance 2.5 reguler — pool API key OctopusX sederhana
+# Seedance 2.5 reguler — pool key database dengan pengelolaan lewat bot
 
 Mengganti **order baru** dari tombol `Seedance 2.5 Biasa` yang sebelumnya menuju Newtake.
 Paket: **Rp18.000 / 30 detik / 480p / audio**, teks atau maksimum **10 gambar referensi**.
@@ -12,23 +12,27 @@ Nama provider hanya untuk admin/log, bukan menu atau hasil pelanggan.
 ## Konfigurasi Railway
 
 - `RAILWAY_DATABASE_URL`: database bot yang sudah ada. Jangan mengganti database.
-- `OCTOPUSX_API_KEY`: key yang sudah ada otomatis menjadi anggota pool.
-  Untuk beberapa key, isi **satu key per baris** pada variabel yang sama.
-  Opsional: key tambahan dapat dimasukkan sebagai array `OCTOPUSX_API_KEYS_JSON`.
-  Tidak perlu secret enkripsi baru atau impor key melalui Telegram.
+- **API key disimpan di database dan ditambah lewat bot**, bukan wajib di environment.
+  Gunakan `/addoctopuskey` dalam chat pribadi admin. Perubahan langsung dapat dipakai,
+  tanpa restart Railway.
+- Opsional `OCTOPUSX_API_KEY` / `OCTOPUSX_API_KEYS_JSON`: hanya untuk impor otomatis
+  key lama saat startup Railway. Setelah tersimpan di DB, key tidak bergantung
+  pada variabel ini. Duplikat tidak mengaktifkan ulang key yang dinonaktifkan/low_credit.
 - `SESSION_SECRET`: tetap gunakan milik bot yang sudah ada, tanpa diubah.
-  Ini hanya melindungi data order/gambar di database, bukan untuk menyimpan API key.
+  Ini mengenkripsi API key dan data order/gambar di database.
   Persiapan schema dari Replit tidak menulis data terenkripsi atau memerlukan
   kesamaan SESSION_SECRET Replit dengan Railway.
 - Domain publik HTTPS Railway (`RAILWAY_PUBLIC_DOMAIN` otomatis) atau
   `PUBLIC_BASE_URL` yang mengarah ke server bot. Referensi gambar memerlukan domain ini.
 
-Nilai rahasia tidak boleh ditempel di Telegram, kode, log, atau dokumentasi.
+Jangan kirim key ke grup atau percakapan Agent. Impor melalui bot hanya di chat
+pribadi admin. Pesan berisi key harus berhasil dihapus **sebelum** disimpan;
+jika penghapusan gagal, impor dibatalkan. Respons/status tidak menampilkan key.
 Tidak perlu mengubah `MAGE_API_KEY`, pool Newtake, Flash, atau MAGI.
 
 ## Persiapan database — tidak menjalankan bot
 
-Jalankan dari folder `telegram-bot`; pool otomatis membaca key dari environment:
+Jalankan dari folder `telegram-bot`:
 
 ```sh
 pnpm install --ignore-workspace --frozen-lockfile
@@ -36,12 +40,21 @@ pnpm run setup:octopusx -- --apply --verify
 ```
 
 Persiapan memakai transaksi dan advisory lock. `octopusx_key_pool` menyimpan
-**fingerprint, status, dan waktu pemakaian saja**, bukan nilai API key.
+**nilai key terenkripsi**, fingerprint, status, serta waktu pemakaian.
 `octopusx_video_jobs` dan `octopusx_video_references` menyimpan order/gambar
-untuk pemulihan dan pengaman saldo. API key tetap di environment.
+untuk pemulihan dan pengaman saldo.
 Tidak mengubah saldo, transaksi pelanggan, atau pool lama.
-`--verify` hanya memanggil katalog model: memastikan autentikasi dan keberadaan
-Seedance 2.5, **bukan** saldo akun atau keberhasilan generate.
+Persiapan dari Replit **hanya mengubah schema**: menambahkan kolom `key_cipher`
+untuk pool lama yang sebelumnya hanya menyimpan metadata, tanpa mengimpor
+credential menggunakan SESSION_SECRET Replit yang bisa berbeda dari Railway.
+Row metadata lama belum dapat dipakai sampai key diimpor.
+Bot versi baru mengimpor key environment yang tersedia menggunakan SESSION_SECRET
+Railway, atau admin memasukkannya lewat `/addoctopuskey`.
+Pool kosong tidak menggagalkan startup; menambah key pertama tidak butuh restart.
+
+`--verify` hanya memanggil katalog model untuk calon key environment: memastikan
+autentikasi dan keberadaan Seedance 2.5, **bukan** saldo atau keberhasilan generate.
+Pemeriksaan ini tidak mengimpor key ke DB dari Replit.
 
 Kode perlu dirilis melalui proses Railway yang biasa setelah konfigurasi siap.
 **Jangan menjalankan `npm start` di Replit:** bot produksi sudah berjalan di Railway.
@@ -53,6 +66,7 @@ Hanya admin, hanya chat pribadi:
 
 | Perintah | Fungsi |
 | --- | --- |
+| `/addoctopuskey` diikuti key | Simpan satu/beberapa key terenkripsi; satu key per baris dalam pesan yang sama |
 | `/octopuspool` | Jumlah key, ID, status, serta key siap pakai; tanpa menampilkan key |
 | `/cekoctopus ID` | Cek autentikasi/model satu key, tanpa generate |
 | `/nonaktifoctopuskey ID` | Nonaktifkan key untuk order baru |
@@ -65,7 +79,8 @@ tanpa memotong saldo pelanggan lagi. Key bermasalah dilewati sampai dipulihkan a
 Jika semua key tidak tersedia, pelanggan mendapat refund penuh.
 Key valid belum tentu punya dana cukup; cek autentikasi tidak mereset low_credit.
 Key nonaktif tetap dipakai untuk polling task lamanya, bukan submit baru.
-Jangan hapus key dari environment selama masih ada task diterima yang memakai key itu.
+Menghapus key environment tidak menghilangkan key DB atau memutus pemulihan task.
+Jangan menghapus credential langsung dari DB saat ada task yang memakainya.
 
 ## Penagihan dan pencegahan submit ganda
 

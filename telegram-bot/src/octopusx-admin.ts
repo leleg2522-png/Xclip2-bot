@@ -1,23 +1,41 @@
 import type { Telegraf } from 'telegraf';
 import { OctopusxClient } from './octopusx';
 import { OctopusxStore } from './octopusx-store';
+import { parseOctopusxKeys } from './octopusx-key-pool';
 
 export function registerOctopusxAdmin(bot: Telegraf<any>, store: OctopusxStore,
   requireAdmin: (ctx: any) => Promise<boolean>) {
   async function allowed(ctx: any) {
     if (!await requireAdmin(ctx)) return false;
-    if (ctx.chat?.type !== 'private') { await ctx.reply('Gunakan chat pribadi bot. Jangan kirim key di Telegram.'); return false; }
+    if (ctx.chat?.type !== 'private') { await ctx.reply('Kelola key hanya lewat chat pribadi bot. Jangan kirim key di grup.'); return false; }
     return true;
   }
+  bot.command('addoctopuskey', async (ctx: any) => {
+    const raw = ctx.message?.text?.replace(/^\/\w+(?:@\w+)?(?:\s+|$)/, '').trim() ?? '';
+    // Delete potential credentials even when the sender/group is not allowed.
+    if (raw) {
+      try { await ctx.deleteMessage(); }
+      catch { return ctx.reply('Pesan belum bisa dihapus, jadi key tidak disimpan. Hapus pesan tersebut dan gunakan chat pribadi bot.'); }
+    }
+    if (!await allowed(ctx)) return;
+    if (!raw) return ctx.reply('Kirim /addoctopuskey diikuti API key dalam pesan yang sama. Untuk beberapa key, satu key per baris.\n' +
+      'Pesan berisi key akan dihapus sebelum penyimpanan. Hanya gunakan chat pribadi bot.');
+    try {
+      const keys = parseOctopusxKeys(raw);
+      if (!keys.length) throw Error('OCTOPUSX_KEYS_REQUIRED');
+      const added = await store.keys.addKeys(keys);
+      return ctx.reply(`${added} key disimpan terenkripsi di database; ${keys.length - added} sudah tersimpan.\n` +
+        'Langsung dapat dipakai tanpa restart. Gunakan /octopuspool untuk melihat ID dan status.');
+    } catch { return ctx.reply('Key belum berhasil disimpan. Periksa format dan database. Nilai key tidak ditampilkan.'); }
+  });
   bot.command('octopuspool', async (ctx: any) => {
     if (!await allowed(ctx)) return;
     try {
-      await store.keys.sync();
-      const rows = await store.keys.list(), available = await store.keys.availableCount();
-      return ctx.reply(`Pool OctopusX: ${rows.length} key · ${available} siap\n\n` +
-        rows.map(row => `ID ${row.id} · ${row.enabled ? 'aktif' : 'nonaktif'} · ${row.status} · ${row.active_jobs} job`).join('\n') +
-        '\n\nTambah key di OCTOPUSX_API_KEY, satu key per baris, lalu restart Railway. Tidak perlu secret enkripsi baru.\n' +
-        '/cekoctopus ID\n/nonaktifoctopuskey ID\n/restoreoctopuskey ID\nJangan kirim key di Telegram.');
+      const rows = await store.keys.list(), available = await store.keys.availableCount(), stats = await store.keys.stats();
+      return ctx.reply(`Pool OctopusX di database: ${stats.stored} key tersimpan · ${available} siap\n\n` +
+        rows.map(row => `ID ${row.id} · ${row.enabled ? 'aktif' : 'nonaktif'} · ${row.has_key ? row.status : 'belum diimpor'} · ${row.active_jobs} job`).join('\n') +
+        '\n\nMenampilkan maksimal 50 key. Tambah lewat /addoctopuskey di chat pribadi; langsung aktif tanpa restart.\n' +
+        '/cekoctopus ID\n/nonaktifoctopuskey ID\n/restoreoctopuskey ID');
     } catch { return ctx.reply('Pool belum dapat dibaca. Periksa konfigurasi key dan database; key tidak ditampilkan.'); }
   });
   bot.command('cekoctopus', async (ctx: any) => {
@@ -29,8 +47,8 @@ export function registerOctopusxAdmin(bot: Telegraf<any>, store: OctopusxStore,
       const entry = await store.keys.entry(id);
       await new OctopusxClient(entry.key).check();
       return ctx.reply(`Key ID ${id}: autentikasi valid dan Seedance 2.5 tersedia.\n` +
-        'Key tetap di Secrets. Cek ini tidak membuat video, membuktikan saldo cukup, atau mereset status low_credit.');
-    } catch { return ctx.reply('API belum dapat diverifikasi. Periksa OCTOPUSX_API_KEY di Railway; kredensial tidak ditampilkan.'); }
+        'Key diambil dari database terenkripsi. Cek ini tidak membuat video, membuktikan saldo cukup, atau mereset status low_credit.');
+    } catch { return ctx.reply('API belum dapat diverifikasi. Periksa ID dan key di pool; kredensial tidak ditampilkan.'); }
   });
   for (const command of ['nonaktifoctopuskey', 'restoreoctopuskey']) {
     bot.command(command, async (ctx: any) => {

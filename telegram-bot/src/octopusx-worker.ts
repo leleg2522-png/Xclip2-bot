@@ -54,7 +54,7 @@ export class OctopusxWorker {
         job = (await store.get(job.id))!;
       }
       const needsProvider = job.stage === 'preparing' || job.stage === 'polling' || job.stage === 'refunded';
-      const key = needsProvider ? store.credential(job) : '';
+      const key = needsProvider ? await store.credential(job) : '';
       const client = this.deps.client?.(key) ?? new OctopusxClient(key);
       if (job.stage === 'preparing') {
         try { await client.check(); }
