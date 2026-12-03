@@ -53,8 +53,10 @@ async function main() {
       status: async (_job, text) => { statuses.push(text); },
       refunded: async () => { refunds++; },
       success: async () => { events.push('success'); },
-      log: () => {},
+      log: value => { logs.push(value); if (failLogger) throw Error('logger unavailable'); },
     });
+    const logs: string[] = [];
+    let failLogger = false;
     const job: P2Job = {
       userId: 10, dbUserId: 1, chatId: 42, statusMsgId: 99, prompt: 'Move @1 with @10', ratio: '9:16',
       refs: Array.from({ length: 10 }, (_, i) => ({ kind: 'image' as const, fileId: `image-${i}`, size: 5, order: i + 1 })).reverse(),
@@ -67,6 +69,7 @@ async function main() {
       submits = sends = refunds = released = charges = 0;
       uploaded.length = events.length = statuses.length = 0;
       behavior = 'success'; settleCommitFails = false; submitGate = undefined;
+      logs.length = 0; failLogger = false;
     };
     await reset();
     await Promise.all([runner.run(job, 20000), runner.run(job, 20000)]);
@@ -84,6 +87,13 @@ async function main() {
       assert.equal(await saldo(), 100000, failure + ' must refund in full');
       assert.equal((await state()).stage, 'refunded');
       assert.equal(refunds, 1); assert.equal(released, 1);
+      const expected: Record<string, string> = { download: 'reference_download', quote: 'quote',
+        submit: 'submit', poll: 'poll', finish: 'finishing', delivery: 'delivery', 'delivery-throw': 'delivery' };
+      const entry = JSON.parse(logs[0].slice('P2 failed '.length));
+      assert.equal(entry.stage, expected[failure]);
+      assert.equal(entry.charged, true); assert.equal(entry.delivered, false);
+      assert.equal(entry.providerAccepted, ['poll', 'finish', 'delivery', 'delivery-throw'].includes(failure));
+      assert.match(entry.trace, /^[a-f0-9-]{36}$/);
       const previous = submits;
       await orders.recover(async () => { refunds++; });
       await runner.run(job, 20000);
@@ -129,6 +139,9 @@ async function main() {
       assert.equal(await saldo(), 100000); assert.equal(refunds, 1); assert.equal(submits, 0);
       if (stage === 'accepted') assert.equal((await state()).provider_id, 'original-accepted-id');
     }
+    await reset(); behavior = 'poll'; failLogger = true;
+    await runner.run(job, 20000);
+    assert.equal(await saldo(), 100000); assert.equal(refunds, 1); assert.equal(released, 1);
     await reset(); settleCommitFails = true;
     await runner.run(job, 20000);
     assert.equal(await saldo(), 80000); assert.equal(sends, 1);

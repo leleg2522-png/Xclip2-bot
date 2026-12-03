@@ -94,6 +94,7 @@ import { SEEDANCE25_P2 } from './seedance25-edan';
 import { MageSeedance25 } from './mage-seedance25';
 import { MageP2Orders } from './mage-p2-orders';
 import { MageP2Runner } from './mage-p2-runner';
+import { MageDiagnosticError } from './mage-p2-diagnostic';
 import { MageKeyPool } from './mage-key-pool';
 import { registerMageAdmin } from './mage-admin';
 import { consumeOctopusxImports, ensureOctopusxImportSchema } from './octopusx-key-import';
@@ -2774,8 +2775,12 @@ setInterval(async () => {
 
 // Mengembalikan true HANYA jika hasil benar-benar sampai ke user (inline / link).
 // Dipakai run* untuk memutuskan refund kalau pengiriman gagal.
-async function sendResult(chatId: number, outputUrl: string, caption: string, isVideo: boolean, forceDocument = false, preparedBuffer?: Buffer): Promise<boolean> {
+async function sendResult(chatId: number, outputUrl: string, caption: string, isVideo: boolean, forceDocument = false, preparedBuffer?: Buffer, onFailure?: (error: unknown) => void): Promise<boolean> {
   const TELEGRAM_MAX_BYTES = 48 * 1024 * 1024; // 48MB safe limit
+  const report = (error: unknown, legacyMessage: string) => {
+    if (!onFailure) console.log(legacyMessage);
+    else { try { onFailure(error); } catch {} }
+  };
 
   // Auto-detect type from URL extension if not forced
   const lowerUrl = outputUrl.toLowerCase().split('?')[0];
@@ -2796,7 +2801,7 @@ async function sendResult(chatId: number, outputUrl: string, caption: string, is
       buf = Buffer.from(res.data);
       console.log(`Downloaded result: ${(buf.length / 1024 / 1024).toFixed(1)} MB, isVideo: ${looksLikeVideo}`);
     } catch (e: any) {
-      console.log(`Download failed: ${e.message}`);
+      report(e, onFailure ? '' : `Download failed: ${e.message}`);
       downloadError = e;
     }
   }
@@ -2826,7 +2831,7 @@ async function sendResult(chatId: number, outputUrl: string, caption: string, is
         console.log(`Result sent via buffer (${sizeMB} MB)`);
         return true;
       } catch (e: any) {
-        console.log(`Buffer strategy failed: ${e.message}`);
+        report(e, onFailure ? '' : `Buffer strategy failed: ${e.message}`);
       }
     }
 
@@ -2838,7 +2843,7 @@ async function sendResult(chatId: number, outputUrl: string, caption: string, is
       console.log(`Result sent as document (${sizeMB} MB)`);
       return true;
     } catch (e: any) {
-      console.log(`Document strategy failed: ${e.message}`);
+      report(e, onFailure ? '' : `Document strategy failed: ${e.message}`);
     }
   }
 
@@ -2853,7 +2858,7 @@ async function sendResult(chatId: number, outputUrl: string, caption: string, is
     console.log(`Result delivered via self-hosted link (${sizeMB} MB)`);
     return true;
   } catch (e: any) {
-    console.log(`Self-hosted link failed: ${e.message}`);
+    report(e, onFailure ? '' : `Self-hosted link failed: ${e.message}`);
     await bot.telegram.sendMessage(chatId,
       `${generationErrorMessage(e, { stage: 'delivery' })}\n\n/menu untuk coba lagi`
     );
@@ -2861,25 +2866,29 @@ async function sendResult(chatId: number, outputUrl: string, caption: string, is
   }
 }
 
-async function pollForResult(taskId: string, userId: number, apiKey: string, pollPath?: string, maxAttempts = 60): Promise<string> {
+async function pollForResult(taskId: string, userId: number, apiKey: string, pollPath?: string, maxAttempts = 60, safeDiagnostics = false): Promise<string> {
   // Use poll_url from response if provided, otherwise construct from taskId
   const pollUrl = pollPath
     ? (pollPath.startsWith('http') ? pollPath : `https://api.renderful.ai${pollPath}`)
     : `${RENDERFUL_BASE}/generations/${taskId}`;
-  console.log(`[${userId}] Polling: ${pollUrl}`);
+  console.log(safeDiagnostics ? '[mage-p2] Finishing poll started; URL withheld' : `[${userId}] Polling: ${pollUrl}`);
   for (let i = 0; i < maxAttempts; i++) {
     await sleep(10_000);
     const res = await bytedanceUpscalerHttp.get(pollUrl, {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
     const { status, output, outputs, error } = res.data;
-    console.log(`[${userId}] Poll ${i + 1}: ${status}`);
+    if (!safeDiagnostics) console.log(`[${userId}] Poll ${i + 1}: ${status}`);
     if (status === 'completed') {
       const result = output ?? outputs?.[0];
       if (!result) throw new Error('Completed tapi tidak ada output');
       return extractOutputUrl(result);
     }
-    if (status === 'failed') throw new Error(error || 'Generation gagal');
+    if (status === 'failed') {
+      if (safeDiagnostics) throw new MageDiagnosticError('MAGE_1080_FINISH_FAILED',
+        { response: { status: 200, data: { status, error } } });
+      throw new Error(error || 'Generation gagal');
+    }
   }
   throw new Error('Timeout: proses terlalu lama (>10 menit)');
 }
@@ -2891,7 +2900,8 @@ async function upscaleGeneratedVideo(
   userId: number,
   chatId: number,
   statusMsgId: number,
-  statusText = '⏳ Video sedang diproses. Hasil akan dikirim otomatis.'
+  statusText = '⏳ Video sedang diproses. Hasil akan dikirim otomatis.',
+  diagnostic?: (error: unknown) => void,
 ): Promise<{ url: string; upscaled: boolean }> {
   await bot.telegram.editMessageText(chatId, statusMsgId, undefined, statusText).catch(() => {});
   return generateRenderful1080(sourceUrl, {
@@ -2917,10 +2927,11 @@ async function upscaleGeneratedVideo(
       });
       return { id: res.data?.id, pollUrl: res.data?.poll_url };
     },
-    poll: (key, taskId, pollUrl) => pollForResult(taskId, userId, key, pollUrl, 120),
+    poll: (key, taskId, pollUrl) => pollForResult(taskId, userId, key, pollUrl, 120, !!diagnostic),
     normalize: normalizeFlora1080,
     publish: bytes => publishMedia(bytes, true),
     log: event => console.log(`[${userId}] Final video finishing: ${event}`),
+    diagnostic,
   });
 }
 
@@ -4330,15 +4341,27 @@ const mageP2Runner = new MageP2Runner({
   finish: async (job, url) => {
     // Mage CDN requires its download headers. Publish our own bytes before
     // finishing; API credentials and Telegram-token URLs never reach Renderful.
-    const native = await publishMedia(await mageP2Client.download(url), true, undefined, true);
+    const bytes = await mageP2Client.download(url);
+    let native: string;
+    try { native = await publishMedia(bytes, true, undefined, true); }
+    catch (error) { throw new MageDiagnosticError('MAGE_RESULT_PUBLISH_FAILED', error); }
     try {
-      const result = await upscaleGeneratedVideo(native, job.userId, job.chatId, job.statusMsgId);
+      let failure: unknown;
+      const result = await upscaleGeneratedVideo(native, job.userId, job.chatId, job.statusMsgId,
+        undefined, error => { failure = new MageDiagnosticError('MAGE_1080_FINISH_FAILED', error); });
+      if (!result.upscaled) throw failure ?? new MageDiagnosticError('MAGE_1080_FINISH_FAILED');
       if (result.url !== native) await removePublishedMedia(native).catch(() => {});
       return result;
     } catch (error) { await removePublishedMedia(native).catch(() => {}); throw error; }
   },
-  deliver: (job, url) => sendResult(job.chatId, url,
-    `Seedance 2.5 P2 · ${job.ratio} · 30 detik · 1080p melalui upscale\n\n/menu untuk buat lagi`, true),
+  deliver: async (job, url) => {
+    let failure: unknown;
+    const delivered = await sendResult(job.chatId, url,
+      `Seedance 2.5 P2 · ${job.ratio} · 30 detik · 1080p melalui upscale\n\n/menu untuk buat lagi`,
+      true, false, undefined, error => { failure = new MageDiagnosticError('MAGE_DELIVERY_FAILED', error); });
+    if (!delivered && failure) throw failure;
+    return delivered;
+  },
   status: async (job, text) => {
     await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined, text).catch(() => {});
   },

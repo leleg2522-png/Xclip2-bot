@@ -10,6 +10,7 @@ export interface RenderfulUpscaleDependencies {
   poll(key: string, taskId: string, pollUrl?: string): Promise<string>;
   normalize(source: Buffer, output: Buffer): Promise<Buffer>;
   log(event: string): void;
+  diagnostic?(error: unknown): void;
 }
 
 function acceptedTask(error: any): boolean {
@@ -31,6 +32,7 @@ export async function generateRenderful1080(
 ): Promise<RenderfulUpscaleResult> {
   const original = { url: sourceUrl, upscaled: false };
   const skipped = new Set<string>();
+  const report = (error: unknown) => { try { deps.diagnostic?.(error); } catch {} };
   try {
     const source = await deps.download(sourceUrl);
     const facts = await deps.inspect(source);
@@ -45,6 +47,7 @@ export async function generateRenderful1080(
     for (let attempt = 0; attempt < 5; attempt++) {
       const key = await deps.key(skipped);
       if (!key) {
+        report(Error('RENDERFUL_POOL_EMPTY'));
         deps.log('renderful_pool_empty');
         return original;
       }
@@ -69,6 +72,7 @@ export async function generateRenderful1080(
         deps.log('renderful_upscale_completed');
         return { url, upscaled: true };
       } catch (error) {
+        report(error);
         const rejected = ['submit', 'poll'].includes(stage) && keyRejected(error);
         if (rejected) await deps.disable(key).catch(() => {});
         // Never replay an accepted or ambiguous paid job, even if auth is lost.
@@ -84,7 +88,8 @@ export async function generateRenderful1080(
         return original;
       }
     }
-  } catch {
+  } catch (error) {
+    report(error);
     deps.log('renderful_upscale_unavailable');
   }
   return original;

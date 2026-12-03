@@ -59,3 +59,17 @@ credential fixed after the submission marker; a disabled key must not make an
 accepted job switch keys or resubmit. Rotate only on explicit pre-submit
 credential/credit rejection, never to bypass moderation or recover an uncertain
 paid response.
+
+## Privacy while diagnosing failures
+
+Keep Mage P2 troubleshooting limited to safe operation stages, error categories
+and technical status codes. Never enable raw provider-response, request-config,
+prompt, credential or private-media-URL logging to obtain more detail.
+
+**Why:** The user approved “Tambahkan rincian error” specifically after the
+proposal to expose stages/categories/HTTP status without those private fields.
+The earlier all-purpose failure message concealed where the failure occurred.
+
+**How to apply:** Preserve useful status metadata at the boundary that catches
+an error, before discarding its sensitive details. Logging must never block
+refunds or authorize retrying an accepted or ambiguous paid generation.

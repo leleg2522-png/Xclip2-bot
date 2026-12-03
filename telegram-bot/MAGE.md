@@ -100,9 +100,27 @@ Recovery runs on startup and every 30 seconds. Refunds are idempotent and atomic
 
 ## Verification
 
+Mage P2 failures now log `P2 failed` with a random trace ID, exact operation
+stage, known acceptance/debit/delivery flags, allowlisted error/category,
+and HTTP/provider/network/database/Telegram codes when available.
+Example only (not an observed production failure):
+
+```text
+[mage-p2] P2 failed {"trace":"…","stage":"poll","charged":true,"delivered":false,"providerAccepted":true,"errorCode":"MAGE_UNAVAILABLE","category":"upstream_unavailable","httpStatus":503}
+```
+
+No API keys, raw provider messages/bodies, Axios configs, prompts, customer IDs
+or private/signed URLs are included. Mage wrappers retain sanitized metadata
+instead of the original error object. Finishing/delivery helpers forward safe
+diagnostics without changing their fallback/retry behavior; failure of the
+logger cannot interrupt a refund. Old generic logs cannot be reconstructed.
+New diagnostics require releasing the updated Railway bot; no paid test or
+automatic generation replay is part of this change.
+
 ```sh
 pnpm run build
 pnpm run test:mage-p2
+pnpm run test:mage-p2-diagnostic
 pnpm run test:mage-p2-pg
 pnpm run test:mage-pool
 ```

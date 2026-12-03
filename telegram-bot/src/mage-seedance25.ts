@@ -3,23 +3,24 @@ import { createHash } from 'node:crypto';
 import { validateSeedance25Prompt } from './seedance25-prompt';
 import { validateP2References, type P2Reference, type P2Ratio } from './seedance25-edan';
 import { validateSeedanceImageMentions } from './seedance-reference-labels';
+import { MageDiagnosticError } from './mage-p2-diagnostic';
 
 export const MAGE_P2_MAX_GEMS = 4635;
-export class MageKeyError extends Error {
+export class MageKeyError extends MageDiagnosticError {
   constructor(readonly kind: 'invalid' | 'low_credit' | 'cooldown' | 'unavailable',
-    readonly safeToRotate = false) { super(`MAGE_${kind.toUpperCase()}`); }
+    readonly safeToRotate = false, error?: unknown) { super(`MAGE_${kind.toUpperCase()}`, error); }
 }
 function apiFailure(error: any, preflight: boolean): MageKeyError {
   const status = error?.response?.status, body = error?.response?.data;
   // Never infer a rejection from an ambiguous 5xx, timeout or paid envelope.
   if (body?.status && ['in_progress', 'queued', 'completed'].includes(body.status)
-    || Number(body?.billing?.gems_charged) > 0 || body?.result) return new MageKeyError('unavailable');
+    || Number(body?.billing?.gems_charged) > 0 || body?.result) return new MageKeyError('unavailable', false, error);
   const code = body?.error?.code;
-  if (status === 401 && code === 'unauthorized') return new MageKeyError('invalid', preflight);
-  if (status === 402 && code === 'insufficient_gems') return new MageKeyError('low_credit', preflight);
-  if (status === 402 && code === 'payment_required') return new MageKeyError('invalid', preflight);
-  if (status === 429 && code === 'too_many_requests' && !body?.request_id) return new MageKeyError('cooldown', preflight);
-  return new MageKeyError('unavailable');
+  if (status === 401 && code === 'unauthorized') return new MageKeyError('invalid', preflight, error);
+  if (status === 402 && code === 'insufficient_gems') return new MageKeyError('low_credit', preflight, error);
+  if (status === 402 && code === 'payment_required') return new MageKeyError('invalid', preflight, error);
+  if (status === 429 && code === 'too_many_requests' && !body?.request_id) return new MageKeyError('cooldown', preflight, error);
+  return new MageKeyError('unavailable', false, error);
 }
 export function validateMageP2References(refs: P2Reference[]) {
   if (refs.some(ref => ref.kind !== 'image')) throw Error('P2 hanya menerima gambar JPG/PNG, bukan video atau audio.');
@@ -104,7 +105,7 @@ export class MageSeedance25 {
       await this.http.request({ method: 'PUT', url: upload.href, data: bytes,
         headers: ticket.headers, maxRedirects: 0, timeout: 60000,
         maxBodyLength: 19 * 1024 * 1024, maxContentLength: 1024 * 1024 });
-    } catch { throw Error('MAGE_UPLOAD_FAILED'); }
+    } catch (error) { throw new MageDiagnosticError('MAGE_UPLOAD_FAILED', error); }
     return result;
   }
   async quote(config: ReturnType<typeof mageP2Config>) {
@@ -142,8 +143,12 @@ export class MageSeedance25 {
   async progress(id: string): Promise<{ status: 'pending' | 'completed' | 'failed'; url?: string }> {
     const result = await this.api('GET', `/requests/${requestId(id)}/status`);
     if (result.status === 'completed') return { status: 'completed', url: mageUrl(result.result?.url) };
-    if (['failed', 'cancelled'].includes(result.status)) return { status: 'failed' };
-    if (!['in_progress', 'queued', 'pending'].includes(result.status)) throw Error('MAGE_STATUS_INVALID');
+    if (['failed', 'cancelled'].includes(result.status)) {
+      throw new MageDiagnosticError('MAGE_GENERATION_FAILED', { response: { status: 200, data: result } });
+    }
+    if (!['in_progress', 'queued', 'pending'].includes(result.status)) {
+      throw new MageDiagnosticError('MAGE_STATUS_INVALID', { providerStatus: result.status });
+    }
     return { status: 'pending' };
   }
   async download(url: string): Promise<Buffer> {
@@ -156,6 +161,6 @@ export class MageSeedance25 {
       const bytes = Buffer.from(response.data);
       if (!bytes.length) throw Error();
       return bytes;
-    } catch { throw Error('MAGE_DOWNLOAD_FAILED'); }
+    } catch (error) { throw new MageDiagnosticError('MAGE_DOWNLOAD_FAILED', error); }
   }
 }
