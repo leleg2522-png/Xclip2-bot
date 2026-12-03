@@ -1958,3 +1958,17 @@ mtime_ms = 1796333901567
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:5408ccd6-10b4-44af-a044-eb6a4895f5d9/86a46f97-6342-43cf-882e-9cdc90599547/6e26d8d1-2743-40ba-844f-efc9fd5f0cd3"
 storage_version_token = "1796333915789474"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "Jvh4aWp295qFe0vYllPlB"
+uri = "file://generated-artifacts/sml-seedance25-test/sml-seedance25-vip-30s.mp4"
+type = "video"
+title = "SML Seedance 2.5 VIP — Tes karakter 30 detik"
+description = "Hasil asli SML memakai gambar karakter terakhir. Terverifikasi 30,08 detik, 1280×720, landscape dengan audio. Biaya Rp10.000; saldo akhir Rp10.000."
+logical_id = "d321d692-25dd-4207-ac34-2a648b5b3f12"
+content_hash = "sha256:67b878611e5f7840501e71b2327c29390efbd82f1364175523a3448ab23d21bb"
+size = 4484469
+mtime_ms = 1796336539077
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:5408ccd6-10b4-44af-a044-eb6a4895f5d9/d321d692-25dd-4207-ac34-2a648b5b3f12/09d8cdee-8f20-41e3-a05e-bab21a88c23b"
+storage_version_token = "1796336582943624"
+content_type = "video/mp4"
