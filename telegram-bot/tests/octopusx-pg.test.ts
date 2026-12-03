@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { OctopusxStore, type OctopusxJob } from '../src/octopusx-store';
 import { OctopusxWorker } from '../src/octopusx-worker';
 import { OctopusxError } from '../src/octopusx';
+import { octopusxKeyHash } from '../src/octopusx-key-pool';
 import type { NewtakeVideoInput } from '../src/newtake-video';
 
 const input: NewtakeVideoInput = { model: 'standard', prompt: 'A lighthouse at dusk.', ratio: '16:9', images: [] };
@@ -20,15 +21,21 @@ async function main() {
     const store = new OctopusxStore(db, 'test-only-session-secret-at-least-32-chars', () => apiKey);
     await store.ensureSchema();
     let submits = 0, delivered = 0, notices = 0, behavior = 'complete';
+    const submittedKeys: string[] = [], polledKeys: string[] = [];
     const factory = (key: string): any => ({
-      check: async () => ({ modelVisible: true }),
+      check: async () => {
+        if (behavior === 'preflight-invalid' && key === 'test-api-key-first') throw new OctopusxError('invalid', true);
+        return { modelVisible: true };
+      },
       submit: async () => {
         submits++;
+        submittedKeys.push(key);
         if (behavior === 'ambiguous') throw new OctopusxError('ambiguous');
-        if (behavior === 'quota') throw new OctopusxError('low_credit', true);
+        if (behavior === 'quota' || (behavior === 'rotate' && key === 'test-api-key-first')) throw new OctopusxError('low_credit', true);
         return `task_test_${submits}`;
       },
       progress: async () => {
+        polledKeys.push(key);
         if (behavior === 'auth-loss') throw new OctopusxError('invalid', true);
         if (behavior === 'pending') return { status: 'pending' };
         if (behavior === 'failed') return { status: 'failed' };
@@ -42,10 +49,12 @@ async function main() {
       refunded: async () => { notices++; }, settled: () => {}, log: () => {},
     });
     const saldo = async () => Number((await db.query('SELECT saldo FROM users WHERE id=1')).rows[0].saldo);
-    async function reset() {
-      await db.query('TRUNCATE octopusx_video_jobs,users RESTART IDENTITY CASCADE');
+    async function reset(keys = 'test-api-key-first') {
+      await db.query('TRUNCATE octopusx_video_jobs,octopusx_key_pool,users RESTART IDENTITY CASCADE');
       await db.query('INSERT INTO users VALUES(1,100000)');
-      apiKey = 'test-api-key-first';
+      apiKey = keys;
+      await store.keys.sync();
+      submittedKeys.length = polledKeys.length = 0;
       submits = delivered = notices = 0; behavior = 'complete';
     }
     await reset();
@@ -64,7 +73,11 @@ async function main() {
     assert.match(stored.api_key_hash, /^[a-f0-9]{64}$/);
     await store.verifyConfiguration();
     const tables = (await db.query("SELECT tablename FROM pg_tables WHERE schemaname=current_schema()")).rows.map(row => row.tablename);
-    assert.ok(!tables.includes('octopusx_key_pool'), 'Direct API needs no credential table');
+    assert.ok(tables.includes('octopusx_key_pool'), 'Real pool metadata is persisted');
+    const poolRow = (await db.query('SELECT * FROM octopusx_key_pool LIMIT 1')).rows[0];
+    assert.ok(!JSON.stringify(poolRow).includes(apiKey), 'Pool stores no API key value');
+    assert.ok(!('key_cipher' in poolRow) && !('api_key' in poolRow));
+    assert.equal(await store.keys.sync(), 0, 'Re-sync does not duplicate configured keys');
 
     await reset();
     const pendingId = randomUUID();
@@ -84,13 +97,63 @@ async function main() {
     behavior = 'quota';
     await store.create(quotaId, 1, 42, input);
     await worker().tick();
+    assert.equal((await store.get(quotaId))!.stage, 'queued');
+    await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
+    await worker().tick();
     assert.equal((await store.get(quotaId))!.stage, 'refunded');
     await worker().tick();
     assert.equal(submits, 1, 'Quota failure refunds without any submit replay');
     assert.equal(delivered, 0);
     assert.equal(await saldo(), 100000);
 
-    await reset();
+    await reset('test-api-key-first\ntest-api-key-second');
+    for (let i = 0; i < 4; i++) {
+      await store.create(randomUUID(), 1, 42, input);
+      await worker().tick();
+    }
+    assert.deepEqual(submittedKeys, ['test-api-key-first', 'test-api-key-second', 'test-api-key-first', 'test-api-key-second'],
+      'Round-robin selection survives new worker instances');
+    assert.equal(await saldo(), 28000);
+
+    for (const rejection of ['rotate', 'preflight-invalid']) {
+      await reset('test-api-key-first\ntest-api-key-second');
+      const rotatedId = randomUUID();
+      behavior = rejection;
+      await store.create(rotatedId, 1, 42, input);
+      await worker().tick();
+      assert.equal((await store.get(rotatedId))!.stage, 'queued');
+      assert.equal((await store.keys.list())[0].status, rejection === 'rotate' ? 'low_credit' : 'invalid');
+      await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
+      await worker().tick();
+      assert.equal((await store.get(rotatedId))!.stage, 'delivered');
+      assert.equal((await store.get(rotatedId))!.api_key_hash, octopusxKeyHash('test-api-key-second'));
+      assert.equal(await saldo(), 82000, 'Failover never debits the customer twice');
+      assert.equal(delivered, 1);
+      assert.equal(submits, rejection === 'rotate' ? 2 : 1);
+      assert.equal(await store.keys.availableCount(), 1);
+      await store.keys.sync();
+      assert.equal((await store.keys.list())[0].status, rejection === 'rotate' ? 'low_credit' : 'invalid',
+        'Restart/sync must not silently reactivate bad keys');
+      await store.keys.setEnabled(1, true);
+      assert.equal(await store.keys.availableCount(), 2);
+    }
+
+    await reset('test-api-key-first\ntest-api-key-second');
+    behavior = 'pending';
+    const disabledId = randomUUID();
+    await store.create(disabledId, 1, 42, input);
+    await worker().tick();
+    await store.keys.setEnabled(1, false);
+    assert.equal(await store.keys.availableCount(), 1);
+    assert.ok(!JSON.stringify(await store.keys.list()).includes('test-api-key'));
+    await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
+    behavior = 'complete';
+    await worker().tick();
+    assert.equal((await store.get(disabledId))!.stage, 'delivered');
+    assert.equal(polledKeys.at(-1), 'test-api-key-first', 'Disabled key still polls its original accepted task');
+    assert.equal(submits, 1);
+
+    await reset('test-api-key-first\ntest-api-key-second');
     const ambiguousId = randomUUID();
     behavior = 'ambiguous';
     await store.create(ambiguousId, 1, 42, input);
@@ -104,10 +167,11 @@ async function main() {
     assert.equal(notices, 1);
     assert.ok(ambiguous.submit_started_at, 'Ambiguous submit keeps its durable submission marker');
 
-    await reset();
+    await reset('test-api-key-first\ntest-api-key-second');
     const savedSubmit = randomUUID();
     await store.create(savedSubmit, 1, 42, input);
     const interrupted = (await store.claim())!;
+    await store.reserve(interrupted);
     await store.beginSubmit(interrupted);
     await store.defer(interrupted);
     await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
@@ -133,7 +197,7 @@ async function main() {
     assert.equal((await store.get(ackId))!.stage, 'delivered');
     store.delivered = originalAck;
 
-    await reset();
+    await reset('test-api-key-first\ntest-api-key-second');
     const lostId = randomUUID();
     const originalAccept = store.accepted.bind(store);
     store.accepted = async () => { throw Error('DB acceptance could not be persisted'); };
@@ -145,7 +209,7 @@ async function main() {
     assert.equal(submits, 1, 'Lost accepted-ID persistence must not create another paid task');
     store.accepted = originalAccept;
 
-    await reset();
+    await reset('test-api-key-first\ntest-api-key-second');
     const authId = randomUUID();
     behavior = 'pending';
     await store.create(authId, 1, 42, input);
@@ -156,6 +220,7 @@ async function main() {
     await worker().tick();
     assert.equal((await store.get(authId))!.stage, 'refunded');
     assert.equal((await store.get(authId))!.provider_id, acceptedId);
+    assert.equal(await store.keys.availableCount(), 1, 'A healthy spare key must not trigger post-acceptance failover');
     assert.equal(submits, 1);
     assert.equal(await saldo(), 100000);
     behavior = 'complete';
@@ -211,9 +276,10 @@ async function main() {
     await store.create(randomUUID(), 1, 42, input);
     const claims = (await Promise.all([store.claim(), store.claim()])).filter(Boolean) as OctopusxJob[];
     assert.equal(new Set(claims.map(job => job.id)).size, 2, 'Concurrent workers claim different orders');
+    await store.reserve(claims[0]);
     await store.beginSubmit(claims[0]);
     await assert.rejects(store.beginSubmit(claims[0]), /ALREADY_SUBMITTED/);
-    console.log('OctopusX direct API PostgreSQL: debit/refund, no replay, restart, key replacement and durable references passed.');
+    console.log('OctopusX pool PostgreSQL: round robin, explicit-rejection failover, original-key recovery, one charge/refund and no ambiguous replay passed.');
   } finally {
     await db.end();
     await control.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);

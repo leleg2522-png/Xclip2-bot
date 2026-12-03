@@ -1,28 +1,28 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { OctopusxCrypto } from './octopusx-crypto';
+import { OctopusxKeyPool, parseOctopusxKeys, type OctopusxKeyStatus } from './octopusx-key-pool';
 import { OCTOPUSX_PRICE } from './octopusx';
 import { validateNewtakeVideo, type NewtakeVideoInput } from './newtake-video';
 
 export interface OctopusxJob {
   id: string; user_id: number; chat_id: string; price: number; stage: string;
   input_cipher: string; result_cipher: string | null; reference_token: string;
-  api_key_hash: string; provider_id: string | null;
+  api_key_hash: string; attempted_key_hashes: string[]; provider_id: string | null;
   provider_terminal: boolean; worker: string; submit_started_at: Date | null;
   refunded_at: Date | null; created_at: Date; completion_tokens: number | null;
 }
 export class OctopusxStore {
   readonly crypto: OctopusxCrypto;
+  readonly keys: OctopusxKeyPool;
   constructor(readonly db: Pool, secret: string | undefined,
-    private readonly getApiKey: () => string = () => process.env.OCTOPUSX_API_KEY ?? '') {
+    getApiKey?: () => string) {
     this.crypto = new OctopusxCrypto(secret);
+    this.keys = new OctopusxKeyPool(db, getApiKey ? () => parseOctopusxKeys(getApiKey()) : undefined);
   }
-  private credentialHash() { return createHash('sha256').update(this.getApiKey().trim()).digest('hex'); }
   credential(job?: OctopusxJob) {
-    const key = this.getApiKey().trim();
-    if (key.length < 8 || /[\s"'`<>\\]/.test(key)) throw Error('OCTOPUSX_API_KEY_REQUIRED');
-    if (job && job.api_key_hash !== this.credentialHash()) throw Error('OCTOPUSX_API_KEY_CHANGED');
-    return key;
+    // Polling ignores new-order health/enable flags and always resolves the original fingerprint.
+    return this.keys.credential(job?.api_key_hash);
   }
   configured() {
     try { this.credential(); this.crypto.fingerprint('configuration-check'); return true; }
@@ -41,6 +41,7 @@ export class OctopusxStore {
     finally { client.release(); }
   }
   async ensureSchema() {
+    await this.keys.ensureSchema();
     await this.db.query(`CREATE TABLE IF NOT EXISTS octopusx_video_jobs (
       id UUID PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), chat_id BIGINT NOT NULL,
       price INTEGER NOT NULL CHECK(price>0), stage TEXT NOT NULL,
@@ -50,11 +51,14 @@ export class OctopusxStore {
       submit_started_at TIMESTAMPTZ, refunded_at TIMESTAMPTZ, delivered_at TIMESTAMPTZ,
       worker UUID, work_until TIMESTAMPTZ, next_check TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+    await this.db.query(`ALTER TABLE octopusx_video_jobs ADD COLUMN IF NOT EXISTS
+      attempted_key_hashes TEXT[] NOT NULL DEFAULT '{}'`);
     await this.db.query('CREATE INDEX IF NOT EXISTS octopusx_jobs_pending ON octopusx_video_jobs(next_check)');
     await this.db.query(`CREATE TABLE IF NOT EXISTS octopusx_video_references (
       job_id UUID NOT NULL REFERENCES octopusx_video_jobs(id) ON DELETE CASCADE,
       image_index INTEGER NOT NULL CHECK(image_index BETWEEN 0 AND 9), image_cipher TEXT NOT NULL,
       PRIMARY KEY(job_id,image_index))`);
+    await this.keys.sync();
   }
   async get(id: string): Promise<OctopusxJob | undefined> {
     return (await this.db.query('SELECT * FROM octopusx_video_jobs WHERE id=$1', [id])).rows[0];
@@ -104,7 +108,7 @@ export class OctopusxStore {
       if (!user || Number(user.saldo) < OCTOPUSX_PRICE) return 'insufficient' as const;
       await client.query(`INSERT INTO octopusx_video_jobs(id,user_id,chat_id,price,stage,input_cipher,reference_token,api_key_hash)
         VALUES($1,$2,$3,$4,'queued',$5,$6,$7)`, [id, userId, chatId, OCTOPUSX_PRICE, cipher,
-        randomBytes(32).toString('hex'), this.credentialHash()]);
+        randomBytes(32).toString('hex'), this.keys.hashes()[0]]);
       if (images.length) await client.query(`INSERT INTO octopusx_video_references(job_id,image_index,image_cipher)
         SELECT $1,x.image_index,x.image_cipher FROM jsonb_to_recordset($2::jsonb)
           AS x(image_index integer,image_cipher text)`, [id, JSON.stringify(images)]);
@@ -118,9 +122,9 @@ export class OctopusxStore {
       WHERE id=(SELECT id FROM octopusx_video_jobs WHERE next_check<=NOW()
         AND (work_until IS NULL OR work_until<NOW()) AND
         (stage NOT IN ('delivered','refunded') OR (stage='refunded' AND provider_id IS NOT NULL
-          AND NOT provider_terminal AND api_key_hash=$2))
+          AND NOT provider_terminal AND api_key_hash=ANY($2::text[])))
         ORDER BY next_check,created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`,
-    [randomUUID(), this.credentialHash()])).rows[0];
+    [randomUUID(), this.keys.hashes()])).rows[0];
   }
   async heartbeat(job: OctopusxJob) {
     if (!(await this.db.query(`UPDATE octopusx_video_jobs SET work_until=NOW()+INTERVAL '2 minutes'
@@ -130,10 +134,43 @@ export class OctopusxStore {
     await this.db.query(`UPDATE octopusx_video_jobs SET worker=NULL,work_until=NULL,
       next_check=NOW()+INTERVAL '15 seconds' WHERE id=$1 AND worker=$2`, [job.id, job.worker]);
   }
+  async reserve(job: OctopusxJob) {
+    return this.transaction(async client => {
+      const row = (await client.query(`SELECT key_hash FROM octopusx_key_pool WHERE enabled
+        AND key_hash=ANY($1::text[]) AND NOT(key_hash=ANY($2::text[]))
+        AND (status='available' OR (status='cooldown' AND cooldown_until<=NOW()))
+        ORDER BY last_used_at ASC NULLS FIRST,id FOR UPDATE SKIP LOCKED LIMIT 1`,
+      [this.keys.hashes(), job.attempted_key_hashes])).rows[0];
+      if (!row) return false;
+      const changed = await client.query(`UPDATE octopusx_video_jobs SET api_key_hash=$3,stage='preparing',updated_at=NOW()
+        WHERE id=$1 AND worker=$2 AND stage='queued' AND submit_started_at IS NULL RETURNING id`,
+      [job.id, job.worker, row.key_hash]);
+      if (!changed.rowCount) throw Error('OCTOPUSX_RESERVATION_LOST');
+      await client.query(`UPDATE octopusx_key_pool SET last_used_at=NOW(),status='available',cooldown_until=NULL
+        WHERE key_hash=$1`, [row.key_hash]);
+      return true;
+    });
+  }
+  /** Only after a proven rejection before acceptance, never on an ambiguous submit. */
+  async rejected(job: OctopusxJob, status: OctopusxKeyStatus) {
+    if (!['invalid', 'low_credit', 'cooldown'].includes(status)) throw Error('OCTOPUSX_INVALID_KEY_STATUS');
+    await this.transaction(async client => {
+      const changed = await client.query(`UPDATE octopusx_video_jobs SET stage='queued',
+        attempted_key_hashes=array_append(attempted_key_hashes,api_key_hash),submit_started_at=NULL,updated_at=NOW()
+        WHERE id=$1 AND worker=$2 AND stage IN ('preparing','submitting') AND provider_id IS NULL RETURNING id`,
+      [job.id, job.worker]);
+      if (!changed.rowCount) throw Error('OCTOPUSX_REQUEUE_BLOCKED');
+      await client.query(`UPDATE octopusx_key_pool SET status=$2,checked_at=NOW(),
+        cooldown_until=CASE WHEN $2='cooldown' THEN NOW()+INTERVAL '2 minutes' ELSE NULL END WHERE key_hash=$1`,
+      [job.api_key_hash, status]);
+    });
+  }
   async beginSubmit(job: OctopusxJob) {
     this.credential(job);
     const result = await this.db.query(`UPDATE octopusx_video_jobs SET stage='submitting',submit_started_at=NOW(),updated_at=NOW()
-      WHERE id=$1 AND worker=$2 AND stage='queued' AND submit_started_at IS NULL RETURNING id`, [job.id, job.worker]);
+      WHERE id=$1 AND worker=$2 AND stage='preparing' AND submit_started_at IS NULL
+      AND EXISTS(SELECT 1 FROM octopusx_key_pool p WHERE p.key_hash=octopusx_video_jobs.api_key_hash
+        AND p.enabled AND p.status='available') RETURNING id`, [job.id, job.worker]);
     if (!result.rowCount) throw Error('OCTOPUSX_ALREADY_SUBMITTED');
   }
   async accepted(job: OctopusxJob, id: string) {

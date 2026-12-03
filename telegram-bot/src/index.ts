@@ -245,7 +245,7 @@ let newtakeVideoStore: NewtakeVideoStore | undefined;
 try { newtakeVideoStore = new NewtakeVideoStore(db, process.env.SESSION_SECRET); } catch {}
 let newtakeVideoReady = false;
 const newtakeLocalJobs = new Set<string>();
-// Direct API key from Secrets; no credential table, import commands or extra secret.
+// API keys stay in Secrets; the pool stores only fingerprints/health, with no extra secret.
 const octopusxStore = new OctopusxStore(db, process.env.SESSION_SECRET);
 let octopusxReady = false;
 const octopusxLocalJobs = new Set<string>();
@@ -3915,7 +3915,10 @@ const newtakeVideoBot = createNewtakeVideoBot({
   session: getSession, set: setSession,
   available: async model => {
     if (model !== 'standard') return newtakeVideoReady;
-    return octopusxReady && hasPublicMediaHost() && octopusxStore.configured();
+    try {
+      return octopusxReady && hasPublicMediaHost() && octopusxStore.configured()
+        && await octopusxStore.keys.availableCount() > 0;
+    } catch { return false; }
   },
   config: model => model === 'standard' ? octopusxMenuModel() : newtakeModel(model),
   download: async fileId => {
@@ -3937,8 +3940,8 @@ const newtakeVideoBot = createNewtakeVideoBot({
     if (!(useOctopusx ? octopusxReady && hasPublicMediaHost() : newtakeVideoReady) || !orderStore) {
       return ctx.reply('Model belum siap. Saldo tidak dipotong.');
     }
-    if (useOctopusx && !octopusxStore.configured()) {
-      return ctx.reply('Model belum siap. Saldo tidak dipotong.');
+    if (useOctopusx && (!octopusxStore.configured() || !await octopusxStore.keys.availableCount())) {
+      return ctx.reply('Model belum tersedia atau kuota habis. Saldo tidak dipotong.');
     }
     if ((generating.get(userId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
       return ctx.reply(chargeFailMsg('busy', config.price));

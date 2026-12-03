@@ -21,20 +21,22 @@ Railway changes or running a second bot.
 **How to apply:** Preserve provider separation for old-order recovery and never
 silently reroute accepted jobs.
 
-## Direct API, not an additional pool setup
+## Simple API-key pool without an additional encryption secret
 
-Use `OCTOPUSX_API_KEY` directly from the existing environment. Do not require a
-database key pool, credential-import commands, or `OCTOPUSX_POOL_SECRET`.
-Keep job persistence and idempotent saldo/refund safeguards. Do not change the
-existing bot `SESSION_SECRET` or require Replit and Railway to share it merely
-to prepare tables.
+The user still wants a **pool of multiple API keys**. Do not interpret “API saja”
+as a request to remove the pool or reduce it to a single key.
+Do not require `OCTOPUSX_POOL_SECRET`, change the existing bot `SESSION_SECRET`,
+or make database preparation depend on matching encryption secrets between
+Replit and Railway. Preserve job persistence and idempotent saldo/refund safeguards.
 
-**Why:** After the extra encryption form blocked setup, the user explicitly
-corrected the approach: “kita integrasi pake api saja jangan di buat ribet”.
+**Why:** The user said “kita integrasi pake api saja jangan di buat ribet”, then
+asked whether the pool had been made and explicitly selected “Buat pool API key”.
+The correction concerns extra setup complexity, not removal of pooled keys.
 
-**How to apply:** Keep credentials in environment only. Database preparation
-may create order/reference storage but must not depend on importing encrypted
-keys or asking for an additional secret.
+**How to apply:** Keep the pool simple: credentials in existing environment
+configuration, safe persistent key health/selection metadata, and no additional
+encryption form. Rotate only after explicit pre-acceptance rejection; accepted
+or ambiguous paid jobs must never fail over to a new submission.
 
 ## Contracts and billing
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { OctopusxCrypto } from '../src/octopusx-crypto';
+import { parseOctopusxKeys, octopusxKeyHash } from '../src/octopusx-key-pool';
 import { OctopusxClient, OctopusxError, OCTOPUSX_PRICE, octopusxMenuModel, octopusxPayload, octopusxResultUrl } from '../src/octopusx';
 import { createNewtakeVideoBot } from '../src/newtake-video-bot';
 import { newtakeModel, type NewtakeVideoInput } from '../src/newtake-video';
@@ -17,6 +18,13 @@ async function main() {
   assert.notEqual(crypto.encrypt('same'), crypto.encrypt('same'));
   assert.throws(() => new OctopusxCrypto('different-secret-at-least-16').decrypt(encrypted));
   assert.throws(() => new OctopusxCrypto(undefined).encrypt('test'));
+  assert.deepEqual(parseOctopusxKeys('test-key-one\ntest-key-two,test-key-one', '["test-key-three"]'),
+    ['test-key-one', 'test-key-two', 'test-key-three']);
+  assert.deepEqual(parseOctopusxKeys(), []);
+  for (const value of ['{', '{}', '[12]', '["bad key"]', '["short"]']) {
+    assert.throws(() => parseOctopusxKeys('test-key-one', value));
+  }
+  assert.match(octopusxKeyHash('test-key-one'), /^[a-f0-9]{64}$/);
   assert.equal(OCTOPUSX_PRICE, 18000);
   assert.equal(octopusxMenuModel().price, 18000);
   assert.equal(newtakeModel('standard').price, 23000, 'Old Newtake orders retain their contract');

@@ -46,11 +46,25 @@ export class OctopusxWorker {
         // A crash after paid POST may have lost the ID. Never replay it on this or another key.
         await this.fail(job); return;
       }
-      const needsProvider = job.stage === 'queued' || job.stage === 'polling' || job.stage === 'refunded';
+      if (job.stage === 'queued') {
+        if (!await store.reserve(job)) {
+          if (!await store.keys.availableCount(job.attempted_key_hashes)) await this.fail(job, true);
+          return;
+        }
+        job = (await store.get(job.id))!;
+      }
+      const needsProvider = job.stage === 'preparing' || job.stage === 'polling' || job.stage === 'refunded';
       const key = needsProvider ? store.credential(job) : '';
       const client = this.deps.client?.(key) ?? new OctopusxClient(key);
-      if (job.stage === 'queued') {
-        await client.check();
+      if (job.stage === 'preparing') {
+        try { await client.check(); }
+        catch (error) {
+          if (error instanceof OctopusxError && error.rejectedBeforeAcceptance &&
+            ['invalid', 'low_credit', 'cooldown'].includes(error.kind)) {
+            await store.rejected(job, error.kind as 'invalid' | 'low_credit' | 'cooldown'); return;
+          }
+          throw error;
+        }
         const input = await store.decodeInput(job);
         const origin = new URL(this.deps.baseUrl());
         if (input.images.length && (origin.protocol !== 'https:' || origin.username || origin.password ||
@@ -66,6 +80,9 @@ export class OctopusxWorker {
           job = (await store.get(job.id))!;
         } catch (error) {
           if (error instanceof OctopusxError && error.rejectedBeforeAcceptance) {
+            if (['invalid', 'low_credit', 'cooldown'].includes(error.kind)) {
+              await store.rejected(job, error.kind as 'invalid' | 'low_credit' | 'cooldown'); return;
+            }
             await this.fail(job, true); return;
           }
           await this.fail(job); return;
@@ -84,6 +101,7 @@ export class OctopusxWorker {
         } catch (error) {
           // Keep the original key and task on every post-acceptance failure.
           if (error instanceof OctopusxError && ['invalid', 'low_credit'].includes(error.kind)) {
+            await store.keys.mark(job.api_key_hash, error.kind as 'invalid' | 'low_credit');
             if (!job.refunded_at) await this.fail(job);
             return;
           }

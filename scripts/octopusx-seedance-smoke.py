@@ -18,7 +18,22 @@ suffix = "" if args.attempt == "original" else "-new-key"
 OUT = ROOT / "generated-artifacts" / f"octopusx-seedance-{args.duration}s{suffix}"
 OUT.mkdir(parents=True, exist_ok=True)
 STATE = OUT / "request.json"
-KEY = os.environ["OCTOPUSX_API_KEY"]
+def smoke_key():
+    # A smoke test uses one configured key only; it never rotates an accepted task.
+    primary = [value.strip() for value in os.environ.get("OCTOPUSX_API_KEY", "").replace(",", "\n").splitlines() if value.strip()]
+    try:
+        extra = json.loads(os.environ.get("OCTOPUSX_API_KEYS_JSON", "") or "[]")
+        if not isinstance(extra, list):
+            raise ValueError()
+        keys = primary + extra
+        if not keys or any(not isinstance(value, str) or len(value.strip()) < 8 or any(ch.isspace() for ch in value.strip()) for value in keys):
+            raise ValueError()
+        return keys[0].strip()
+    except (ValueError, TypeError):
+        raise RuntimeError("OctopusX key configuration invalid; credentials withheld") from None
+
+
+KEY = smoke_key()
 BASE = "https://octopusx.ai/v1/video/generations"
 
 
