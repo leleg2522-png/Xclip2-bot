@@ -1832,3 +1832,31 @@ mtime_ms = 1796120505295
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:d4b2d799-99da-4116-979b-7d4654921448/13ae66c9-0a5b-464d-ae2c-523c20fb3f59/3fd4b902-439b-407f-b94d-88509f022f4d"
 storage_version_token = "1796120543095065"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "jkHm64aB0yuGVKsCcfZIv"
+uri = "file://generated-artifacts/mage-seedance-test/seedance-2.5-4s-480p.mp4"
+type = "video"
+title = "Hasil tes awal Seedance 2.5 — 4 detik"
+description = "File terverifikasi: 854×480, 24 fps, durasi 4,064 detik, video H.264 dengan audio AAC. Biaya 618 Gems. Tes utama 30 detik masih diproses."
+logical_id = "dd469f55-58fe-4171-89f4-9e9610de352f"
+content_hash = "sha256:ccadb6030bb484d0e847d1a1d658821d7c668c606ace9b60625b10897e70d090"
+size = 550359
+mtime_ms = 1796304399954
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/dd469f55-58fe-4171-89f4-9e9610de352f/c356463c-4d49-482c-a33a-b91eee020218"
+storage_version_token = "1796304408840325"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "ifyWA6pxLH5J9tDbRtjl8"
+uri = "file://generated-artifacts/mage-seedance-test-30s/seedance-2.5-30s-480p.mp4"
+type = "video"
+title = "Seedance 2.5 Mage — 30 detik, 480p"
+description = "Hasil tes API resmi Mage.space. File terverifikasi 854×480, 24 fps, durasi 30,08 detik; H.264 dengan track audio AAC. Biaya 4.635 Gems, proses sekitar 4 menit 39 detik."
+logical_id = "9c073fa8-5765-418d-ba46-4c7e58c297f6"
+content_hash = "sha256:f595eef269031990090778571d3360bf58bb0d3fab71920afe2aa1bb9caadbe4"
+size = 3804128
+mtime_ms = 1796304580365
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/9c073fa8-5765-418d-ba46-4c7e58c297f6/8f4264bc-87e4-4c0d-a47e-17836dcc9d39"
+storage_version_token = "1796304590490081"
+content_type = "video/mp4"

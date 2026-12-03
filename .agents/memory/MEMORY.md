@@ -59,3 +59,4 @@
 - [Posbot API contract](posbot-api.md) — use downloadable Markdown: transactions recover job_code; /status/<job_code> returns results without portal login. Never resubmit on parse failure.
 - [Newtake access routes](newtake-generation-api.md) — use the browser pool; regular Seedance is separate, Rp23k/30s, max 10 images. Flash/MAGI stay independent; quotes do not prove generation or funds.
 - [Vgenv video API](vgenv-api.md) — 30s/768p needs Long Videos, not ordinary 15s Videos; verify key capabilities and live quote before promising access or cost.
+- [Mage.space API](mage-space-api.md) — API spends Gems, not unlimited-plan quota; verify live catalog, accepted billing, and downloaded output separately.
