@@ -1,4 +1,5 @@
 """One OctopusX Seedance 2.5 test. Reruns resume the existing task only."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,10 @@ import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "generated-artifacts" / "octopusx-seedance-15s"
+parser = argparse.ArgumentParser()
+parser.add_argument("--duration", type=int, choices=(15, 30), default=15)
+args = parser.parse_args()
+OUT = ROOT / "generated-artifacts" / f"octopusx-seedance-{args.duration}s"
 OUT.mkdir(parents=True, exist_ok=True)
 STATE = OUT / "request.json"
 KEY = os.environ["OCTOPUSX_API_KEY"]
@@ -83,7 +87,7 @@ else:
                         "realistic natural motion, continuous shot, no text.",
             }],
             "metadata": {
-                "duration": 15,
+                "duration": args.duration,
                 "resolution": "480p",
                 "ratio": "16:9",
                 "generate_audio": True,
@@ -147,7 +151,7 @@ save(state)
 media = video_url(state["response"])
 if urllib.parse.urlsplit(media).scheme != "https":
     raise SystemExit("Result URL is not HTTPS; inspect without forwarding credentials.")
-video = OUT / "seedance-2.5-15s-480p.mp4"
+video = OUT / f"seedance-2.5-{state['payload']['metadata']['duration']}s-480p.mp4"
 request = urllib.request.Request(media, headers={"User-Agent": "Mozilla/5.0"})
 with urllib.request.urlopen(request, timeout=90) as response, video.open("wb") as output:
     while chunk := response.read(1024 * 1024):
