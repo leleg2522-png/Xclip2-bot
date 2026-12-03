@@ -1874,3 +1874,17 @@ mtime_ms = 1796304737090
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/a895ad82-ab91-4b4c-a268-886554f431f6/907ccb14-8951-4406-8fe9-9a478c0d9448"
 storage_version_token = "1796304754949522"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "nebKHZ3v9Tob4lj3lrdqL"
+uri = "file://generated-artifacts/mage-cherry-pro-test-15s/cherry-pro-15s-480p.mp4"
+type = "video"
+title = "Cherry Pro — tes maksimum 15 detik"
+description = "Setelan 480p/16:9. File aktual 864×496, durasi 15,072 detik, 24 fps, H.264 dengan track audio AAC. Proses sekitar 3 menit 19 detik; biaya 1.575 Gems."
+logical_id = "02c0aeff-1d96-47c9-85e5-22a3c2ba4b57"
+content_hash = "sha256:6db9ee4cfdc337c4deea0241ace965cbf5f58f6a774a612ba617ea032591c2f4"
+size = 4032383
+mtime_ms = 1796305325358
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/02c0aeff-1d96-47c9-85e5-22a3c2ba4b57/11336fbf-5590-4aa6-a5bb-1081b4f5b0ca"
+storage_version_token = "1796305344131453"
+content_type = "video/mp4"

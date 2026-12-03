@@ -13,13 +13,18 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument("--duration", choices=("4", "30"), default="4")
-parser.add_argument("--model", choices=("seedance-2.5", "seedance-2.5-flash"), default="seedance-2.5")
+parser.add_argument("--duration", choices=("4", "15", "30"), default="4")
+parser.add_argument("--model", choices=("seedance-2.5", "seedance-2.5-flash", "cherry-pro"), default="seedance-2.5")
 args = parser.parse_args()
+if args.model == "cherry-pro" and args.duration == "30":
+    parser.error("Cherry Pro supports at most 15 seconds")
+ARCHITECTURE = "cherry" if args.model == "cherry-pro" else "seedance"
 OUT = ROOT / "generated-artifacts" / (
+    f"mage-cherry-pro-test-{args.duration}s"
+    if args.model == "cherry-pro" else
     f"mage-seedance-flash-test-{args.duration}s"
     if args.model == "seedance-2.5-flash" else
-    "mage-seedance-test" if args.duration == "4" else "mage-seedance-test-30s"
+    "mage-seedance-test" if args.duration == "4" else f"mage-seedance-test-{args.duration}s"
 )
 OUT.mkdir(parents=True, exist_ok=True)
 STATE = OUT / "request.json"
@@ -76,7 +81,7 @@ if not state.get("request"):
     save(state)
     try:
         state["request"] = api(
-            BASE + "/seedance/generate", state["payload"], state["idempotency_key"]
+            BASE + f"/{ARCHITECTURE}/generate", state["payload"], state["idempotency_key"]
         )
     except urllib.error.HTTPError as error:
         state["submit_http_status"] = error.code
