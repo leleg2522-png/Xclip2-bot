@@ -11,6 +11,8 @@ Telegram bot ecosystem for AI video/image generation (Kling, Picsart, Flora, Fre
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string
 - Secret `RAILWAY_DATABASE_URL` — connection string ke Postgres Railway (database produksi bot yang sudah jalan di Railway; berisi semua tabel bot: users, payments, key pools, dll)
+- Bot produksi tetap berjalan di Railway. Jangan menjalankan instance bot kedua di Replit untuk sekadar mengakses database.
+- Untuk pemeriksaan database Railway dari Replit, gunakan secret `RAILWAY_DATABASE_URL` dan transaksi read-only; jangan menjalankan inisialisasi tabel atau migrasi tanpa permintaan pengguna.
 
 ## Stack
 
