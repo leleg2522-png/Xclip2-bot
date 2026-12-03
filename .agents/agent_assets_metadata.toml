@@ -1944,3 +1944,17 @@ mtime_ms = 1796332329268
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:5408ccd6-10b4-44af-a044-eb6a4895f5d9/6646c09b-867a-4cf0-9ca3-f5163226162e/ac42a21e-ab0a-4d8c-aa7e-e24d6607e757"
 storage_version_token = "1796332346750392"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "KhCtjUANrZxVrmjlvfg2a"
+uri = "file://generated-artifacts/mage-seedance25-sheet2/seedance-2.5-character-30s.mp4"
+type = "video"
+title = "Seedance 2.5 — Character sheet terbaru, 30 detik"
+description = "Hasil asli Mage.space memakai gambar terbaru. Durasi aktual 30,08 detik, 854×480, landscape dengan audio. Biaya 4.635 Gems; tanpa upscale."
+logical_id = "86a46f97-6342-43cf-882e-9cdc90599547"
+content_hash = "sha256:ca3c8814de6604f70414db3ef64c98ddcd1c6fc2e5d56e60a563ab525d56b801"
+size = 3377306
+mtime_ms = 1796333901567
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:5408ccd6-10b4-44af-a044-eb6a4895f5d9/86a46f97-6342-43cf-882e-9cdc90599547/6e26d8d1-2743-40ba-844f-efc9fd5f0cd3"
+storage_version_token = "1796333915789474"
+content_type = "video/mp4"
