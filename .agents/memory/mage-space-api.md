@@ -24,3 +24,19 @@ Use Mage's MCP `estimate_cost` for a no-charge quote before any future paid test
 **Why:** The official MCP at `https://mcp.mage.space/mcp` accepts the same API key as a Bearer token and exposes `estimate_cost` with `architecture` and `config`. This returned exact configuration-specific pricing without generation, including when the balance was insufficient.
 
 **How to apply:** Discover tool schemas with JSON-RPC `tools/list`, then call `tools/call`. Requests accept `application/json, text/event-stream`. Media duration can be measured for Mage-hosted results, uploads, or data URLs. External-host media may require upload. Magejutsu strictly rejects a 30.08-second result as exceeding its 30-second input limit: trim and verify an exact in-range source first, even when the original generation was requested at 30 seconds.
+
+## P2 migration must retain all input kinds
+
+When replacing Seedance 2.5 P2's backend with Mage.space, preserve support for
+text, images, video, and audio rather than silently reducing P2 to text/images.
+
+**Why:** After being offered a text/image-only Mage P2, the user explicitly
+answered “adakan semua”.
+
+**How to apply:** Distinguish Mage video editing from the old P2's reference
+generation. Mage's documented Seedance video path accepts one 4–30-second
+source and follows its duration/aspect ratio, ignoring requested output values.
+Saved audio references use prompt handles, share three slots, and are trimmed
+by Mage to 15 seconds per clip. Direct `audio_references` config is forbidden.
+Do not promise old multimodal reference behavior or preserve its advertised
+limits on a pure Mage path without verification and an explicit scope decision.
