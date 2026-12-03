@@ -49,6 +49,7 @@
 - [SnapGen MUSE](snapgen-muse.md) — image and video Rp500 each; verify api.snapgen.ai-specific contracts, not similarly named docs.
 - [Video menu organization](video-menu-organization.md) — user prefers grouping by model family, not by use case; menu cleanup must preserve existing models and pricing.
 - [Workspace dependency recovery](workspace-dependency-recovery.md) — when a workspace package fetch is blocked, offline filtered installs may restore only the needed artifact dependency closure.
+- [External PostgreSQL client isolation](external-postgres-client.md) — isolate external connection parameters from inherited Replit PG settings to avoid checking the wrong database.
 - [Telegram bot TSX eval](telegram-bot-tsx-eval.md) — dynamic imports via `tsx -e` expose the bot's CommonJS exports under `.default`; verify before provider calls.
 - [ModelRunner video billing](modelrunner-video-billing.md) — requested whole-second duration is not an exact cost cap; use settled totalPrice and check billingStatus, not COMPLETED alone.
 - [Vivareel API base URL](vivareel-api.md) — docs examples on vivareel.ai work; the api.vivareel.com hostname mentioned in docs failed DNS during a live preflight.
