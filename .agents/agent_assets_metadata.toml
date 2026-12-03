@@ -1860,3 +1860,17 @@ mtime_ms = 1796304580365
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/9c073fa8-5765-418d-ba46-4c7e58c297f6/8f4264bc-87e4-4c0d-a47e-17836dcc9d39"
 storage_version_token = "1796304590490081"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "2y2F3hX5OEU2QugD7xaPq"
+uri = "file://generated-artifacts/mage-seedance-flash-test-30s/seedance-2.5-flash-30s-480p.mp4"
+type = "video"
+title = "Seedance 2.5 Flash — 30 detik, 480p"
+description = "Hasil API Mage terverifikasi: 854×480, durasi 30,08 detik, 24 fps, video H.264 dengan track audio AAC. Proses sekitar 88 detik, biaya 3.150 Gems."
+logical_id = "a895ad82-ab91-4b4c-a268-886554f431f6"
+content_hash = "sha256:201221184210e3646e9ad198961c11c7ed736acee8e3975b63e656e3c5147e4e"
+size = 3681484
+mtime_ms = 1796304737090
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/a895ad82-ab91-4b4c-a268-886554f431f6/907ccb14-8951-4406-8fe9-9a478c0d9448"
+storage_version_token = "1796304754949522"
+content_type = "video/mp4"

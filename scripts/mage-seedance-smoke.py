@@ -14,8 +14,11 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--duration", choices=("4", "30"), default="4")
+parser.add_argument("--model", choices=("seedance-2.5", "seedance-2.5-flash"), default="seedance-2.5")
 args = parser.parse_args()
 OUT = ROOT / "generated-artifacts" / (
+    f"mage-seedance-flash-test-{args.duration}s"
+    if args.model == "seedance-2.5-flash" else
     "mage-seedance-test" if args.duration == "4" else "mage-seedance-test-30s"
 )
 OUT.mkdir(parents=True, exist_ok=True)
@@ -53,7 +56,7 @@ else:
         "idempotency_key": str(uuid.uuid4()),
         "created_at": time.time(),
         "payload": {
-            "model_id": "seedance-2.5",
+            "model_id": args.model,
             "duration": args.duration,
             "resolution": "480p",
             "aspect_ratio": "16:9",
@@ -130,7 +133,7 @@ if state["request"]["status"] != "completed":
     raise SystemExit(1)
 
 result = state["request"]["result"]
-video = OUT / f"seedance-2.5-{state['payload']['duration']}s-480p.mp4"
+video = OUT / f"{state['payload']['model_id']}-{state['payload']['duration']}s-480p.mp4"
 # Download from the returned media URL without sending the API credential.
 media_request = urllib.request.Request(result["url"], headers={
     "User-Agent": "Mozilla/5.0",
