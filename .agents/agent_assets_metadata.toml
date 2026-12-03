@@ -1916,3 +1916,17 @@ mtime_ms = 1796310749490
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/02ef8fb4-75d7-4612-b951-a7e638d1afe0/2e5f50a1-9f7c-4ede-b2b6-dd5241b69f2f"
 storage_version_token = "1796310772819162"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "uAuZ5cfCTIhybSZAJHx2F"
+uri = "file://generated-artifacts/mage-seedance-test-30s-new-key-20261203/seedance-2.5-30s-480p.mp4"
+type = "video"
+title = "Hasil tes Mage.space — Seedance 2.5 reguler"
+description = "Key baru berhasil: video 30,08 detik, 854×480, 24 fps, dengan track audio AAC. Biaya 4.635 Gems; saldo akhir 5.365 Gems."
+logical_id = "f1d8b621-1ab3-48da-b1e2-2fc4a3947c5b"
+content_hash = "sha256:547b21f484cffdfc34df0a8400ccee1be82e91ce25334f6bdc55cd65c05efffa"
+size = 2961376
+mtime_ms = 1796316404010
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/f1d8b621-1ab3-48da-b1e2-2fc4a3947c5b/bf8bc20d-998c-4885-8682-b8522929fea6"
+storage_version_token = "1796316434837225"
+content_type = "video/mp4"

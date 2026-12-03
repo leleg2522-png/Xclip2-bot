@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import subprocess
 import time
 import urllib.error
@@ -15,7 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--duration", choices=("4", "15", "30"), default="4")
 parser.add_argument("--model", choices=("seedance-2.5", "seedance-2.5-flash", "cherry-pro"), default="seedance-2.5")
+parser.add_argument("--run-label", default="")
+parser.add_argument("--max-gems", type=int)
 args = parser.parse_args()
+if args.run_label and not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", args.run_label):
+    parser.error("Run label must contain only letters, numbers, underscores or hyphens")
 if args.model == "cherry-pro" and args.duration == "30":
     parser.error("Cherry Pro supports at most 15 seconds")
 ARCHITECTURE = "cherry" if args.model == "cherry-pro" else "seedance"
@@ -26,6 +31,8 @@ OUT = ROOT / "generated-artifacts" / (
     if args.model == "seedance-2.5-flash" else
     "mage-seedance-test" if args.duration == "4" else f"mage-seedance-test-{args.duration}s"
 )
+if args.run_label:
+    OUT = OUT.with_name(OUT.name + "-" + args.run_label)
 OUT.mkdir(parents=True, exist_ok=True)
 STATE = OUT / "request.json"
 KEY = os.environ["MAGE_API_KEY"]
@@ -54,6 +61,27 @@ def save(state):
     temp.replace(STATE)
 
 
+def estimate(payload):
+    body = {
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "estimate_cost", "arguments": {
+            "architecture": ARCHITECTURE, "config": payload,
+        }},
+    }
+    request = urllib.request.Request(
+        "https://mcp.mage.space/mcp",
+        data=json.dumps(body).encode(),
+        headers={"Authorization": "Bearer " + KEY,
+                 "Content-Type": "application/json",
+                 "Accept": "application/json, text/event-stream"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        raw = response.read().decode()
+    if not raw.lstrip().startswith("{"):
+        raw = next(line[6:] for line in raw.splitlines() if line.startswith("data: "))
+    return json.loads(raw)["result"]["structuredContent"]["estimate"]
+
+
 if STATE.exists():
     state = json.loads(STATE.read_text())
 else:
@@ -77,6 +105,17 @@ else:
 if not state.get("request"):
     if state["submit_attempted"]:
         raise SystemExit("Previous submit has ambiguous outcome; investigate, do not resubmit.")
+    if args.max_gems is not None:
+        quote = estimate(state["payload"])
+        state["cost_estimate"] = quote
+        save(state)
+        print("ESTIMATE", json.dumps(quote), flush=True)
+        if (quote.get("status") != "priced"
+                or not isinstance(quote.get("gems"), (int, float))
+                or quote["gems"] > args.max_gems
+                or not quote.get("enough_gems")
+                or quote.get("balance", 0) < quote["gems"]):
+            raise SystemExit("Quote exceeds approval or available Gems; no generation submitted.")
     state["submit_attempted"] = True
     save(state)
     try:
