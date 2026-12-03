@@ -96,6 +96,7 @@ import { MageP2Orders } from './mage-p2-orders';
 import { MageP2Runner } from './mage-p2-runner';
 import { MageKeyPool } from './mage-key-pool';
 import { registerMageAdmin } from './mage-admin';
+import { consumeOctopusxImports, ensureOctopusxImportSchema } from './octopusx-key-import';
 import { KLING4_REFERENCE_VIDEO_MAX_BYTES } from './kling4-reference-video';
 import { createSeedance25P2Bot, type P2Draft, type P2Job, type P2Mode } from './seedance25-edan-bot';
 import {
@@ -15502,6 +15503,9 @@ app.listen(PORT, () => {
   }
   try {
     await octopusxStore.ensureSchema();
+    await ensureOctopusxImportSchema(db);
+    const importedOctopusxKeys = await consumeOctopusxImports(db, octopusxStore.crypto, DATABASE_URL);
+    if (importedOctopusxKeys) console.log(`OctopusX imported ${importedOctopusxKeys} pending database key(s); credentials withheld`);
     try { await octopusxStore.keys.sync(); }
     catch {
       console.warn('Optional OctopusX environment import failed; existing DB keys remain available; details withheld');
