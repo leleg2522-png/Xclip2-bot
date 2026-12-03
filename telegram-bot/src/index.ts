@@ -94,6 +94,10 @@ import { SEEDANCE25_P2 } from './seedance25-edan';
 import { MageSeedance25 } from './mage-seedance25';
 import { MageP2Orders } from './mage-p2-orders';
 import { MageP2Runner } from './mage-p2-runner';
+import { SML_P4, SmlSeedance25 } from './sml-seedance25';
+import { SmlP4Orders } from './sml-p4-orders';
+import { SmlP4Runner } from './sml-p4-runner';
+import { createSmlP4Bot, type SmlP4Mode, type SmlP4Draft } from './sml-p4-bot';
 import { MageDiagnosticError } from './mage-p2-diagnostic';
 import { MageKeyPool } from './mage-key-pool';
 import { registerMageAdmin } from './mage-admin';
@@ -336,6 +340,7 @@ const MODEL_PRICES = {
   kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Picsart Motion Control)
   kling_p2: 4000,      // Kling MC V3 PRO P2 (Picsart Motion Control)
   seedance25_p2: 20000, // Seedance 2.5 P2, 30 seconds, mandatory 1080p finishing.
+  seedance25_p4: SML_P4.price,
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v_15: 5500, // Seedance 2.5 P3 I2V, 15 seconds.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
@@ -1895,6 +1900,7 @@ type Mode =
   | 'genjutsu'
   | BudgetVideoMode
   | P2Mode
+  | SmlP4Mode
   | PosbotSeedance25BotMode
   | 'idle'
   | 'kling_wait_image'
@@ -2031,6 +2037,7 @@ type GenerationDraftKind =
   | 'flora_seedance_2_5_480'
   | 'china_video'
   | 'seedance25_p2'
+  | 'seedance25_p4'
   | 'posbot_seedance25'
   | 'budget_video';
 // Vgenv's draft is separate from the existing 15-second MiniMax wizard.
@@ -2044,6 +2051,7 @@ interface Session {
   mode: Mode;
   budgetVideo?: BudgetVideoDraft;
   seedance25P2?: P2Draft;
+  smlP4Draft?: SmlP4Draft;
   posbotSeedance25Draft?: PosbotSeedance25Draft;
   chinaVideoModel?: ChinaVideoModelKey;
   chinaVideoRatio?: ChinaVideoRatio;
@@ -2298,6 +2306,7 @@ function setSession(userId: number, data: Partial<Session>) {
     ...(data.mode && !data.mode.startsWith('vgenv_') ? { vgenvDraft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('s12_') ? { seedance12Draft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('ntvideo_') ? { newtakeDraft: undefined } : {}),
+    ...(data.mode && !data.mode.startsWith('s25p4_') ? { smlP4Draft: undefined } : {}),
   });
 }
 
@@ -2308,6 +2317,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
   'genjutsu',
   'budget_video_ratio', 'budget_video_image', 'budget_video_end', 'budget_video_prompt',
   's25p2_wait_ratio', 's25p2_wait_media', 's25p2_wait_prompt',
+  's25p4_ratio', 's25p4_images', 's25p4_prompt',
   'posbot_s25_wait_ratio', 'posbot_s25_wait_media', 'posbot_s25_wait_prompt',
   'china_video_wait_ratio', 'china_video_wait_image', 'china_video_wait_prompt',
   'kling_wait_image', 'kling_wait_video', 'kling_wait_prompt',
@@ -2375,6 +2385,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_seedance25_flash_edanbot: 'seedance25_flash',
     mode_genjutsu: 'genjutsu',
     mode_seedance25_p2: 'seedance25_p2',
+    mode_seedance25_p4: 'seedance25_p4',
     mode_posbot_s25_i2v: 'seedance25_flash',
     mode_posbot_s25_r2v: 'posbot_seedance25',
     mode_seedance_mini_edit: 'picsart_i2v',
@@ -2406,6 +2417,7 @@ function generationDraftKindForContinuation(data: string): GenerationDraftKind |
   if (data.startsWith('genjutsu_')) return 'genjutsu';
   if (data.startsWith('bvideo_')) return 'budget_video';
   if (data.startsWith('s25p2_')) return 'seedance25_p2';
+  if (data.startsWith('s25p4_')) return 'seedance25_p4';
   if (data.startsWith('pb25_')) return 'posbot_seedance25';
   if (data.startsWith('china_ratio_')) return 'china_video';
   if (data.startsWith('har_ratio_')) return 'har_models';
@@ -3017,6 +3029,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
       'mode_posbot_s25_i2v',
     )],
     [Markup.button.callback(`Seedance 2.5 P3 · R2V · 30 detik · ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`, 'mode_posbot_s25_r2v')],
+    [Markup.button.callback(`SD 2,5 P4 · Teks / 1–30 gambar · Prompt/TXT · 30s · 720p · ${formatRupiah(MODEL_PRICES.seedance25_p4)}`, 'mode_seedance25_p4')],
     [Markup.button.callback('🌌 Grok Imagine Video', 'mode_pi2v_grok_imagine')],
     [Markup.button.callback('🎬 Creatify Boreal • 20 detik • 1080p', 'mode_pi2v_creatify_boreal')],
     [Markup.button.callback('🎬 LTX 2.5 PRO • 10 detik • 1080p', 'mode_pi2v_ltx_pro')],
@@ -3648,6 +3661,7 @@ function hargaText(
     line('video_seedance25_p2', `Seedance 2.5 P2 · 1–10 gambar · prompt teks/TXT (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
     line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V (15s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)} / 30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}, gambar/video/audio, hasil 1080p)`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
+    line('video_seedance25_p4', `SD 2,5 P4 · teks / 1–30 gambar · prompt teks/TXT (30 detik, 720p) — ${formatRupiah(MODEL_PRICES.seedance25_p4)}`),
     line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
     line('video_creatify', `Creatify Boreal (20 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_creatify_boreal)}`),
     line('video_ltx_pro', `LTX 2.5 PRO (10 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_ltx_pro)}`),
@@ -4316,6 +4330,60 @@ bot.use(async (ctx, next) => {
 });
 
 const mageP2Client = new MageSeedance25(undefined); // CDN downloads need no API key.
+const smlP4Client = new SmlSeedance25(process.env.SML_API_KEY);
+const smlP4Orders = new SmlP4Orders(db);
+let smlP4Ready = false;
+const inspectSmlP4Image = async (bytes: Buffer) => {
+  const info = await sharp(bytes, { limitInputPixels: 40_000_000 }).metadata();
+  if (!['jpeg', 'png'].includes(info.format ?? '')) throw Error('SML_IMAGE_INVALID');
+};
+const smlP4Runner = new SmlP4Runner({
+  orders: smlP4Orders, client: smlP4Client,
+  charge: (job, price, debit) => beginCharge(job.dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER, debit),
+  release: releaseGenerating,
+  downloadImage: id => downloadMageP2Image(id, SML_P4.maxBytes),
+  inspectImage: inspectSmlP4Image,
+  publish: (bytes, video) => publishMedia(bytes, video, undefined, true),
+  remove: removePublishedMedia,
+  inspectVideo: inspectFloraUpscaleVideo,
+  deliver: (job, url, bytes) => sendResult(job.chatId, url,
+    `${SML_P4.label} · ${job.ratio} · 30 detik · 720p\n${formatRupiah(SML_P4.price)}\n\n/menu untuk buat lagi`,
+    true, false, bytes, () => {}),
+  status: async (job, text) => {
+    await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined, text).catch(() => {});
+  },
+  refunded: async (chatId, price) => {
+    await bot.telegram.sendMessage(chatId,
+      `Saldo ${formatRupiah(price)} untuk ${SML_P4.label} dikembalikan karena video tidak berhasil dikirim.`).catch(() => {});
+  },
+  success: async job => {
+    markGenSuccess(job.userId);
+    await bot.telegram.deleteMessage(job.chatId, job.statusMsgId).catch(() => {});
+    await incrementKlingUsage(job.dbUserId);
+  },
+  log: code => console.error(`[sml-p4] ${code}`),
+});
+const smlP4Bot = createSmlP4Bot({
+  getSession, setSession,
+  available: () => smlP4Ready && smlP4Client.configured() && hasPublicMediaHost(),
+  download: downloadMageP2Image,
+  inspect: inspectSmlP4Image,
+  run: async job => {
+    if (!smlP4Ready || !smlP4Client.configured() || !hasPublicMediaHost()) {
+      await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined,
+        `${SML_P4.label} belum tersedia. Saldo belum dipotong.`).catch(() => {});
+      return;
+    }
+    return smlP4Runner.run(job);
+  },
+  failed: () => console.error('[sml-p4] operation interrupted; refund recovery pending'),
+});
+bot.use(async (ctx, next) => {
+  if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('s25p4_')
+    || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
+  if (!await requireLogin(ctx)) return;
+  return smlP4Bot.message(ctx);
+});
 const mageP2Orders = new MageP2Orders(db);
 const mageKeyPool = new MageKeyPool(db, process.env.SESSION_SECRET);
 registerMageAdmin(bot, mageKeyPool, requireAdmin);
@@ -5605,6 +5673,9 @@ bot.on('callback_query', async (ctx) => {
 
   if (data === 'mode_seedance25_p2' || data.startsWith('s25p2_')) {
     return seedance25P2Bot.callback(ctx, data);
+  }
+  if (data === 'mode_seedance25_p4' || data.startsWith('s25p4_')) {
+    return smlP4Bot.callback(ctx, data);
   }
 
   if ((data.startsWith('mode_posbot_s25_') && data !== 'mode_posbot_s25_i2v') || data.startsWith('pb25_')) {
@@ -15546,6 +15617,20 @@ app.listen(PORT, () => {
     console.log(`OctopusX worker ready; ${active.length} order(s) recovered`);
   } catch {
     console.error('OctopusX unavailable: check API key, existing SESSION_SECRET and schema; details withheld');
+  }
+  try {
+    await smlP4Orders.ensureSchema();
+    const recoverSmlP4 = () => smlP4Orders.recover(async order => {
+      await bot.telegram.sendMessage(Number(order.chat_id),
+        `Saldo ${formatRupiah(order.price)} untuk ${SML_P4.label} dikembalikan karena proses terputus. ` +
+        'Permintaan tidak dijalankan ulang. /menu untuk mulai lagi.').catch(() => {});
+    });
+    setInterval(() => { void recoverSmlP4().catch(() => console.error('[sml-p4] refund recovery pending')); }, 30000);
+    await recoverSmlP4();
+    smlP4Ready = true;
+    console.log('SD P4 order journal ready');
+  } catch {
+    console.error('SD P4 unavailable; check configuration and database, details withheld');
   }
   try {
     await mageP2Orders.ensureSchema();

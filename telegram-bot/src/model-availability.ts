@@ -23,6 +23,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_magi_30', label: 'MAGI-2 30 detik', group: 'Video', callbacks: ['mode_ntvideo_magi'] },
   { key: 'video_seedance25_p3_i2v', label: 'Seedance 2.5 P3 I2V', group: 'Video', callbacks: ['mode_posbot_s25_i2v'] },
   { key: 'video_seedance25_p2', label: 'Seedance 2.5 P2', group: 'Video', callbacks: ['mode_seedance25_p2'] },
+  { key: 'video_seedance25_p4', label: 'SD 2,5 P4', group: 'Video', callbacks: ['mode_seedance25_p4'] },
   { key: 'video_seedance25_p3_r2v', label: 'Seedance 2.5 P3 R2V', group: 'Video', callbacks: ['mode_posbot_s25_r2v'] },
   { key: 'video_grok', label: 'Grok Imagine Video', group: 'Video', callbacks: ['mode_pi2v_grok_imagine'] },
   { key: 'video_creatify', label: 'Creatify Boreal', group: 'Video', callbacks: ['mode_pi2v_creatify_boreal'] },
