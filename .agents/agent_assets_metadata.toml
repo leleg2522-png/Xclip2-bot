@@ -1902,3 +1902,17 @@ mtime_ms = 1796310226838
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/c4583dd5-0354-4722-8bd9-7360fadf7e4b/0afe9b37-8692-49b1-8ea5-01e5165ea49c"
 storage_version_token = "1796310263900317"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "jPHxuVDxP1QBgQ8KCWN6l"
+uri = "file://generated-artifacts/octopusx-seedance-30s-new-key/seedance-2.5-30s-480p.mp4"
+type = "video"
+title = "Seedance 2.5 OctopusX — 30 detik, 480p"
+description = "Hasil tes dengan key baru: 854×480, 24 fps, durasi aktual 30,08 detik, video H.264 dengan track audio AAC. Hasil terdeteksi setelah sekitar 4 menit 23 detik; pemakaian 288.625 token."
+logical_id = "02ef8fb4-75d7-4612-b951-a7e638d1afe0"
+content_hash = "sha256:04955315f9d454f32802e1194361c32d132d71507cb9bf9701701e76dc6934c6"
+size = 19629732
+mtime_ms = 1796310749490
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:d33c3d1d-481f-4119-83af-0f98704969cc/02ef8fb4-75d7-4612-b951-a7e638d1afe0/2e5f50a1-9f7c-4ede-b2b6-dd5241b69f2f"
+storage_version_token = "1796310772819162"
+content_type = "video/mp4"

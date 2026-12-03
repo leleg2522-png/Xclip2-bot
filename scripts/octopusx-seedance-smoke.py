@@ -12,8 +12,10 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--duration", type=int, choices=(15, 30), default=15)
+parser.add_argument("--attempt", choices=("original", "new-key"), default="original")
 args = parser.parse_args()
-OUT = ROOT / "generated-artifacts" / f"octopusx-seedance-{args.duration}s"
+suffix = "" if args.attempt == "original" else "-new-key"
+OUT = ROOT / "generated-artifacts" / f"octopusx-seedance-{args.duration}s{suffix}"
 OUT.mkdir(parents=True, exist_ok=True)
 STATE = OUT / "request.json"
 KEY = os.environ["OCTOPUSX_API_KEY"]
