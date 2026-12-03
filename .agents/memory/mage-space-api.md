@@ -18,3 +18,9 @@ Mage CDN downloads may reject Python's default client with HTTP 403 even after g
 **Why:** A live Seedance result on `cdn3.mage.space` returned 403 to the default urllib request, but downloaded successfully with a browser User-Agent and `Referer: https://www.mage.space/`.
 
 **How to apply:** Retry only the media download with those headers, without forwarding the API key to the CDN. Do not resubmit a paid generation for a download failure.
+
+Use Mage's MCP `estimate_cost` for a no-charge quote before any future paid test; REST's default catalog price is not a configuration-specific quote.
+
+**Why:** The official MCP at `https://mcp.mage.space/mcp` accepts the same API key as a Bearer token and exposes `estimate_cost` with `architecture` and `config`. This returned exact configuration-specific pricing without generation, including when the balance was insufficient.
+
+**How to apply:** Discover tool schemas with JSON-RPC `tools/list`, then call `tools/call`. Requests accept `application/json, text/event-stream`. Media duration can be measured for Mage-hosted results, uploads, or data URLs. External-host media may require upload. Magejutsu strictly rejects a 30.08-second result as exceeding its 30-second input limit: trim and verify an exact in-range source first, even when the original generation was requested at 30 seconds.
