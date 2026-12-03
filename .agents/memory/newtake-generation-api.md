@@ -5,9 +5,14 @@ description: Verified browser generation, refresh/device proof, power checks, an
 
 # Newtake generation
 
-## Regular Seedance 2.5 product
+## Historical regular Seedance 2.5 product
 
-Add regular Seedance 2.5 as its own pooled option, not a replacement for
+New regular Seedance 2.5 orders now use OctopusX at Rp18,000/30 seconds/480p,
+as chosen by the user. See [OctopusX](octopusx-api.md). The Newtake configuration
+below is retained only for historical orders and must not be reactivated as the
+new-order route. Flash and MAGI remain on their existing Newtake routes.
+
+The original instruction added regular Seedance 2.5 as its own pooled option, not a replacement for
 Flash, MAGI, or the existing P1/P2/P3 products. Its customer price is
 **Rp23,000 per 30-second video**, with a maximum of **10 reference images**.
 Use the existing browser-session pool rather than the separate OAuth route.
@@ -42,7 +47,8 @@ generation. One text-to-video quote for `magi-2` / `SandAI`, 30s, 1080p,
 
 ## Current integration choice
 
-Continue Newtake through the browser-session account pool, not OAuth/MCP.
+For Flash, MAGI, and historical regular jobs, continue Newtake through the
+browser-session account pool, not OAuth/MCP. New regular orders use OctopusX.
 
 **Why:** The user explicitly corrected the route: “Kita ga pake MCP kita pake yg satu lagi yg pake pool.”
 

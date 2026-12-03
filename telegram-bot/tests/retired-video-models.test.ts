@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel } from '../src/newtake-video';
+import { octopusxMenuModel } from '../src/octopusx';
 import { SEEDANCE12 } from '../src/seedance12';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -19,7 +20,7 @@ const priceFn = ast.statements.find(s => ts.isFunctionDeclaration(s) && s.name?.
 const disabledPrices = new Set<string>();
 const prices = vm.createContext({
   SEEDANCE12,
-  NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel,
+  NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   picsart: { kling4DurationsForModel },
   CHINA_VIDEO_MODELS, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, GENJUTSU_PRICES,
   modelAvailability: {
@@ -38,6 +39,7 @@ vm.runInContext(ts.transpileModule(priceFn.getText(ast), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText, prices);
 const tariff = vm.runInContext('hargaText()', prices);
+assert.match(tariff, /Seedance 2\.5 Biasa Teks \/ 1–10 foto \(30s, 480p, audio\) — Rp18000/);
 assert.match(tariff, /Seedance 2\.5 · 12 detik \(480p, 1–10 gambar\) — Rp4499/);
 assert.doesNotMatch(tariff, /Wan v2|Wan 3\.0 \(30 detik · 480p\)|Seedance 2\.0 \(15 detik · 480p\)|HappyHorse/i);
 assert.match(tariff, /Wan 3\.0 \(hingga 30 detik · 1080p\)/);

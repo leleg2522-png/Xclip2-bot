@@ -57,7 +57,7 @@
 - [Genjutsu character swap](genjutsu-product.md) — 1 video, 1–10 images, user-written prompt; standard Seedance 2.5, 15s/30s packages; review raw owner tests before finishing.
 - [Seedance reference numbering](seedance-reference-numbering.md) — Dreamina-style actual image binding, not cosmetic labels; provider semantics need separate output evidence.
 - [Posbot API contract](posbot-api.md) — use downloadable Markdown: transactions recover job_code; /status/<job_code> returns results without portal login. Never resubmit on parse failure.
-- [Newtake access routes](newtake-generation-api.md) — use the browser pool; regular Seedance is separate, Rp23k/30s, max 10 images. Flash/MAGI stay independent; quotes do not prove generation or funds.
+- [Newtake access routes](newtake-generation-api.md) — browser pool remains for Flash/MAGI and legacy orders; new regular Seedance orders move to OctopusX.
 - [Vgenv video API](vgenv-api.md) — 30s/768p needs Long Videos, not ordinary 15s Videos; verify key capabilities and live quote before promising access or cost.
 - [Mage.space API](mage-space-api.md) — API spends Gems, not unlimited-plan quota; verify live catalog, accepted billing, and downloaded output separately.
-- [OctopusX API](octopusx-api.md) — Seedance 2.5 model-page contract differs from old Doubao docs; rates are per million tokens, not fixed clip prices.
+- [OctopusX API](octopusx-api.md) — replaces Newtake regular Seedance at Rp18k/30s/480p, max 10 images; keep Flash/MAGI and legacy recovery separate; upstream rates are token-based.

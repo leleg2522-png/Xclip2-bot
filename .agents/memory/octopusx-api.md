@@ -5,6 +5,27 @@ description: Prefer current model-specific OctopusX contracts over older Doubao 
 
 # OctopusX
 
+## Selected bot product
+
+For new orders, replace only the regular Seedance 2.5 route previously supplied by
+Newtake with OctopusX. Customer price is **Rp18,000 per 30 seconds at 480p**, with
+text or up to **10 reference images**. Keep Flash, MAGI, and unrelated Seedance
+products unchanged. Historical Newtake jobs must retain their original provider
+and stored charge/refund amounts.
+
+**Why:** The user said “buatkan gw pool key nya dan siapkan project ke bot”,
+specified “ganti yg dari newtake ai”, entered `18000`, and selected text and
+reference images. This authorizes preparing the pool/integration, not releasing
+Railway changes or running a second bot.
+
+**How to apply:** Preserve provider separation for old-order recovery and never
+silently reroute accepted jobs. Use a dedicated pool encryption secret rather
+than changing the existing bot `SESSION_SECRET`: compatibility with the existing
+Railway pool encryption could not be established, and changing it could disable
+unrelated credentials.
+
+## Contracts and billing
+
 Use the current model-detail page and live model catalog for Seedance 2.5, not the older Doubao guide.
 
 **Why:** The Doubao documentation still describes Seedance 1.0/1.5 using `/v1/videos`, while the Seedance 2.5 model page uses `/v1/video/generations` with a `content` array and `metadata` settings. Generic snippets in the public model-detail JSON can also be chat-completion placeholders, not working video contracts.

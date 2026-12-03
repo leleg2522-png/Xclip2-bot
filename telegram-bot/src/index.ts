@@ -58,6 +58,11 @@ import { NewtakeVideoStore } from './newtake-video-store';
 import { NewtakeVideoApi } from './newtake-video-api';
 import { NewtakeVideoWorker } from './newtake-video-worker';
 import { prepareNewtakeDelivery } from './newtake-video-media';
+import { OctopusxKeyPool } from './octopusx-key-pool';
+import { OctopusxStore } from './octopusx-store';
+import { OctopusxWorker } from './octopusx-worker';
+import { registerOctopusxAdmin } from './octopusx-admin';
+import { octopusxMenuModel, octopusxResultUrl } from './octopusx';
 import * as klikqris from './klikqris';
 import { activateOctoberPromo, octoberPromoStatus, octoberPromoPrice, octoberPromoText, type OctoberPromoStatus } from './october-topup-promo';
 import {
@@ -241,6 +246,10 @@ let newtakeVideoStore: NewtakeVideoStore | undefined;
 try { newtakeVideoStore = new NewtakeVideoStore(db, process.env.SESSION_SECRET); } catch {}
 let newtakeVideoReady = false;
 const newtakeLocalJobs = new Set<string>();
+const octopusxKeyPool = new OctopusxKeyPool(db, process.env.OCTOPUSX_POOL_SECRET);
+const octopusxStore = new OctopusxStore(octopusxKeyPool);
+let octopusxReady = false;
+const octopusxLocalJobs = new Set<string>();
 // OAuth code/refresh exchanges use the raw pool, not the auto-retry DB wrapper.
 const newtakeMcpStore = new NewtakeMcpStore(db, process.env.SESSION_SECRET);
 const newtakeMcpOAuth = new NewtakeMcpOAuth(newtakeMcpStore, publicBaseUrl, async owner => {
@@ -1777,6 +1786,7 @@ registerVivareelAdmin(bot, vivareelKeyPool, requireAdmin);
 registerDeapiAdmin(bot, deapiKeyPool, requireAdmin);
 registerVeniceAdmin(bot, veniceKeyPool, requireAdmin);
 registerNewtakeAdmin(bot, newtakeAccountPool, requireAdmin);
+registerOctopusxAdmin(bot, octopusxKeyPool, octopusxStore, requireAdmin);
 registerVgenvAdmin(bot, vgenvKeyPool, requireAdmin);
 registerNewtakeMcpAdmin(bot, newtakeMcpOAuth, requireAdmin);
 const microdramaStore = new PgDramaStore(db);
@@ -2981,7 +2991,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
-    [Markup.button.callback(`${newtakeModel('standard').label} · 30 detik · 480p · ${formatRupiah(newtakeModel('standard').price)}`, 'mode_ntvideo_standard')],
+    [Markup.button.callback(`${octopusxMenuModel().label} · 30 detik · 480p · ${formatRupiah(octopusxMenuModel().price)}`, 'mode_ntvideo_standard')],
     [Markup.button.callback(`MAGI-2 · 30 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
     [Markup.button.callback(`Genjutsu · 15s ${formatRupiah(GENJUTSU_PRICES[15])} · 30s ${formatRupiah(GENJUTSU_PRICES[30])}`, 'mode_genjutsu')],
     [Markup.button.callback(`Seedance 2.5 P2 · Gambar / Video / Audio · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
@@ -3615,7 +3625,7 @@ function hargaText(
     line('video_seedance25_12', `${SEEDANCE12.label} (480p, 1–10 gambar) — ${formatRupiah(MODEL_PRICES.seedance25_12)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
-    line('video_seedance25_standard_30', `${newtakeModel('standard').label} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(newtakeModel('standard').price)}`),
+    line('video_seedance25_standard_30', `${octopusxMenuModel().label} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(octopusxMenuModel().price)}`),
     line('video_magi_30', `MAGI-2 Teks / 1–10 foto (30s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
@@ -3874,8 +3884,42 @@ const newtakeVideoWorker = newtakeVideoStore ? new NewtakeVideoWorker({
   },
   log: (key, kind) => console.error(`[newtake] ${kind} request=${key}; details withheld`),
 }) : undefined;
+const octopusxWorker = new OctopusxWorker({
+  store: octopusxStore, baseUrl: publicBaseUrl,
+  deliver: async (job, rawUrl) => {
+    const input = await octopusxStore.decodeInput(job);
+    const output = await downloadBuffer(octopusxResultUrl(rawUrl));
+    const bytes = await prepareNewtakeDelivery(output.buf, input);
+    const caption = `${octopusxMenuModel().label} · 30 detik · 480p · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
+    if (bytes.length <= 48 * 1024 * 1024) {
+      await retryTelegramRateLimit(() => bot.telegram.sendVideo(Number(job.chat_id),
+        { source: bytes, filename: 'seedance-2.5.mp4' }, { caption, supports_streaming: true }));
+    } else {
+      const link = await publishMedia(bytes, true);
+      await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(job.chat_id),
+        `Video selesai. Segera simpan karena tautan berlaku sementara:\n${link}\n\n${caption}`));
+    }
+    return true;
+  },
+  refunded: async job => {
+    await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(job.chat_id),
+      `Video tidak berhasil dibuat atau pengirimannya tidak dapat dikonfirmasi. Saldo ${formatRupiah(job.price)} dikembalikan penuh.\n` +
+      `Kode: ${job.id}\n/menu untuk kembali.`));
+  },
+  settled: (job, delivered) => {
+    if (octopusxLocalJobs.delete(job.id)) releaseGenerating(job.user_id);
+    if (delivered) markGenSuccess(Number(job.chat_id));
+  },
+  log: (id, category) => console.error(`[octopusx] ${category} request=${id}; details withheld`),
+});
 const newtakeVideoBot = createNewtakeVideoBot({
-  session: getSession, set: setSession, available: () => newtakeVideoReady,
+  session: getSession, set: setSession,
+  available: async model => {
+    if (model !== 'standard') return newtakeVideoReady;
+    try { return octopusxReady && hasPublicMediaHost() && (await octopusxKeyPool.stats()).available > 0; }
+    catch { return false; }
+  },
+  config: model => model === 'standard' ? octopusxMenuModel() : newtakeModel(model),
   download: async fileId => {
     const link = await bot.telegram.getFileLink(fileId);
     const response = await telegramHttp.get(link.href, {
@@ -3888,8 +3932,16 @@ const newtakeVideoBot = createNewtakeVideoBot({
     return { bytes: data.toString('base64'), width: info.width, height: info.height };
   },
   run: async (ctx, userId, key, input) => {
-    const config = newtakeModel(input.model);
-    if (!newtakeVideoReady || !newtakeVideoStore) return ctx.reply('Model belum siap. Saldo tidak dipotong.');
+    const useOctopusx = input.model === 'standard';
+    const config = useOctopusx ? octopusxMenuModel() : newtakeModel(input.model);
+    const orderStore = useOctopusx ? octopusxStore : newtakeVideoStore;
+    const localJobs = useOctopusx ? octopusxLocalJobs : newtakeLocalJobs;
+    if (!(useOctopusx ? octopusxReady && hasPublicMediaHost() : newtakeVideoReady) || !orderStore) {
+      return ctx.reply('Model belum siap. Saldo tidak dipotong.');
+    }
+    if (useOctopusx && (await octopusxKeyPool.stats()).available < 1) {
+      return ctx.reply('Model sedang penuh atau kuota belum tersedia. Saldo tidak dipotong.');
+    }
     if ((generating.get(userId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
       return ctx.reply(chargeFailMsg('busy', config.price));
     }
@@ -3897,21 +3949,26 @@ const newtakeVideoBot = createNewtakeVideoBot({
     let tracked = false;
     try {
       let result: 'created' | 'existing' | 'busy' | 'insufficient' | 'error';
-      try { result = await newtakeVideoStore.create(key, userId, ctx.chat.id, config.price, input); }
+      try {
+        result = useOctopusx
+          ? await octopusxStore.create(key, userId, ctx.chat.id, input)
+          : await newtakeVideoStore!.create(key, userId, ctx.chat.id, config.price, input);
+      }
       catch {
         // An ambiguous COMMIT is reconciled by the same key, never another debit.
-        const saved = await newtakeVideoStore.get(key);
+        const saved = await orderStore.get(key);
         if (!saved || saved.user_id !== userId) throw Error('NEWTAKE_CHARGE_NOT_CONFIRMED');
         result = 'existing';
       }
       if (result !== 'created' && result !== 'existing') {
         return ctx.reply(chargeFailMsg(result === 'error' ? 'error' : result, config.price));
       }
-      if (!newtakeLocalJobs.has(key)) { newtakeLocalJobs.add(key); tracked = true; }
+      if (!localJobs.has(key)) { localJobs.add(key); tracked = true; }
       await ctx.reply(`${config.label} · 30 detik · 480p masuk antrean.\n` +
         `Harga ${formatRupiah(config.price)}. Hasil dikirim otomatis; gagal generate/kirim = saldo kembali.\n` +
         `Kode: ${key}\nPesanan yang sudah tersimpan tetap dipulihkan setelah bot restart.`).catch(() => {});
-      void newtakeVideoWorker?.tick().catch(() => console.error('[newtake] worker requires attention'));
+      void (useOctopusx ? octopusxWorker.tick() : newtakeVideoWorker?.tick())
+        ?.catch(() => console.error('[seedance] worker requires attention'));
     } catch {
       await ctx.reply(`Status pesanan belum dapat dikonfirmasi. Jangan kirim ulang; hubungi admin dengan kode ${key}.`).catch(() => {});
     } finally {
@@ -15204,6 +15261,18 @@ async function refundExpiredBridgeJobs(): Promise<void> {
 const app = express();
 const PORT = process.env.PORT || 3000;
 registerNewtakeMcpRoutes(app, newtakeMcpOAuth, publicBaseUrl);
+// Random 256-bit token, bounded index, encrypted DB-backed image; survives process restarts.
+app.get('/ref/sd25/:token/:image', async (req, res) => {
+  if (!/^[0-9]\.jpg$/.test(req.params.image)) { res.status(404).end(); return; }
+  try {
+    const image = await octopusxStore.reference(req.params.token, Number(req.params.image.split('.')[0]));
+    if (!image) { res.status(404).end(); return; }
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(image);
+  } catch { res.status(404).end(); }
+});
 app.use(express.json({ limit: '32kb' }));
 
 app.get('/', (_req, res) => res.send('OK'));
@@ -15427,6 +15496,22 @@ app.listen(PORT, () => {
     }
   } catch {
     console.error('Newtake pool initialization failed; credential details withheld');
+  }
+  try {
+    await octopusxStore.ensureSchema();
+    await octopusxKeyPool.verifyEncryption();
+    const active = await octopusxStore.active();
+    for (const job of active) {
+      octopusxLocalJobs.add(job.id);
+      generating.set(job.user_id, (generating.get(job.user_id) ?? 0) + 1);
+    }
+    octopusxReady = true;
+    // Independent of public menu readiness: accepted jobs must keep their original key.
+    void octopusxWorker.tick().catch(() => console.error('[octopusx] recovery pending'));
+    setInterval(() => { void octopusxWorker.tick().catch(() => console.error('[octopusx] recovery pending')); }, 15000);
+    console.log(`OctopusX worker ready; ${active.length} order(s) recovered`);
+  } catch {
+    console.error('OctopusX unavailable: check schema and matching encryption secret; details withheld');
   }
   try {
     await newtakeMcpStore.ensureSchema();

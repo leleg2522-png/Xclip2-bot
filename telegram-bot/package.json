@@ -4,6 +4,9 @@
   "description": "Telegram bot for video generation, including Kling Motion Control via Picsart",
   "main": "dist/index.js",
   "scripts": {
+    "test:octopusx": "tsx tests/octopusx.test.ts",
+    "test:octopusx-pg": "tsx tests/octopusx-pg.test.ts",
+    "setup:octopusx-pool": "tsx scripts/setup-octopusx-pool.ts",
     "test:seedance12": "tsx tests/seedance12.test.ts",
     "test:newtake-video": "tsx tests/newtake-video.test.ts",
     "test:newtake-magi": "tsx tests/newtake-magi.test.ts",
@@ -81,7 +84,7 @@
     "@types/pg": "^8.20.0",
     "axios": "^1.7.9",
     "bcryptjs": "^3.0.3",
-    "express": "^5.2.1",
+    "express": "^5.3.0",
     "form-data": "^4.0.5",
     "https-proxy-agent": "^7.0.6",
     "pg": "^8.20.0",

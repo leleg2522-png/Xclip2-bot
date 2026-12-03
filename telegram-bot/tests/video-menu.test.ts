@@ -10,6 +10,7 @@ import { isRetiredVideoCallback } from '../src/retired-video-models';
 import { BUDGET_VIDEO_MODELS, isBudgetVideoModel } from '../src/budget-video-api';
 import { GENJUTSU_PRICES } from '../src/genjutsu';
 import { NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel } from '../src/newtake-video';
+import { octopusxMenuModel } from '../src/octopusx';
 import { filterModelRows, modelControlKeyForCallback } from '../src/model-availability';
 import { SEEDANCE12 } from '../src/seedance12';
 
@@ -24,7 +25,7 @@ assert.equal(functions.match(/function /g)?.length, functionNames.length);
 const disabledModelKeys = new Set<string>();
 const context = vm.createContext({
   SEEDANCE12,
-  NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel,
+  NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
   filterModelRows, modelControlKeyForCallback,
   modelAvailability: { isEnabled: (key: string) => !disabledModelKeys.has(key) },
@@ -58,7 +59,7 @@ assert(!JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)))
   .flat().some((b: any) => b.callback_data === 'mode_seedance12'));
 disabledModelKeys.delete('video_seedance25_12');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_ntvideo_standard').text,
-  /Seedance 2\.5 Biasa · 30 detik · 480p · Rp23\.000/);
+  /Seedance 2\.5 Biasa · 30 detik · 480p · Rp18\.000/);
 disabledModelKeys.add('video_seedance25_standard_30');
 const withoutStandard = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert(!withoutStandard.flat().some((b: any) => b.callback_data === 'mode_ntvideo_standard'));
