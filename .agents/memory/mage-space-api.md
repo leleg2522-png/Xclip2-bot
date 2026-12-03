@@ -19,6 +19,12 @@ Mage CDN downloads may reject Python's default client with HTTP 403 even after g
 
 **How to apply:** Retry only the media download with those headers, without forwarding the API key to the CDN. Do not resubmit a paid generation for a download failure.
 
+Use uploaded media URLs rather than large inline data URLs when requesting cost estimates.
+
+**Why:** A 3.2 MB PNG encoded inline caused Mage's MCP cost-estimate endpoint to return HTTP 413. The same image uploaded through the official upload ticket produced a valid quote.
+
+**How to apply:** Upload the image using Mage's signed storage ticket and pass the returned Mage URL to both quote and generation. Keep authorization headers off the storage request; an estimate failure is not an accepted paid generation.
+
 Use Mage's MCP `estimate_cost` for a no-charge quote before any future paid test; REST's default catalog price is not a configuration-specific quote.
 
 **Why:** The official MCP at `https://mcp.mage.space/mcp` accepts the same API key as a Bearer token and exposes `estimate_cost` with `architecture` and `config`. This returned exact configuration-specific pricing without generation, including when the balance was insufficient.
