@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } f
 
 export class OctopusxCrypto {
   private key() {
-    if (!this.secret || this.secret.length < 32) throw Error('OCTOPUSX_SECRET_REQUIRED');
+    if (!this.secret || this.secret.length < 16) throw Error('SESSION_SECRET_REQUIRED');
     return Buffer.from(hkdfSync('sha256', this.secret, 'octopusx-pool', 'credentials-v1', 32));
   }
   constructor(private readonly secret: string | undefined) {}

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { OctopusxCrypto } from '../src/octopusx-crypto';
-import { parseOctopusxKeys } from '../src/octopusx-key-pool';
 import { OctopusxClient, OctopusxError, OCTOPUSX_PRICE, octopusxMenuModel, octopusxPayload, octopusxResultUrl } from '../src/octopusx';
 import { createNewtakeVideoBot } from '../src/newtake-video-bot';
 import { newtakeModel, type NewtakeVideoInput } from '../src/newtake-video';
@@ -18,8 +17,6 @@ async function main() {
   assert.notEqual(crypto.encrypt('same'), crypto.encrypt('same'));
   assert.throws(() => new OctopusxCrypto('different-secret-at-least-16').decrypt(encrypted));
   assert.throws(() => new OctopusxCrypto(undefined).encrypt('test'));
-  assert.deepEqual(parseOctopusxKeys('["test-key-1","test-key-1","test-key-2"]'), ['test-key-1', 'test-key-2']);
-  for (const value of ['', '{}', '[]', '["bad key"]', '[123]']) assert.throws(() => parseOctopusxKeys(value));
   assert.equal(OCTOPUSX_PRICE, 18000);
   assert.equal(octopusxMenuModel().price, 18000);
   assert.equal(newtakeModel('standard').price, 23000, 'Old Newtake orders retain their contract');
@@ -127,6 +124,8 @@ async function main() {
   assert.match(index, /octopusxStore\.create\(key, userId, ctx\.chat\.id, input\)/);
   assert.match(index, /newtakeVideoStore!\.create\(key, userId, ctx\.chat\.id, config\.price, input\)/);
   assert.match(index, /\/ref\/sd25\/:token\/:image/);
+  assert.doesNotMatch(index, /OCTOPUSX_POOL_SECRET|octopusxKeyPool/);
+  assert.match(index, /new OctopusxStore\(db, process\.env\.SESSION_SECRET\)/);
   console.log('OctopusX contracts, crypto, explicit rejection safety, routes, and 10-image UI passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

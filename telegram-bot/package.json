@@ -6,7 +6,7 @@
   "scripts": {
     "test:octopusx": "tsx tests/octopusx.test.ts",
     "test:octopusx-pg": "tsx tests/octopusx-pg.test.ts",
-    "setup:octopusx-pool": "tsx scripts/setup-octopusx-pool.ts",
+    "setup:octopusx": "tsx scripts/setup-octopusx.ts",
     "test:seedance12": "tsx tests/seedance12.test.ts",
     "test:newtake-video": "tsx tests/newtake-video.test.ts",
     "test:newtake-magi": "tsx tests/newtake-magi.test.ts",

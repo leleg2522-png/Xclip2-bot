@@ -58,7 +58,6 @@ import { NewtakeVideoStore } from './newtake-video-store';
 import { NewtakeVideoApi } from './newtake-video-api';
 import { NewtakeVideoWorker } from './newtake-video-worker';
 import { prepareNewtakeDelivery } from './newtake-video-media';
-import { OctopusxKeyPool } from './octopusx-key-pool';
 import { OctopusxStore } from './octopusx-store';
 import { OctopusxWorker } from './octopusx-worker';
 import { registerOctopusxAdmin } from './octopusx-admin';
@@ -246,8 +245,8 @@ let newtakeVideoStore: NewtakeVideoStore | undefined;
 try { newtakeVideoStore = new NewtakeVideoStore(db, process.env.SESSION_SECRET); } catch {}
 let newtakeVideoReady = false;
 const newtakeLocalJobs = new Set<string>();
-const octopusxKeyPool = new OctopusxKeyPool(db, process.env.OCTOPUSX_POOL_SECRET);
-const octopusxStore = new OctopusxStore(octopusxKeyPool);
+// Direct API key from Secrets; no credential table, import commands or extra secret.
+const octopusxStore = new OctopusxStore(db, process.env.SESSION_SECRET);
 let octopusxReady = false;
 const octopusxLocalJobs = new Set<string>();
 // OAuth code/refresh exchanges use the raw pool, not the auto-retry DB wrapper.
@@ -1786,7 +1785,7 @@ registerVivareelAdmin(bot, vivareelKeyPool, requireAdmin);
 registerDeapiAdmin(bot, deapiKeyPool, requireAdmin);
 registerVeniceAdmin(bot, veniceKeyPool, requireAdmin);
 registerNewtakeAdmin(bot, newtakeAccountPool, requireAdmin);
-registerOctopusxAdmin(bot, octopusxKeyPool, octopusxStore, requireAdmin);
+registerOctopusxAdmin(bot, octopusxStore, requireAdmin);
 registerVgenvAdmin(bot, vgenvKeyPool, requireAdmin);
 registerNewtakeMcpAdmin(bot, newtakeMcpOAuth, requireAdmin);
 const microdramaStore = new PgDramaStore(db);
@@ -3916,8 +3915,7 @@ const newtakeVideoBot = createNewtakeVideoBot({
   session: getSession, set: setSession,
   available: async model => {
     if (model !== 'standard') return newtakeVideoReady;
-    try { return octopusxReady && hasPublicMediaHost() && (await octopusxKeyPool.stats()).available > 0; }
-    catch { return false; }
+    return octopusxReady && hasPublicMediaHost() && octopusxStore.configured();
   },
   config: model => model === 'standard' ? octopusxMenuModel() : newtakeModel(model),
   download: async fileId => {
@@ -3939,8 +3937,8 @@ const newtakeVideoBot = createNewtakeVideoBot({
     if (!(useOctopusx ? octopusxReady && hasPublicMediaHost() : newtakeVideoReady) || !orderStore) {
       return ctx.reply('Model belum siap. Saldo tidak dipotong.');
     }
-    if (useOctopusx && (await octopusxKeyPool.stats()).available < 1) {
-      return ctx.reply('Model sedang penuh atau kuota belum tersedia. Saldo tidak dipotong.');
+    if (useOctopusx && !octopusxStore.configured()) {
+      return ctx.reply('Model belum siap. Saldo tidak dipotong.');
     }
     if ((generating.get(userId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
       return ctx.reply(chargeFailMsg('busy', config.price));
@@ -15499,7 +15497,7 @@ app.listen(PORT, () => {
   }
   try {
     await octopusxStore.ensureSchema();
-    await octopusxKeyPool.verifyEncryption();
+    await octopusxStore.verifyConfiguration();
     const active = await octopusxStore.active();
     for (const job of active) {
       octopusxLocalJobs.add(job.id);
@@ -15511,7 +15509,7 @@ app.listen(PORT, () => {
     setInterval(() => { void octopusxWorker.tick().catch(() => console.error('[octopusx] recovery pending')); }, 15000);
     console.log(`OctopusX worker ready; ${active.length} order(s) recovered`);
   } catch {
-    console.error('OctopusX unavailable: check schema and matching encryption secret; details withheld');
+    console.error('OctopusX unavailable: check API key, existing SESSION_SECRET and schema; details withheld');
   }
   try {
     await newtakeMcpStore.ensureSchema();

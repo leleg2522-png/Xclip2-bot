@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { OctopusxKeyPool } from '../src/octopusx-key-pool';
 import { OctopusxStore, type OctopusxJob } from '../src/octopusx-store';
 import { OctopusxWorker } from '../src/octopusx-worker';
 import { OctopusxError } from '../src/octopusx';
@@ -17,8 +16,8 @@ async function main() {
   try {
     await control.query(`CREATE SCHEMA ${schema}`);
     await db.query('CREATE TABLE users(id INTEGER PRIMARY KEY, saldo INTEGER NOT NULL)');
-    const pool = new OctopusxKeyPool(db, 'test-only-secret-at-least-32-chars');
-    const store = new OctopusxStore(pool);
+    let apiKey = 'test-api-key-first';
+    const store = new OctopusxStore(db, 'test-only-session-secret-at-least-32-chars', () => apiKey);
     await store.ensureSchema();
     let submits = 0, delivered = 0, notices = 0, behavior = 'complete';
     const factory = (key: string): any => ({
@@ -26,7 +25,7 @@ async function main() {
       submit: async () => {
         submits++;
         if (behavior === 'ambiguous') throw new OctopusxError('ambiguous');
-        if (behavior === 'rotate' && key === 'test-key-first') throw new OctopusxError('low_credit', true);
+        if (behavior === 'quota') throw new OctopusxError('low_credit', true);
         return `task_test_${submits}`;
       },
       progress: async () => {
@@ -43,10 +42,10 @@ async function main() {
       refunded: async () => { notices++; }, settled: () => {}, log: () => {},
     });
     const saldo = async () => Number((await db.query('SELECT saldo FROM users WHERE id=1')).rows[0].saldo);
-    async function reset(keys = ['test-key-first', 'test-key-second']) {
-      await db.query('TRUNCATE octopusx_video_jobs,octopusx_key_pool,users RESTART IDENTITY CASCADE');
+    async function reset() {
+      await db.query('TRUNCATE octopusx_video_jobs,users RESTART IDENTITY CASCADE');
       await db.query('INSERT INTO users VALUES(1,100000)');
-      await pool.addKeys(keys);
+      apiKey = 'test-api-key-first';
       submits = delivered = notices = 0; behavior = 'complete';
     }
     await reset();
@@ -60,10 +59,12 @@ async function main() {
     assert.equal(submits, 1);
     assert.equal(await store.refund((await store.get(id))!), false);
     assert.equal(await saldo(), 82000);
-    assert.equal(await pool.addKeys(['test-key-first']), 0);
-    const raw = (await db.query('SELECT key_cipher FROM octopusx_key_pool LIMIT 1')).rows[0].key_cipher;
-    assert.ok(!raw.includes('test-key'));
-    assert.equal(await pool.verifyEncryption(), 2);
+    const stored = (await store.get(id))!;
+    assert.ok(!JSON.stringify(stored).includes(apiKey), 'API key is not stored in job rows');
+    assert.match(stored.api_key_hash, /^[a-f0-9]{64}$/);
+    await store.verifyConfiguration();
+    const tables = (await db.query("SELECT tablename FROM pg_tables WHERE schemaname=current_schema()")).rows.map(row => row.tablename);
+    assert.ok(!tables.includes('octopusx_key_pool'), 'Direct API needs no credential table');
 
     await reset();
     const pendingId = randomUUID();
@@ -79,18 +80,15 @@ async function main() {
     assert.equal(delivered, 1);
 
     await reset();
-    const rotateId = randomUUID();
-    behavior = 'rotate';
-    await store.create(rotateId, 1, 42, input);
+    const quotaId = randomUUID();
+    behavior = 'quota';
+    await store.create(quotaId, 1, 42, input);
     await worker().tick();
-    assert.equal((await store.get(rotateId))!.stage, 'queued');
-    assert.equal((await pool.list())[0].status, 'low_credit');
-    await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
+    assert.equal((await store.get(quotaId))!.stage, 'refunded');
     await worker().tick();
-    assert.equal(submits, 2, 'Only the explicitly rejected submit permits key rotation');
-    assert.equal(delivered, 1);
-    assert.equal(await saldo(), 82000);
-    assert.equal((await store.get(rotateId))!.key_id, 2);
+    assert.equal(submits, 1, 'Quota failure refunds without any submit replay');
+    assert.equal(delivered, 0);
+    assert.equal(await saldo(), 100000);
 
     await reset();
     const ambiguousId = randomUUID();
@@ -104,22 +102,20 @@ async function main() {
     await worker().tick();
     assert.equal(submits, 1, 'Ambiguous submit never replays or rotates');
     assert.equal(notices, 1);
-    assert.equal((await pool.list())[0].active_jobs, 1, 'Uncertain paid job retains its key pin');
+    assert.ok(ambiguous.submit_started_at, 'Ambiguous submit keeps its durable submission marker');
 
     await reset();
     const savedSubmit = randomUUID();
     await store.create(savedSubmit, 1, 42, input);
     const interrupted = (await store.claim())!;
-    assert.equal(await store.reserve(interrupted), true);
-    const reserved = (await store.get(savedSubmit))!;
-    await store.beginSubmit(reserved);
-    await store.defer(reserved);
+    await store.beginSubmit(interrupted);
+    await store.defer(interrupted);
     await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
     await worker().tick();
     assert.equal(submits, 0, 'Recovered submitting state must not replay a paid POST');
     assert.equal((await store.get(savedSubmit))!.stage, 'refunded');
     assert.equal(await saldo(), 100000);
-    assert.equal((await pool.list())[0].active_jobs, 1);
+    assert.ok((await store.get(savedSubmit))!.submit_started_at);
 
     await reset();
     const ackId = randomUUID(), ackWorker = worker();
@@ -147,7 +143,6 @@ async function main() {
     assert.equal(await saldo(), 100000);
     await worker().tick();
     assert.equal(submits, 1, 'Lost accepted-ID persistence must not create another paid task');
-    assert.equal((await pool.list())[0].active_jobs, 1);
     store.accepted = originalAccept;
 
     await reset();
@@ -161,7 +156,6 @@ async function main() {
     await worker().tick();
     assert.equal((await store.get(authId))!.stage, 'refunded');
     assert.equal((await store.get(authId))!.provider_id, acceptedId);
-    assert.equal((await pool.list())[0].status, 'invalid');
     assert.equal(submits, 1);
     assert.equal(await saldo(), 100000);
     behavior = 'complete';
@@ -183,12 +177,32 @@ async function main() {
       assert.equal(notices, 1, 'Refund notification is idempotent');
     }
 
-    await reset(['test-key-first']);
+    await reset();
+    const changedKeyId = randomUUID();
+    behavior = 'pending';
+    await store.create(changedKeyId, 1, 42, input);
+    await worker().tick();
+    const originalTask = (await store.get(changedKeyId))!.provider_id;
+    apiKey = 'test-api-key-replaced';
+    await db.query('UPDATE octopusx_video_jobs SET next_check=NOW()');
+    await worker().tick();
+    assert.equal((await store.get(changedKeyId))!.stage, 'refunded');
+    assert.equal((await store.get(changedKeyId))!.provider_id, originalTask);
+    assert.equal(await saldo(), 100000);
+    assert.equal(submits, 1, 'Changing the configured key cannot resubmit an accepted job');
+    await worker().tick();
+    assert.equal(submits, 1);
+    apiKey = '';
+    assert.equal(store.configured(), false);
+    await assert.rejects(store.create(randomUUID(), 1, 42, input));
+    assert.equal(await saldo(), 100000, 'Missing key fails before charging');
+
+    await reset();
     const refsId = randomUUID();
     const refs: NewtakeVideoInput = { ...input, images: [{ bytes: 'aGVsbG8=', width: 10, height: 10 }] };
     await store.create(refsId, 1, 42, refs);
     const refsJob = (await store.get(refsId))!;
-    const restartedStore = new OctopusxStore(new OctopusxKeyPool(db, 'test-only-secret-at-least-32-chars'));
+    const restartedStore = new OctopusxStore(db, 'test-only-session-secret-at-least-32-chars', () => apiKey);
     assert.equal((await restartedStore.reference(refsJob.reference_token, 0))!.toString(), 'hello');
     assert.equal(await restartedStore.reference(refsJob.reference_token, 10), null);
     assert.equal(await restartedStore.reference('bad-token', 0), null);
@@ -196,9 +210,10 @@ async function main() {
     assert.equal(await restartedStore.reference(refsJob.reference_token, 0), null);
     await store.create(randomUUID(), 1, 42, input);
     const claims = (await Promise.all([store.claim(), store.claim()])).filter(Boolean) as OctopusxJob[];
-    const reservations = await Promise.all(claims.map(job => store.reserve(job)));
-    assert.equal(reservations.filter(Boolean).length, 1, 'A key cannot be reserved by two concurrent orders');
-    console.log('OctopusX isolated PostgreSQL: debit/refund, rotation, ambiguous submit, restart, key lease and durable references passed.');
+    assert.equal(new Set(claims.map(job => job.id)).size, 2, 'Concurrent workers claim different orders');
+    await store.beginSubmit(claims[0]);
+    await assert.rejects(store.beginSubmit(claims[0]), /ALREADY_SUBMITTED/);
+    console.log('OctopusX direct API PostgreSQL: debit/refund, no replay, restart, key replacement and durable references passed.');
   } finally {
     await db.end();
     await control.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);

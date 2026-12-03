@@ -1,4 +1,4 @@
-# Seedance 2.5 reguler — pool OctopusX
+# Seedance 2.5 reguler — API OctopusX langsung
 
 Mengganti **order baru** dari tombol `Seedance 2.5 Biasa` yang sebelumnya menuju Newtake.
 Paket: **Rp18.000 / 30 detik / 480p / audio**, teks atau maksimum **10 gambar referensi**.
@@ -9,15 +9,15 @@ sisi pendek 480 piksel, rasio sesuai, dan ada audio. Tidak ada upscale tersembun
 historis dengan provider dan harga yang tersimpan; harga lama bukan harga order baru.
 Nama provider hanya untuk admin/log, bukan menu atau hasil pelanggan.
 
-## Konfigurasi yang harus sama di Replit dan Railway
+## Konfigurasi Railway
 
 - `RAILWAY_DATABASE_URL`: database bot yang sudah ada. Jangan mengganti database.
-- `OCTOPUSX_POOL_SECRET`: **rahasia acak minimal 32 karakter**, sama persis di Replit
-  dan Railway. Khusus enkripsi pool/order ini. **Jangan mengubah `SESSION_SECRET`
-  milik bot/pool lama.** Mengganti rahasia OctopusX setelah digunakan membuat
-  key/order sebelumnya tidak terbaca; simpan dengan aman.
-- `OCTOPUSX_API_KEY`: key tunggal untuk impor awal, tidak otomatis diimpor saat boot.
-- Opsional `OCTOPUSX_API_KEYS_JSON`: array JSON berisi key tambahan, hanya di Secrets.
+- `OCTOPUSX_API_KEY`: langsung dipakai untuk submit dan polling. Tidak ada impor,
+  tabel credential, pool key, atau secret OctopusX tambahan.
+- `SESSION_SECRET`: tetap gunakan milik bot yang sudah ada, tanpa diubah.
+  Ini hanya melindungi data order/gambar di database, bukan untuk menyimpan API key.
+  Persiapan schema dari Replit tidak menulis data terenkripsi atau memerlukan
+  kesamaan SESSION_SECRET Replit dengan Railway.
 - Domain publik HTTPS Railway (`RAILWAY_PUBLIC_DOMAIN` otomatis) atau
   `PUBLIC_BASE_URL` yang mengarah ke server bot. Referensi gambar memerlukan domain ini.
 
@@ -26,17 +26,17 @@ Tidak perlu mengubah `MAGE_API_KEY`, pool Newtake, Flash, atau MAGI.
 
 ## Persiapan database — tidak menjalankan bot
 
-Jalankan dari folder `telegram-bot` setelah rahasia khusus tersedia:
+Jalankan dari folder `telegram-bot`; tidak ada tahap impor key:
 
 ```sh
 pnpm install --ignore-workspace --frozen-lockfile
-pnpm run setup:octopusx-pool -- --apply --verify
+pnpm run setup:octopusx -- --apply --verify
 ```
 
 Persiapan memakai transaksi dan advisory lock. Hanya membuat tabel/index baru
-`octopusx_key_pool`, `octopusx_video_jobs`, dan `octopusx_video_references`, lalu
-menambahkan key terenkripsi dari Secrets. Duplikat tidak dibuat ulang atau
-diaktifkan ulang. Tidak mengubah saldo, transaksi pelanggan, atau pool lama.
+`octopusx_video_jobs` dan `octopusx_video_references` untuk pemulihan order dan
+pengaman saldo. API key tetap di environment, tidak disimpan dalam database.
+Tidak mengubah saldo, transaksi pelanggan, atau pool lama.
 `--verify` hanya memanggil katalog model: memastikan autentikasi dan keberadaan
 Seedance 2.5, **bukan** saldo akun atau keberhasilan generate.
 
@@ -50,29 +50,25 @@ Hanya admin, hanya chat pribadi:
 
 | Perintah | Fungsi |
 | --- | --- |
-| `/importoctopuskeys` | Impor Secrets tunggal/JSON, tanpa argumen key |
-| `/octopuspool` | Jumlah key, status, ID, dan job aktif; tidak menampilkan key |
-| `/cekoctopuskey ID` | Cek autentikasi/model tanpa generate; tidak mereset low_credit |
-| `/nonaktifoctopuskey ID` | Hentikan pemakaian untuk order baru |
-| `/restoreoctopuskey ID` | Aktifkan kembali sesudah admin menyelesaikan masalah/isi saldo |
+| `/cekoctopus` | Cek autentikasi/model memakai API key environment, tanpa generate |
 | `/octopusjobs` | Status order, refund, dan pengiriman terbaru |
 
-Satu job aktif per key. Key valid belum tentu punya dana cukup.
-`low_credit`/`invalid` tidak dipakai lagi sampai admin memulihkannya.
-Key nonaktif tetap dapat dipakai untuk memantau job yang sebelumnya sudah diterima.
+Key valid belum tentu punya dana cukup. Jika kuota habis atau akses ditolak,
+order gagal dan saldo pelanggan dikembalikan; tidak ada rotasi atau retry submit.
+Mengganti API key tidak pernah membuat ulang task lama. Hash identitas key
+disimpan bersama order agar task lama tidak dipantau menggunakan akun pengganti.
 
 ## Penagihan dan pencegahan submit ganda
 
 - Rp18.000 dipotong sekali dalam transaksi yang sama dengan penyimpanan order.
-- Hanya penolakan eksplisit kuota/autentikasi sebelum penerimaan yang memungkinkan
-  rotasi ke key lain. Timeout, koneksi putus, HTTP 5xx, 429 submit, JSON rusak,
-  atau respons tanpa ID **tidak** diulang.
-- Task diterima disimpan dengan key asal, dipantau dan dipulihkan setelah restart.
+- Submit berbayar dilakukan sekali. Kuota habis, timeout, koneksi putus, HTTP 5xx,
+  429 submit, JSON rusak, atau respons tanpa ID **tidak** memicu submit ulang.
+- ID task diterima disimpan, dipantau dan dipulihkan setelah restart.
   Gagal autentikasi setelah diterima: refund, tanpa submit pada key pengganti.
-- Submit ambigu: refund pelanggan; key tetap terkunci untuk pemeriksaan manual.
-  Jangan mengganti status terminal atau membuat ulang order tanpa bukti dari provider.
+- Submit ambigu: refund pelanggan; penanda submit tetap tersimpan untuk
+  pemeriksaan manual. Jangan membuat ulang order itu secara otomatis.
 - Refund idempotent. Setelah refund, hasil terlambat tidak dikirim dan tidak
-  menagih ulang. Pemantauan ID lama tetap berjalan untuk membebaskan key saat terminal.
+  menagih ulang. Pemantauan ID lama tetap berjalan sampai terminal jika key asal tersedia.
 - Pengiriman Telegram ambigu tidak dikirim ulang; pelanggan mendapat refund.
   Jika Telegram sudah mengonfirmasi berhasil tetapi penyimpanan ACK gagal,
   worker mencoba menyimpan ACK lagi, bukan mengirim video atau memberi refund ulang.

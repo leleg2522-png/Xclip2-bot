@@ -15,14 +15,26 @@ and stored charge/refund amounts.
 
 **Why:** The user said “buatkan gw pool key nya dan siapkan project ke bot”,
 specified “ganti yg dari newtake ai”, entered `18000`, and selected text and
-reference images. This authorizes preparing the pool/integration, not releasing
+reference images. This authorizes preparing the integration, not releasing
 Railway changes or running a second bot.
 
 **How to apply:** Preserve provider separation for old-order recovery and never
-silently reroute accepted jobs. Use a dedicated pool encryption secret rather
-than changing the existing bot `SESSION_SECRET`: compatibility with the existing
-Railway pool encryption could not be established, and changing it could disable
-unrelated credentials.
+silently reroute accepted jobs.
+
+## Direct API, not an additional pool setup
+
+Use `OCTOPUSX_API_KEY` directly from the existing environment. Do not require a
+database key pool, credential-import commands, or `OCTOPUSX_POOL_SECRET`.
+Keep job persistence and idempotent saldo/refund safeguards. Do not change the
+existing bot `SESSION_SECRET` or require Replit and Railway to share it merely
+to prepare tables.
+
+**Why:** After the extra encryption form blocked setup, the user explicitly
+corrected the approach: “kita integrasi pake api saja jangan di buat ribet”.
+
+**How to apply:** Keep credentials in environment only. Database preparation
+may create order/reference storage but must not depend on importing encrypted
+keys or asking for an additional secret.
 
 ## Contracts and billing
 
