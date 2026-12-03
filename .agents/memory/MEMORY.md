@@ -16,7 +16,7 @@
 - [Flora AI API](flora-ai-api.md) — generate pakai params.image_url/video_url (bukan inputs[]); upload form_fields snake_case; "1 key 1 task" salah (paralel jalan); tak ada endpoint saldo credits
 - [XclipAI referral scheme](xclip-referral-scheme.md) — 5% dari SETIAP top-up undangan masuk saldo utama pengundang; bonus cair hanya saat order PAID, idempotent via UNIQUE(order_id)
 - [Picsart account pools](picsart-account-pools.md) — reserve actual balances still exactly 500 for Seedance 2.5; leftovers remain usable by other models regardless of p500 tag.
-- [Seedance 2.5 routes](seedance-api.md) — P1/P2/P3 30s cost Rp20,000, including P3 R2V; P3 I2V 15s stays Rp5,500. Providers, Flash and MAGI stay unchanged.
+- [Seedance 2.5 routes](seedance-api.md) — P2 uses Mage I2V with 1–10 images/TXT; P1/P2/P3 30s Rp20,000, P3 15s Rp5,500; preserve other providers and Flash/MAGI.
 - [Seedance 12s Picsart package](picsart-seedance12-product.md) — separate Rp4,499/12s/max-10-image product; native 480p is intentional, not mandatory 1080p finishing.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 use Edanbot Kling Motion 2.6 Pro; P1 stays Picsart and P4/P5 stay Alriz.
 - [Kling 2.1 P2 Alriz backend](kling21-p2-alriz.md) — public P2 is single-image I2V on Alriz Kling 2.5 Turbo, selected at 720p; keep it distinct from Motion Control P2.
@@ -59,5 +59,5 @@
 - [Posbot API contract](posbot-api.md) — use downloadable Markdown: transactions recover job_code; /status/<job_code> returns results without portal login. Never resubmit on parse failure.
 - [Newtake access routes](newtake-generation-api.md) — browser pool remains for Flash/MAGI and legacy orders; new regular Seedance orders move to OctopusX.
 - [Vgenv video API](vgenv-api.md) — 30s/768p needs Long Videos, not ordinary 15s Videos; verify key capabilities and live quote before promising access or cost.
-- [Mage.space API](mage-space-api.md) — API spends Gems, not unlimited-plan quota; verify live catalog, accepted billing, and downloaded output separately.
+- [Mage.space API](mage-space-api.md) — P2 is image-to-video with 1–10 images and text/TXT prompts; API spends Gems, not unlimited-plan quota; no public video edit.
 - [OctopusX API](octopusx-api.md) — actual keys in Railway DB, add/manage via bot admin without restart or extra secret; regular Seedance Rp18k/30s/480p; preserve Flash/MAGI.

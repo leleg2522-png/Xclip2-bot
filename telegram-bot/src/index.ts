@@ -90,7 +90,10 @@ import {
 import {
   inspectFloraSeedance25Video, inspectSeedance25Media, inspectPosbotSeedance25Video,
 } from './seedance25-media';
-import { SEEDANCE25_P2, validateP2References } from './seedance25-edan';
+import { SEEDANCE25_P2 } from './seedance25-edan';
+import { MageSeedance25 } from './mage-seedance25';
+import { MageP2Orders } from './mage-p2-orders';
+import { MageP2Runner } from './mage-p2-runner';
 import { KLING4_REFERENCE_VIDEO_MAX_BYTES } from './kling4-reference-video';
 import { createSeedance25P2Bot, type P2Draft, type P2Job, type P2Mode } from './seedance25-edan-bot';
 import {
@@ -2993,7 +2996,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`${octopusxMenuModel().label} · 30 detik · 480p · ${formatRupiah(octopusxMenuModel().price)}`, 'mode_ntvideo_standard')],
     [Markup.button.callback(`MAGI-2 · 30 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
     [Markup.button.callback(`Genjutsu · 15s ${formatRupiah(GENJUTSU_PRICES[15])} · 30s ${formatRupiah(GENJUTSU_PRICES[30])}`, 'mode_genjutsu')],
-    [Markup.button.callback(`Seedance 2.5 P2 · Gambar / Video / Audio · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
+    [Markup.button.callback(`Seedance 2.5 P2 · 1–10 Gambar · Prompt/TXT · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
     [Markup.button.callback(
       `${SEEDANCE25_P3_I2V_LABEL} · 15s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)} / ` +
       `30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)} · 1080p`,
@@ -3628,7 +3631,7 @@ function hargaText(
     line('video_magi_30', `MAGI-2 Teks / 1–10 foto (30s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
-    line('video_seedance25_p2', `Seedance 2.5 P2 Gambar / Video referensi (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
+    line('video_seedance25_p2', `Seedance 2.5 P2 · 1–10 gambar · prompt teks/TXT (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
     line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V (15s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)} / 30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}, gambar/video/audio, hasil 1080p)`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
     line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
@@ -4298,7 +4301,55 @@ bot.use(async (ctx, next) => {
   return seedance12Bot.message(ctx);
 });
 
+const mageP2Client = new MageSeedance25(process.env.MAGE_API_KEY);
+const mageP2Orders = new MageP2Orders(db);
+let mageP2Ready = false;
+async function downloadMageP2Image(fileId: string, maxBytes = SEEDANCE25_P2.maxBytes): Promise<Buffer> {
+  const url = await retryTelegramFileRead(() => bot.telegram.getFileLink(fileId));
+  const response = await telegramHttp.get(url.href, {
+    responseType: 'arraybuffer', timeout: 60000, maxContentLength: maxBytes,
+  });
+  return Buffer.from(response.data);
+}
+const mageP2Runner = new MageP2Runner({
+  orders: mageP2Orders, client: mageP2Client,
+  charge: (job, price, debit) => beginCharge(job.dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER, debit),
+  release: releaseGenerating,
+  download: downloadMageP2Image,
+  inspect: async bytes => {
+    const metadata = await sharp(bytes, { limitInputPixels: 40000000 }).metadata();
+    if (!['jpeg', 'png'].includes(metadata.format ?? '')) throw Error('INVALID_IMAGE');
+    return metadata.format === 'png' ? 'image/png' : 'image/jpeg';
+  },
+  finish: async (job, url) => {
+    // Mage CDN requires its download headers. Publish our own bytes before
+    // finishing; API credentials and Telegram-token URLs never reach Renderful.
+    const native = await publishMedia(await mageP2Client.download(url), true, undefined, true);
+    try {
+      const result = await upscaleGeneratedVideo(native, job.userId, job.chatId, job.statusMsgId);
+      if (result.url !== native) await removePublishedMedia(native).catch(() => {});
+      return result;
+    } catch (error) { await removePublishedMedia(native).catch(() => {}); throw error; }
+  },
+  deliver: (job, url) => sendResult(job.chatId, url,
+    `Seedance 2.5 P2 · ${job.ratio} · 30 detik · 1080p melalui upscale\n\n/menu untuk buat lagi`, true),
+  status: async (job, text) => {
+    await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined, text).catch(() => {});
+  },
+  refunded: async (chatId, price) => {
+    await bot.telegram.sendMessage(chatId,
+      `Saldo ${formatRupiah(price)} dikembalikan karena video P2 tidak berhasil dikirim.`).catch(() => {});
+  },
+  success: async job => {
+    markGenSuccess(job.userId);
+    await bot.telegram.deleteMessage(job.chatId, job.statusMsgId).catch(() => {});
+    await incrementKlingUsage(job.dbUserId);
+  },
+  log: code => console.error(`[mage-p2] ${code}`),
+});
+
 const seedance25P2Bot = createSeedance25P2Bot({
+  available: () => mageP2Ready,
   getSession, setSession,
   quote: async (dbUserId) => {
     const promo = await seedance25P2WeekendPromoStatus(db, dbUserId);
@@ -4308,13 +4359,7 @@ const seedance25P2Bot = createSeedance25P2Bot({
     };
   },
   cooldown: getCooldownRemainingMs,
-  download: async (fileId, maxBytes) => {
-    const url = await bot.telegram.getFileLink(fileId);
-    const response = await telegramHttp.get(url.href, {
-      responseType: 'arraybuffer', timeout: 60000, maxContentLength: maxBytes,
-    });
-    return Buffer.from(response.data);
-  },
+  download: downloadMageP2Image,
   inspect: async (bytes, kind) => {
     if (kind === 'audio') return { duration: await inspectSeedance25Media(bytes, 'audio') };
     if (kind === 'video') {
@@ -11707,64 +11752,16 @@ async function runKlingP3(
 // ─── Background: Picsart Image-to-Video ───────────────────────────────────────
 
 async function runSeedance25P2(job: P2Job) {
-  // Keep P2's reference-only wizard and regular tariff, but reuse P1's
-  // Picsart generation, mandatory upscale, delivery, and refund path.
-  const { chatId, userId, dbUserId, statusMsgId, prompt, ratio, refs } = job;
-  const weekendPromo = await seedance25P2WeekendPromoStatus(db, dbUserId);
+  if (!mageP2Ready) {
+    await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined,
+      'Seedance 2.5 P2 belum siap. Saldo belum dipotong. Silakan pilih paket lain.').catch(() => {});
+    return;
+  }
+  const weekendPromo = await seedance25P2WeekendPromoStatus(db, job.dbUserId);
   const PRICE = seedance25P2WeekendPromoPrice(
     'seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo,
   );
-  const imageUrls: string[] = [];
-  const videoRefs: Seedance25ResolvedMedia[] = [];
-  const audioRefs: Seedance25ResolvedMedia[] = [];
-  try {
-    validateP2References(refs);
-    validateSeedance25Prompt(prompt);
-    if (!SEEDANCE25_P2.ratios.includes(ratio)) throw Error('INVALID_RATIO');
-    validateSeedanceImageMentions(prompt, refs.filter(r => r.kind === 'image').length);
-    for (const reference of [...refs].sort((a, b) => a.order - b.order)) {
-      const link = await retryTelegramFileRead<{ href: string }>(
-        () => bot.telegram.getFileLink(reference.fileId)
-      );
-      if (reference.kind === 'image') {
-        imageUrls.push(link.href);
-      } else if (reference.kind === 'audio') {
-        audioRefs.push({ url: link.href, mime: reference.mime ?? 'audio/mpeg', duration: reference.duration ?? 0 });
-      } else {
-        videoRefs.push({
-          url: link.href,
-          mime: 'video/mp4',
-          duration: reference.duration ?? 0,
-        });
-      }
-    }
-  }
-  catch {
-    await bot.telegram.editMessageText(
-      chatId, statusMsgId, undefined,
-      'Referensi tidak valid atau tidak bisa dibaca. Saldo tidak dipotong. /menu untuk mulai ulang.'
-    ).catch(() => {});
-    return;
-  }
-  return runPicsartSeedance25(
-    chatId,
-    userId,
-    dbUserId,
-    statusMsgId,
-    prompt,
-    imageUrls,
-    {
-      provider: 'picsart',
-      mode: 'reference',
-      resolution: 1080,
-      audio: true,
-      ratio,
-    },
-    videoRefs,
-    audioRefs,
-    PRICE,
-    SEEDANCE25_P2.label,
-  );
+  return mageP2Runner.run(job, PRICE);
 }
 
 async function runSeedance25Posbot(job: PosbotSeedance25Job) {
@@ -15517,6 +15514,20 @@ app.listen(PORT, () => {
     console.log(`OctopusX worker ready; ${active.length} order(s) recovered`);
   } catch {
     console.error('OctopusX unavailable: check API key, existing SESSION_SECRET and schema; details withheld');
+  }
+  try {
+    await mageP2Orders.ensureSchema();
+    const recoverMageP2 = () => mageP2Orders.recover(async order => {
+      await bot.telegram.sendMessage(Number(order.chat_id),
+        `Saldo ${formatRupiah(order.price)} untuk Seedance 2.5 P2 dikembalikan karena proses terputus. ` +
+        'Permintaan tidak dijalankan ulang. /menu untuk mulai lagi.').catch(() => {});
+    });
+    await recoverMageP2();
+    setInterval(() => { void recoverMageP2().catch(() => console.error('[mage-p2] refund recovery pending')); }, 30000);
+    mageP2Ready = mageP2Client.configured();
+    console.log('Mage P2 order journal ready; generation requires configured API key');
+  } catch {
+    console.error('Mage P2 unavailable; new orders disabled, details withheld');
   }
   try {
     await newtakeMcpStore.ensureSchema();

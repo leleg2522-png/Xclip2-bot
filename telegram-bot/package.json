@@ -4,6 +4,8 @@
   "description": "Telegram bot for video generation, including Kling Motion Control via Picsart",
   "main": "dist/index.js",
   "scripts": {
+    "test:mage-p2": "tsx tests/mage-p2.test.ts",
+    "test:mage-p2-pg": "tsx tests/mage-p2-pg.test.ts",
     "test:octopusx": "tsx tests/octopusx.test.ts && tsx tests/octopusx-admin.test.ts",
     "test:octopusx-pg": "tsx tests/octopusx-pg.test.ts",
     "setup:octopusx": "tsx scripts/setup-octopusx.ts",
@@ -68,7 +70,7 @@
     "test:parallel": "tsx tests/parallel-generation-safety.test.ts",
     "test:oneover": "tsx tests/oneover-i2v.test.ts",
     "test:seedance25-picsart": "tsx tests/seedance25-picsart.test.ts && tsx tests/seedance25-media.test.ts && tsx tests/seedance25-prompt.test.ts && tsx tests/seedance25-flash.test.ts",
-    "test:seedance25-p2": "tsx tests/seedance25-pricing.test.ts && tsx tests/seedance25-weekend-promo.test.ts && tsx tests/seedance25-edan.test.ts && tsx tests/seedance25-p2-diagnostic.test.ts",
+    "test:seedance25-p2": "tsx tests/seedance25-pricing.test.ts && tsx tests/seedance25-weekend-promo.test.ts && tsx tests/seedance25-edan.test.ts && tsx tests/seedance25-p2-diagnostic.test.ts && tsx tests/mage-p2.test.ts",
     "test:posbot-seedance25": "tsx tests/posbot-seedance25.test.ts",
     "test:microdrama": "tsx tests/microdrama-llm.test.ts && tsx tests/microdrama.test.ts",
     "test:episode": "tsx tests/episode.test.ts",

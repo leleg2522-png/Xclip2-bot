@@ -1,8 +1,8 @@
-import { seedanceAudioMime } from './seedance-reference-audio';
 import { SEEDANCE_IMAGE_LABEL_HELP, seedanceImageLabels, validateSeedanceImageMentions } from './seedance-reference-labels';
 import { randomUUID } from 'node:crypto';
 import { Markup } from 'telegraf';
-import { SEEDANCE25_P2, validateP2References, type P2Ratio, type P2Reference } from './seedance25-edan';
+import { SEEDANCE25_P2, type P2Ratio, type P2Reference } from './seedance25-edan';
+import { mageP2Prompt, validateMageP2References as validateP2References } from './mage-seedance25';
 import {
   validateSeedance25Prompt, validateSeedance25TxtDocument, decodeSeedance25Txt,
   SEEDANCE25_MAX_TXT_BYTES,
@@ -19,6 +19,7 @@ export type P2Job = {
 };
 type State = { mode: string; dbUserId?: number; seedance25P2?: P2Draft };
 type Dependencies = {
+  available?(): boolean;
   getSession(id: number): State;
   setSession(id: number, patch: { mode: P2Mode | 'idle'; seedance25P2?: P2Draft }): void;
   quote(dbUserId: number): Promise<{ price: number; notice: string }>;
@@ -28,12 +29,10 @@ type Dependencies = {
   run(job: P2Job): Promise<void>;
 };
 const inputsKeyboard = (id: string) => Markup.inlineKeyboard([
-  [Markup.button.callback('Tambah audio / voice note', `s25p2_audio:${id}`)],
   [Markup.button.callback('Selesai upload · Lanjut ke prompt', `s25p2_done:${id}`)],
 ]);
 const instructions =
-  'Kirim gambar JPG/PNG, video MP4, dan/atau audio MP3/M4A/WAV/OGG atau voice note (boleh dicampur atau audio saja). ' +
-  'Batas bot: 10 gambar, 10 video, dan 10 audio; total video 30 detik, total audio 30 detik, minimal 2 detik per video. ' +
+  'Kirim 1–10 gambar JPG/PNG. P2 khusus image-to-video; video dan audio tidak diterima. ' +
   'Maksimal 19MB per file dan 100MB gabungan. Ini referensi, bukan start/end frame.\n' +
   `Tunggu semua file diterima, lalu tekan selesai upload.\n${SEEDANCE_IMAGE_LABEL_HELP}`;
 
@@ -41,6 +40,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
   async function callback(ctx: any, data: string) {
     const userId = ctx.from.id;
     if (data === 'mode_seedance25_p2') {
+      if (deps.available && !deps.available()) return ctx.reply('Seedance 2.5 P2 belum siap. Coba lagi nanti atau pilih paket lain.');
       const dbUserId = deps.getSession(userId).dbUserId;
       if (!dbUserId) return ctx.reply('Akun belum siap. Kirim /start lalu pilih model lagi.');
       const quote = await deps.quote(dbUserId);
@@ -59,7 +59,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
     const state = deps.getSession(userId), draft = state.seedance25P2;
     if (data.startsWith('s25p2_audio')) {
       if (state.mode !== 's25p2_wait_media' || !draft || data !== `s25p2_audio:${draft.id}`) return ctx.reply('Pilihan sudah tidak aktif.');
-      return ctx.reply(instructions, inputsKeyboard(draft.id));
+      return ctx.reply('P2 sekarang khusus gambar. Kirim 1–10 gambar JPG/PNG, lalu lanjut ke prompt teks atau TXT.', inputsKeyboard(draft.id));
     }
     if (data.startsWith('s25p2_ratio_')) {
       const [key, id] = data.slice('s25p2_ratio_'.length).split(':');
@@ -77,8 +77,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
       catch (error: any) { return ctx.reply(error.message); }
       deps.setSession(userId, { mode: 's25p2_wait_prompt', seedance25P2: draft });
       return ctx.editMessageText(
-        `Referensi diterima: ${draft.refs.filter(r => r.kind === 'image').length} gambar, ` +
-        `${draft.refs.filter(r => r.kind === 'video').length} video, ${draft.refs.filter(r => r.kind === 'audio').length} audio.\n\n` +
+        `Referensi diterima: ${draft.refs.length} gambar.\n\n` +
         `${seedanceImageLabels(draft.refs.filter(r => r.kind === 'image').length)}\n${SEEDANCE_IMAGE_LABEL_HELP}\n\n` +
         'Kirim prompt sebagai pesan teks atau file .txt UTF-8 (batas bot 20.000 karakter). /menu untuk batal.',
       );
@@ -91,6 +90,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
   }
 
   async function media(ctx: any, kind: 'image' | 'video' | 'audio', file: any, draft: P2Draft) {
+    if (kind !== 'image') return ctx.reply('P2 hanya menerima gambar JPG/PNG. Video dan audio tidak didukung.');
     const userId = ctx.from.id, id = file.file_id;
     if (!id || draft.refs.some(r => r.fileId === id) || draft.pending.some(r => r.fileId === id)) {
       return ctx.reply('File ini sudah diterima atau sedang diperiksa.');
@@ -115,14 +115,13 @@ export function createSeedance25P2Bot(deps: Dependencies) {
       deps.setSession(userId, {
         mode: 's25p2_wait_media', seedance25P2: { ...current, pending: current.pending.filter(p => p.fileId !== id) },
       });
-      return ctx.reply('File tidak bisa dibaca. Gunakan gambar JPG/PNG, video MP4 2–30 detik, atau audio maksimal 30 detik; maksimal 19MB per file.');
+      return ctx.reply('File tidak bisa dibaca. Gunakan gambar JPG/PNG maksimal 19MB per file.');
     }
     const current = active(userId, draft.id, 's25p2_wait_media');
     if (!current) return;
     const pending = current.pending.filter(p => p.fileId !== id);
     const refs = [...current.refs, {
       kind, fileId: id, size: bytes.length, duration: metadata.duration, order: ctx.message.message_id,
-      ...(kind === 'audio' ? { mime: seedanceAudioMime(file) } : {}),
     }].sort((a, b) => a.order - b.order);
     try { validateP2References(refs); }
     catch (error: any) {
@@ -130,8 +129,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
       return ctx.reply(error.message);
     }
     deps.setSession(userId, { mode: 's25p2_wait_media', seedance25P2: { ...current, refs, pending } });
-    return ctx.reply(`Referensi diterima: ${refs.filter(r => r.kind === 'image').length} gambar, ` +
-      `${refs.filter(r => r.kind === 'video').length} video, ${refs.filter(r => r.kind === 'audio').length} audio.\n` +
+    return ctx.reply(`Referensi diterima: ${refs.length} gambar.\n` +
       (pending.some(p => p.kind === 'image')
         ? 'Gambar lain masih diperiksa. Nomor gambar dikonfirmasi setelah semua gambar diterima.'
         : `${seedanceImageLabels(refs.filter(r => r.kind === 'image').length)} Nomor mengikuti urutan kirim, bukan urutan selesai diperiksa.`),
@@ -147,6 +145,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
     try {
       prompt = validateSeedance25Prompt(text); validateP2References(current.refs);
       validateSeedanceImageMentions(prompt, current.refs.filter(r => r.kind === 'image').length);
+      mageP2Prompt(prompt, current.refs.length);
     }
     catch (error: any) { return ctx.reply(error.message); }
     const ms = deps.cooldown(userId);

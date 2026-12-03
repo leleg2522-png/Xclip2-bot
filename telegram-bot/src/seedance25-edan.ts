@@ -7,7 +7,7 @@ export const SEEDANCE25_P2 = {
   maxVideoSeconds: 30, maxAudioSeconds: 30,
 } as const;
 // Retained only for the legacy Edanbot request helper below. Public P2 jobs
-// now use the shared Picsart Seedance 2.5 route and its 1080p finishing step.
+// now use Mage's image-only route and the mandatory 1080p finishing step.
 const LEGACY_EDANBOT_SEEDANCE25 = { model: 'seedance-2.5', resolution: '720p' } as const;
 export type P2Ratio = typeof SEEDANCE25_P2.ratios[number];
 export type P2Reference = {

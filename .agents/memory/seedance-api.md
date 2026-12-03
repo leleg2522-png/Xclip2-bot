@@ -117,24 +117,25 @@ from a completed job's actual deduction.
 
 ### Active public P2 route
 
-Keep **Seedance 2.5 P2** as a separate menu product, but route it through the
-same Picsart Seedance 2.5 generation and mandatory 1080p finishing path as P1.
+Keep **Seedance 2.5 P2** as a separate menu product, using Mage.space regular
+image-to-video with 1–10 images and text/TXT prompts.
 P2 is **30 seconds and Rp20,000**; its final output is 1080p via upscale.
 
-**Why:** The user explicitly changed P2 to use P1's provider route while keeping
-it separate. The latest instruction is “naikan harga sd 2,5 p 1 dan 2 dan 3
-jadi 20 k untuk 30 detik”, superseding the older P2 tariff. The accepted delivery is 1080p.
+**Why:** The user replaced P2's backend with Mage.space and clarified “buat
+image to video saja bisa input 10 gambar dan ttp bisa pake txt file”.
+This supersedes the earlier Picsart and multimodal P2 decisions. The accepted
+Rp20,000 price and 1080p delivery were not changed.
 
-**How to apply:** Keep P2's separate reference-only wizard and tariff, but call
-the shared Picsart route with P2's price override. Preserve mandatory finishing
-and full refunds on generation, finishing, or delivery failure. Do not send
-public P2 jobs to the legacy Edan endpoint.
+**How to apply:** Keep P2's separate image-only wizard, text/TXT methods and
+tariff. Use Mage native 480p with mandatory 1080p finishing and full refunds on
+generation, finishing, or delivery failure. Do not route new public P2 jobs
+to Picsart or legacy Edan. See [Mage scope](mage-space-api.md).
 
 ### P3 I2V route
 
-Public Seedance 2.5 P3 I2V uses the same Picsart 480p generation and mandatory
-1080p finishing path as P2, with 15-second/Rp5,500 and 30-second/Rp20,000 options.
-It accepts the P2-style
+Public Seedance 2.5 P3 I2V retains Picsart 480p generation and mandatory
+1080p finishing, with 15-second/Rp5,500 and 30-second/Rp20,000 options.
+It accepts the historical multimodal P2-style
 reference combinations and limits (up to 10 images, videos, and audios; audio-only
 is allowed), both ratios, and text/TXT prompts. P3 R2V remains on Posbot and
 also costs Rp20,000 for 30 seconds.
@@ -143,7 +144,7 @@ also costs Rp20,000 for 30 seconds.
 requested Rp20,000 for the 30-second packages across P1, P2, and P3.
 The 15-second package was not included in that price increase.
 
-**How to apply:** Keep P3's 15-second price unchanged while matching P2's reference
+**How to apply:** Keep P3's 15-second price and multimodal reference
 types/limits, ratio choices, text/TXT prompts, Picsart generation, mandatory
 finishing, and full-refund behavior. Keep P3 R2V's provider unchanged, but
 apply the same Rp20,000 price to its 30-second package. This instruction does
@@ -159,15 +160,9 @@ the user selected “Tetap memakai referensi”.
 **How to apply:** Keep the same reference inputs, price and delivery settings
 for both prompt-input methods; do not add a reference-free route on this basis.
 
-P2 must allow **10 images plus 10 video references in the same order**, for
-either prompt-input method. This request is scoped to the separate P2 product,
-not a change to the original Picsart limits.
-
-**Why:** The user requested “bisa kirim 10 gambar dan juga 10 video refrensi”.
-
-**How to apply:** Treat the two counts independently, not as ten references
-combined. Preserve the separately enforced duration/size budgets; do not imply
-that permission for ten videos also raises their total duration allowance.
+The former P2 allowance of 10 images plus 10 videos is historical and superseded
+for P2 by the Mage image-only decision. Do not apply that reduction to P3,
+which retains its separate multimodal contract.
 
 ### Historical Edan capture and limits
 

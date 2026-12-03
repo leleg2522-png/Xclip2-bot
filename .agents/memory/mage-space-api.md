@@ -25,18 +25,20 @@ Use Mage's MCP `estimate_cost` for a no-charge quote before any future paid test
 
 **How to apply:** Discover tool schemas with JSON-RPC `tools/list`, then call `tools/call`. Requests accept `application/json, text/event-stream`. Media duration can be measured for Mage-hosted results, uploads, or data URLs. External-host media may require upload. Magejutsu strictly rejects a 30.08-second result as exceeding its 30-second input limit: trim and verify an exact in-range source first, even when the original generation was requested at 30 seconds.
 
-## P2 migration must retain all input kinds
+## P2 migration is image-to-video with TXT prompts
 
-When replacing Seedance 2.5 P2's backend with Mage.space, preserve support for
-text, images, video, and audio rather than silently reducing P2 to text/images.
+Seedance 2.5 P2 uses Mage.space regular image-to-video with 1–10 images.
+Prompts must remain available as ordinary text or a UTF-8 TXT document.
+Do not add reference-free T2V, video editing, video or audio inputs to P2.
 
-**Why:** After being offered a text/image-only Mage P2, the user explicitly
-answered “adakan semua”.
+**Why:** The user's final clarification was “buat image to video saja bisa
+input 10 gambar dan ttp bisa pake txt file”, superseding “adakan semua”.
 
-**How to apply:** Distinguish Mage video editing from the old P2's reference
-generation. Mage's documented Seedance video path accepts one 4–30-second
-source and follows its duration/aspect ratio, ignoring requested output values.
-Saved audio references use prompt handles, share three slots, and are trimmed
-by Mage to 15 seconds per clip. Direct `audio_references` config is forbidden.
-Do not promise old multimodal reference behavior or preserve its advertised
-limits on a pure Mage path without verification and an explicit scope decision.
+**How to apply:** Keep the separate P2 product, original price, 30-second
+generation and mandatory 480p-to-1080p finishing. Preserve upload order and
+real image binding when translating numbered aliases to Mage's image handles.
+Do not change P1/P3, Flash or MAGI while replacing P2.
+Mage's video path is an edit that ignores requested duration/ratio, not the
+old multimodal reference flow. Audio uses saved handles, shares three slots,
+and is trimmed to 15 seconds per clip; direct `audio_references` is forbidden.
+These capabilities are not authorization to restore removed public Video Edit.

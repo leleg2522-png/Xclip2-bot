@@ -139,7 +139,7 @@ async function p2Tests() {
   const messages: string[] = [], jobs: any[] = [];
   const controller = createSeedance25P2Bot({
     getSession: () => state, setSession: (_id, patch) => { state = { ...state, ...patch }; },
-    price: () => 8500, cooldown: () => 0,
+    quote: async () => ({ price: 20000, notice: '' }), cooldown: () => 0,
     download: async () => Buffer.from('media'), inspect: async () => ({ duration: 2 }),
     run: async job => { jobs.push(job); },
   });
@@ -149,30 +149,12 @@ async function p2Tests() {
   await controller.message(ctx({ audio: file('audio') }));
   await controller.message(ctx({ voice: file('voice') }));
   await controller.message(ctx({ document: file('doc', { mime_type: 'application/octet-stream', file_name: 'sample.wav' }) }));
-  assert.equal(state.seedance25P2.refs.length, 3);
-  assert.equal(state.seedance25P2.refs[1].mime, 'audio/ogg');
-  assert.equal(state.seedance25P2.refs[2].mime, 'audio/wav');
-  validateP2References(state.seedance25P2.refs);
-  const refs = state.seedance25P2.refs;
+  assert.equal(state.seedance25P2.refs.length, 0, 'Mage P2 is now image-only; other routes retain audio');
   await controller.callback(ctx({}), 's25p2_done:draft');
-  assert.equal(state.mode, 's25p2_wait_prompt');
+  assert.equal(state.mode, 's25p2_wait_media');
   await controller.message(ctx({ text: 'animate to this audio' }));
-  assert.equal(jobs.length, 1);
-  assert.equal(jobs[0].refs.length, 3);
-  const calls: any[][] = [];
-  const context = vm.createContext({
-    ...referenceLabels, SEEDANCE25_P2, validateP2References, validateSeedance25Prompt: (value: string) => value,
-    MODEL_PRICES: { seedance25_p2: 8500 },
-    retryTelegramFileRead: async (fn: any) => fn(),
-    bot: { telegram: { getFileLink: async (id: string) => ({ href: `https://example.test/${id}` }) } },
-    runPicsartSeedance25: async (...args: any[]) => { calls.push(args); },
-  });
-  vm.runInContext(functionCode(botSource, ['runSeedance25P2']), context);
-  await context.runSeedance25P2({ ...jobs[0], refs });
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0][8].length, 3);
-  assert.equal(calls[0][8][1].mime, 'audio/ogg');
-  assert.equal(calls[0][9], 8500);
+  assert.equal(jobs.length, 0);
+  assert.match(messages.join(' '), /hanya menerima gambar/);
 }
 
 async function runnerTests() {
@@ -228,6 +210,6 @@ async function main() {
   assert.match(botSource, /doc\.file_name.*\n.*return handleSeedance2Audio\(ctx, doc\)/);
   assert.match(botSource, /activeDraft\.seedanceAudioDraft\?\.pending\.length/);
   assert.match(generationErrorMessage(Error('Picsart input_text_sensitive')), /Prompt ditolak/);
-  console.log('Seedance reference audio: documented payloads, same-account uploads, real invalid-media probe, input limits, concurrency/cancel, P2 audio-only routing, refunds and provider privacy passed.');
+  console.log('Seedance reference audio: documented payloads, same-account uploads, media/limits, concurrency/cancel, image-only P2 isolation, refunds and provider privacy passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
