@@ -42,3 +42,20 @@ Mage's video path is an edit that ignores requested duration/ratio, not the
 old multimodal reference flow. Audio uses saved handles, shares three slots,
 and is trimmed to 15 seconds per clip; direct `audio_references` is forbidden.
 These capabilities are not authorization to restore removed public Video Edit.
+
+## Key management through the bot
+
+Store actual Mage API keys encrypted in the Railway database and let the owner
+add/manage them through private admin commands, without editing environment
+variables or restarting for each new key.
+
+**Why:** The user requested “buat pool mage api agar gw mudah masukin ke bot”.
+
+**How to apply:** Reuse the existing Railway bot secret, without asking for a
+new secret. Optional environment import is bootstrap only, not the primary
+pool. Prepare schema from Replit without importing encrypted credentials:
+Replit's session secret can differ from the Railway runtime's. Keep a job's
+credential fixed after the submission marker; a disabled key must not make an
+accepted job switch keys or resubmit. Rotate only on explicit pre-submit
+credential/credit rejection, never to bypass moderation or recover an uncertain
+paid response.

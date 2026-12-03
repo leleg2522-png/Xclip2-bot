@@ -4,6 +4,8 @@
   "description": "Telegram bot for video generation, including Kling Motion Control via Picsart",
   "main": "dist/index.js",
   "scripts": {
+    "setup:mage-pool": "tsx scripts/setup-mage-pool.ts",
+    "test:mage-pool": "tsx tests/mage-admin.test.ts && tsx tests/mage-pool-pg.test.ts",
     "test:mage-p2": "tsx tests/mage-p2.test.ts",
     "test:mage-p2-pg": "tsx tests/mage-p2-pg.test.ts",
     "test:octopusx": "tsx tests/octopusx.test.ts && tsx tests/octopusx-admin.test.ts",

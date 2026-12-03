@@ -5,6 +5,22 @@ import { validateP2References, type P2Reference, type P2Ratio } from './seedance
 import { validateSeedanceImageMentions } from './seedance-reference-labels';
 
 export const MAGE_P2_MAX_GEMS = 4635;
+export class MageKeyError extends Error {
+  constructor(readonly kind: 'invalid' | 'low_credit' | 'cooldown' | 'unavailable',
+    readonly safeToRotate = false) { super(`MAGE_${kind.toUpperCase()}`); }
+}
+function apiFailure(error: any, preflight: boolean): MageKeyError {
+  const status = error?.response?.status, body = error?.response?.data;
+  // Never infer a rejection from an ambiguous 5xx, timeout or paid envelope.
+  if (body?.status && ['in_progress', 'queued', 'completed'].includes(body.status)
+    || Number(body?.billing?.gems_charged) > 0 || body?.result) return new MageKeyError('unavailable');
+  const code = body?.error?.code;
+  if (status === 401 && code === 'unauthorized') return new MageKeyError('invalid', preflight);
+  if (status === 402 && code === 'insufficient_gems') return new MageKeyError('low_credit', preflight);
+  if (status === 402 && code === 'payment_required') return new MageKeyError('invalid', preflight);
+  if (status === 429 && code === 'too_many_requests' && !body?.request_id) return new MageKeyError('cooldown', preflight);
+  return new MageKeyError('unavailable');
+}
 export function validateMageP2References(refs: P2Reference[]) {
   if (refs.some(ref => ref.kind !== 'image')) throw Error('P2 hanya menerima gambar JPG/PNG, bukan video atau audio.');
   validateP2References(refs);
@@ -54,7 +70,7 @@ export class MageSeedance25 {
     return createHash('sha256').update(this.key!).digest('hex');
   }
   private async api(method: string, path: string, data?: unknown, extra: Record<string, string> = {}) {
-    if (!this.configured() || !/^\/(?:uploads|seedance\/generate|requests\/[a-f0-9-]{36}\/status)$/.test(path)) {
+    if (!this.configured() || !/^\/(?:account|uploads|seedance\/generate|requests\/[a-f0-9-]{36}\/status)$/.test(path)) {
       throw Error('MAGE_CONFIGURATION_INVALID');
     }
     try {
@@ -63,7 +79,12 @@ export class MageSeedance25 {
         headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json', ...extra },
         timeout: 60000, maxRedirects: 0, maxContentLength: 2 * 1024 * 1024,
       })).data;
-    } catch { throw Error('MAGE_API_FAILED'); }
+    } catch (error) { throw apiFailure(error, path === '/account' || path === '/uploads'); }
+  }
+  async check() {
+    const balance = (await this.api('GET', '/account'))?.gems?.balance;
+    if (!Number.isFinite(balance) || balance < 0) throw new MageKeyError('unavailable');
+    return balance as number;
   }
   async upload(bytes: Buffer, mime: 'image/jpeg' | 'image/png') {
     if (!bytes.length || bytes.length > 19 * 1024 * 1024) throw Error('MAGE_IMAGE_SIZE_INVALID');
@@ -102,8 +123,10 @@ export class MageSeedance25 {
           : raw.split('\n').find(line => line.startsWith('data: '))?.slice(6);
         raw = JSON.parse(payload ?? '');
       }
-    } catch { throw Error('MAGE_QUOTE_UNAVAILABLE'); }
+    } catch (error) { throw apiFailure(error, true); }
     const quote = (raw as any)?.result?.structuredContent?.estimate;
+    if (quote?.status === 'priced' && Number.isFinite(quote.balance) && Number.isSafeInteger(quote.gems)
+      && quote.gems > 0 && quote.balance < quote.gems) throw new MageKeyError('low_credit', true);
     if (quote?.status !== 'priced' || !Number.isSafeInteger(quote.gems)
       || quote.gems <= 0 || quote.gems > MAGE_P2_MAX_GEMS
       || !quote.enough_gems || !Number.isFinite(quote.balance) || quote.balance < quote.gems) {

@@ -77,6 +77,11 @@ export class MageP2Session {
     if (result.rowCount !== 1) throw Error('MAGE_ORDER_ALREADY_SUBMITTED');
     return result.rows[0].idempotency_key as string;
   }
+  async selectKey(hash: string) {
+    if (!(await this.client.query(`UPDATE mage_p2_orders SET key_hash=$2,updated_at=NOW()
+      WHERE id=$1 AND stage='preparing' AND provider_id IS NULL RETURNING id`,
+    [this.id, hash])).rowCount) throw Error('MAGE_KEY_CHANGE_AFTER_SUBMIT_REFUSED');
+  }
   async accepted(providerId: string) {
     if (!(await this.client.query(`UPDATE mage_p2_orders SET stage='accepted',provider_id=$2,updated_at=NOW()
       WHERE id=$1 AND stage='submitting' RETURNING id`, [this.id, providerId])).rowCount) throw Error('MAGE_ACCEPTANCE_NOT_SAVED');

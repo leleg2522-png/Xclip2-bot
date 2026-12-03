@@ -23,14 +23,44 @@ Flash, MAGI and the other products keep their providers and tariffs.
 
 ## Runtime configuration
 
-Set `MAGE_API_KEY` in the Railway bot service. The key available in Replit is
-not proof that the Railway service has the same configuration.
-There is no additional Mage encryption secret or browser/session setup.
+API keys are stored **encrypted in the Railway database**, managed through
+private admin commands. Adding a key takes effect immediately, without restart
+or changing environment variables:
+
+| Command | Action |
+| --- | --- |
+| `/addmagekey` followed by key(s) | Add one or multiple keys, one per line in the same message |
+| `/magepool` | List safe IDs, enabled/health status, last known Gems and active orders |
+| `/cekmage ID` | Read account Gems without generating; refresh health without enabling a disabled key |
+| `/nonaktifmagekey ID` | Disable for new orders, retaining the credential for existing orders |
+| `/restoremagekey ID` | Enable again and allow a fresh preflight |
+
+Only bot admins in private chats may manage the pool. Credential messages must
+be deleted before persistence, even if the sender/chat is not allowed.
+Deletion failure cancels import. Keys and upstream errors are never echoed.
+
+The existing Railway `SESSION_SECRET` encrypts keys with AES-256-GCM under a
+Mage-specific namespace. Do not change it; do not request a new encryption
+secret. `MAGE_API_KEY` is optional, used only as a startup bootstrap into DB.
+Removing it does not remove stored keys. Duplicate imports do not reactivate
+disabled or low-credit keys. A malformed optional bootstrap does not block
+existing DB keys. The key available in Replit is not proof of Railway's config.
 The API spends Gems; a website unlimited subscription does not cover API calls.
 
-At startup the bot creates the additive `mage_p2_orders` table and index in its
-existing database, then enables P2 only if the journal and key configuration
-are ready. This code change does not itself release or restart the Railway bot.
+At startup the bot prepares `mage_key_pool` and `mage_p2_orders` in its existing
+database and verifies encryption. An empty pool is valid: admin import can
+activate P2 without restarting. The public wizard requires an eligible key.
+This code change does not itself release or restart the Railway bot.
+
+To prepare schema only from Replit:
+
+```sh
+pnpm run setup:mage-pool -- --apply
+```
+
+This additive Railway migration does not import keys, generate videos, or
+change customer balances. Never encrypt production keys from Replit using a
+possibly different SESSION_SECRET. Import using the Railway bot runtime.
 
 The journal stores order identity, original price, key fingerprint, provider ID,
 idempotency key and billing/refund stages, not API credentials, prompts, images,
@@ -45,6 +75,16 @@ available Gems and no more than 4,635 Gems before the paid POST is attempted.
 A database account lock serializes this bot's quote/submit section to prevent
 its own requests racing the same balance. It cannot reserve funds against
 unrelated activity performed outside this bot.
+
+The pool selects enabled healthy keys in least-recently-used order, checking
+fresh account Gems before charging the customer. Explicit pre-submit auth,
+credit or concurrency rejections can select another key, without another
+customer debit. Unknown errors, moderation/content blocks, timeouts and 5xx
+are not reasons to rotate. Each candidate is tried at most once per order.
+Once the submission marker is written, key changes are forbidden, including
+explicit rejections: refund instead of retrying a paid POST. Polling keeps
+the same credential even if an admin disables it. `/cekmage` is a balance/auth
+check, not proof of paid generation eligibility or a Gems reservation.
 
 The debit and order insert are atomic; duplicate callbacks cannot charge twice.
 The submission marker and idempotency key are saved before a **single** paid POST.
@@ -64,6 +104,7 @@ Recovery runs on startup and every 30 seconds. Refunds are idempotent and atomic
 pnpm run build
 pnpm run test:mage-p2
 pnpm run test:mage-p2-pg
+pnpm run test:mage-pool
 ```
 
 The PostgreSQL test uses a temporary schema in the development database and

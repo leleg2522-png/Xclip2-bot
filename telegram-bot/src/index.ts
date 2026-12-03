@@ -94,6 +94,8 @@ import { SEEDANCE25_P2 } from './seedance25-edan';
 import { MageSeedance25 } from './mage-seedance25';
 import { MageP2Orders } from './mage-p2-orders';
 import { MageP2Runner } from './mage-p2-runner';
+import { MageKeyPool } from './mage-key-pool';
+import { registerMageAdmin } from './mage-admin';
 import { KLING4_REFERENCE_VIDEO_MAX_BYTES } from './kling4-reference-video';
 import { createSeedance25P2Bot, type P2Draft, type P2Job, type P2Mode } from './seedance25-edan-bot';
 import {
@@ -4301,8 +4303,10 @@ bot.use(async (ctx, next) => {
   return seedance12Bot.message(ctx);
 });
 
-const mageP2Client = new MageSeedance25(process.env.MAGE_API_KEY);
+const mageP2Client = new MageSeedance25(undefined); // CDN downloads need no API key.
 const mageP2Orders = new MageP2Orders(db);
+const mageKeyPool = new MageKeyPool(db, process.env.SESSION_SECRET);
+registerMageAdmin(bot, mageKeyPool, requireAdmin);
 let mageP2Ready = false;
 async function downloadMageP2Image(fileId: string, maxBytes = SEEDANCE25_P2.maxBytes): Promise<Buffer> {
   const url = await retryTelegramFileRead(() => bot.telegram.getFileLink(fileId));
@@ -4312,7 +4316,8 @@ async function downloadMageP2Image(fileId: string, maxBytes = SEEDANCE25_P2.maxB
   return Buffer.from(response.data);
 }
 const mageP2Runner = new MageP2Runner({
-  orders: mageP2Orders, client: mageP2Client,
+  orders: mageP2Orders, client: mageP2Client, pool: mageKeyPool,
+  clientFor: key => new MageSeedance25(key),
   charge: (job, price, debit) => beginCharge(job.dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER, debit),
   release: releaseGenerating,
   download: downloadMageP2Image,
@@ -4349,7 +4354,7 @@ const mageP2Runner = new MageP2Runner({
 });
 
 const seedance25P2Bot = createSeedance25P2Bot({
-  available: () => mageP2Ready,
+  available: async () => mageP2Ready && await mageKeyPool.availableCount() > 0,
   getSession, setSession,
   quote: async (dbUserId) => {
     const promo = await seedance25P2WeekendPromoStatus(db, dbUserId);
@@ -15517,6 +15522,10 @@ app.listen(PORT, () => {
   }
   try {
     await mageP2Orders.ensureSchema();
+    await mageKeyPool.ensureSchema();
+    try { await mageKeyPool.sync(); }
+    catch { console.warn('[mage] optional environment import failed; existing DB keys remain available; details withheld'); }
+    await mageKeyPool.verifyEncryption();
     const recoverMageP2 = () => mageP2Orders.recover(async order => {
       await bot.telegram.sendMessage(Number(order.chat_id),
         `Saldo ${formatRupiah(order.price)} untuk Seedance 2.5 P2 dikembalikan karena proses terputus. ` +
@@ -15524,8 +15533,9 @@ app.listen(PORT, () => {
     });
     await recoverMageP2();
     setInterval(() => { void recoverMageP2().catch(() => console.error('[mage-p2] refund recovery pending')); }, 30000);
-    mageP2Ready = mageP2Client.configured();
-    console.log('Mage P2 order journal ready; generation requires configured API key');
+    // An empty pool is valid: the first admin import enables P2 without restart.
+    mageP2Ready = true;
+    console.log('Mage P2 DB key pool and order journal ready');
   } catch {
     console.error('Mage P2 unavailable; new orders disabled, details withheld');
   }

@@ -59,5 +59,5 @@
 - [Posbot API contract](posbot-api.md) — use downloadable Markdown: transactions recover job_code; /status/<job_code> returns results without portal login. Never resubmit on parse failure.
 - [Newtake access routes](newtake-generation-api.md) — browser pool remains for Flash/MAGI and legacy orders; new regular Seedance orders move to OctopusX.
 - [Vgenv video API](vgenv-api.md) — 30s/768p needs Long Videos, not ordinary 15s Videos; verify key capabilities and live quote before promising access or cost.
-- [Mage.space API](mage-space-api.md) — P2 is image-to-video with 1–10 images and text/TXT prompts; API spends Gems, not unlimited-plan quota; no public video edit.
+- [Mage.space API](mage-space-api.md) — DB key pool managed via bot admin, no restart/extra secret; P2 I2V with 1–10 images and text/TXT; API spends Gems; no public video edit.
 - [OctopusX API](octopusx-api.md) — actual keys in Railway DB, add/manage via bot admin without restart or extra secret; regular Seedance Rp18k/30s/480p; preserve Flash/MAGI.

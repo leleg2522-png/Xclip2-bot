@@ -19,7 +19,7 @@ export type P2Job = {
 };
 type State = { mode: string; dbUserId?: number; seedance25P2?: P2Draft };
 type Dependencies = {
-  available?(): boolean;
+  available?(): boolean | Promise<boolean>;
   getSession(id: number): State;
   setSession(id: number, patch: { mode: P2Mode | 'idle'; seedance25P2?: P2Draft }): void;
   quote(dbUserId: number): Promise<{ price: number; notice: string }>;
@@ -40,7 +40,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
   async function callback(ctx: any, data: string) {
     const userId = ctx.from.id;
     if (data === 'mode_seedance25_p2') {
-      if (deps.available && !deps.available()) return ctx.reply('Seedance 2.5 P2 belum siap. Coba lagi nanti atau pilih paket lain.');
+      if (deps.available && !await deps.available()) return ctx.reply('Seedance 2.5 P2 belum siap. Coba lagi nanti atau pilih paket lain.');
       const dbUserId = deps.getSession(userId).dbUserId;
       if (!dbUserId) return ctx.reply('Akun belum siap. Kirim /start lalu pilih model lagi.');
       const quote = await deps.quote(dbUserId);
