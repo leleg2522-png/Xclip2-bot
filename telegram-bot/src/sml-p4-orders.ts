@@ -12,6 +12,7 @@ export class SmlP4Orders {
       refunded_at TIMESTAMPTZ, delivered_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
     await this.db.query(`CREATE INDEX IF NOT EXISTS sml_p4_pending ON sml_p4_orders(stage)`);
+    await this.db.query('ALTER TABLE sml_p4_orders ADD COLUMN IF NOT EXISTS key_hash TEXT');
   }
   async lock<T>(id: string, run: (session: SmlP4Session) => Promise<T>): Promise<T | undefined> {
     const client = await this.db.connect();
@@ -57,9 +58,9 @@ export class SmlP4Session {
     try { return await run(); }
     finally { await this.client.query('SELECT pg_advisory_unlock(52815,0)'); }
   }
-  async submitting(cost: number) {
-    const result = await this.client.query(`UPDATE sml_p4_orders SET stage='submitting',provider_cost=$2,updated_at=NOW()
-      WHERE id=$1 AND stage='preparing' RETURNING idempotency_key`, [this.id, cost]);
+  async submitting(cost: number, keyHash?: string) {
+    const result = await this.client.query(`UPDATE sml_p4_orders SET stage='submitting',provider_cost=$2,key_hash=$3,updated_at=NOW()
+      WHERE id=$1 AND stage='preparing' RETURNING idempotency_key`, [this.id, cost, keyHash ?? null]);
     if (result.rowCount !== 1) throw Error('SML_ALREADY_SUBMITTED');
     return result.rows[0].idempotency_key as string;
   }

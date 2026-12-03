@@ -1,10 +1,14 @@
 import { SML_P4, SmlError, smlConfig, type SmlSeedance25 } from './sml-seedance25';
 import type { SmlP4Orders } from './sml-p4-orders';
 import type { SmlP4Job } from './sml-p4-bot';
+import { smlKeyRejection, type SmlKeyPool } from './sml-key-pool';
 
+type Client = Pick<SmlSeedance25, 'check' | 'submit' | 'progress' | 'download'>;
 type Dependencies = {
   orders: Pick<SmlP4Orders, 'lock'>;
-  client: Pick<SmlSeedance25, 'check' | 'submit' | 'progress' | 'download'>;
+  client: Client;
+  pool?: Pick<SmlKeyPool, 'reserve' | 'mark'>;
+  clientForKey?(key: string): Client;
   charge(job: SmlP4Job, price: number, debit: () => Promise<boolean>): Promise<{ ok: boolean; reason?: string }>;
   release(id: number): void;
   downloadImage(id: string): Promise<Buffer>;
@@ -25,6 +29,30 @@ export class SmlP4Runner {
   async run(job: SmlP4Job) {
     const d = this.d, price = SML_P4.price, hosted: string[] = [];
     let stage = 'validation', charged = false, delivered = false;
+    let client = d.client, keyHash: string | undefined;
+    let submissionMarked = false;
+    const excluded: string[] = [];
+    const select = async (): Promise<{ balance: number; cost: number }> => {
+      if (!d.pool) return client.check(); // Explicit injected client for isolated tests.
+      if (!d.clientForKey) throw Error('SML_POOL_CONFIGURATION_INVALID');
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const credential = await d.pool.reserve(excluded);
+        if (!credential) throw Error('SML_NO_KEYS_AVAILABLE');
+        excluded.push(credential.hash);
+        keyHash = credential.hash;
+        client = d.clientForKey(credential.key);
+        try {
+          const quote = await client.check();
+          await d.pool.mark(keyHash, 'available', quote.balance, quote.cost);
+          return quote;
+        } catch (error) {
+          const status = smlKeyRejection(error);
+          if (!status) throw error;
+          await d.pool.mark(keyHash, status);
+        }
+      }
+      throw Error('SML_NO_KEYS_AVAILABLE');
+    };
     const log = (error: unknown) => {
       const raw = error instanceof Error ? error.message : '';
       const code = /^SML_[A-Z0-9_]{1,80}$/.test(raw) ? raw : 'SML_OPERATION_FAILED';
@@ -42,7 +70,7 @@ export class SmlP4Runner {
     await d.orders.lock(`${job.chatId}:${job.statusMsgId}`, async order => {
       try {
         stage = 'preflight';
-        await d.client.check();
+        await select();
         stage = 'charge';
         const charge = await d.charge(job, price, () => order.create({
           user_id: job.dbUserId, chat_id: String(job.chatId), price,
@@ -68,11 +96,20 @@ export class SmlP4Runner {
         const config = smlConfig(job.prompt, job.ratio, images);
         const providerId = await order.accountLock(async () => {
           stage = 'quote';
-          const quote = await d.client.check();
+          let quote: { balance: number; cost: number };
+          try { quote = await client.check(); }
+          catch (error) {
+            const status = smlKeyRejection(error);
+            if (!d.pool || !keyHash || !status) throw error;
+            await d.pool.mark(keyHash, status);
+            // Safe rotation only before a submission marker / paid POST.
+            quote = await select();
+          }
           stage = 'submit_marker';
-          const token = await order.submitting(quote.cost);
+          const token = await order.submitting(quote.cost, keyHash);
+          submissionMarked = true;
           stage = 'submit';
-          const id = await d.client.submit(config, token); // Exactly one paid POST.
+          const id = await client.submit(config, token); // Exactly one paid POST, credential pinned.
           stage = 'acceptance_save';
           await order.accepted(id);
           return id;
@@ -84,7 +121,7 @@ export class SmlP4Runner {
         while (now() < deadline) {
           stage = 'poll';
           try {
-            const result = await d.client.progress(providerId);
+            const result = await client.progress(providerId);
             if (result.status === 'completed') { source = result.url; break; }
           } catch (error) {
             if (!(error instanceof SmlError) || !(error.code === 'SML_NETWORK'
@@ -94,7 +131,7 @@ export class SmlP4Runner {
         }
         if (!source) throw Error('SML_POLL_TIMEOUT');
         stage = 'result_download';
-        const bytes = await d.client.download(source);
+        const bytes = await client.download(source);
         stage = 'result_verify';
         const facts = await d.inspectVideo(bytes);
         if (!Number.isFinite(facts.width) || !Number.isFinite(facts.height)
@@ -112,6 +149,10 @@ export class SmlP4Runner {
         await d.success(job).catch(() => {});
       } catch (error) {
         log(error);
+        if (submissionMarked && d.pool && keyHash && error instanceof SmlError && error.httpStatus === 401) {
+          // Stop selecting a revoked key for new orders, but never rotate/replay this job.
+          await d.pool.mark(keyHash, 'invalid').catch(() => {});
+        }
         if (!charged) await d.status(job, `${SML_P4.label} belum tersedia. Saldo belum dipotong. Coba lagi nanti.`).catch(() => {});
         else if (!delivered) await d.status(job, `${SML_P4.label} tidak berhasil dikirim. Pengembalian saldo sedang diproses.`).catch(() => {});
       } finally {

@@ -16,7 +16,7 @@ export function createSmlP4Bot(d: {
   getSession(id: number): { mode: string; dbUserId?: number; smlP4Draft?: SmlP4Draft };
   setSession(id: number, patch: { mode: SmlP4Mode | 'idle'; smlP4Draft?: SmlP4Draft;
     generationDraft?: boolean; generationDraftKind?: any }): void;
-  available(): boolean;
+  available(): boolean | Promise<boolean>;
   download(id: string, max: number): Promise<Buffer>;
   inspect(bytes: Buffer): Promise<void>;
   run(job: SmlP4Job): Promise<void>;
@@ -29,7 +29,7 @@ export function createSmlP4Bot(d: {
   async function callback(ctx: any, data: string) {
     const user = ctx.from.id;
     if (data === 'mode_seedance25_p4') {
-      if (!d.available()) {
+      if (!await d.available()) {
         d.setSession(user, { mode: 'idle', smlP4Draft: undefined, generationDraft: false, generationDraftKind: undefined });
         return ctx.reply(`${SML_P4.label} belum tersedia. Saldo belum dipotong.`);
       }

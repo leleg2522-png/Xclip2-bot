@@ -42,7 +42,7 @@ _Populate as you build — explicit user instructions worth remembering across s
 ## Gotchas
 
 - Telegram product **SD 2,5 P4** uses SML Seedance 2.5 VIP, costs customers **Rp18.000** for 30s/720p, and stays separate from P1–P3. See `telegram-bot/SML-P4.md`.
-- P4 requires `SML_API_KEY` in the **Railway bot service's secrets**, not only in Replit. Do not release/restart Railway without approval.
+- P4 reads encrypted keys from **Railway DB `sml_key_pool`**, using the existing Railway `SESSION_SECRET`; no separate SML runtime secret is required. Do not release/restart Railway without approval.
 
 _Populate as you build — sharp edges, "always run X before Y" rules._
 

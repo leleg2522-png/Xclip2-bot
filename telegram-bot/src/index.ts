@@ -97,6 +97,8 @@ import { MageP2Runner } from './mage-p2-runner';
 import { SML_P4, SmlSeedance25 } from './sml-seedance25';
 import { SmlP4Orders } from './sml-p4-orders';
 import { SmlP4Runner } from './sml-p4-runner';
+import { SmlKeyPool } from './sml-key-pool';
+import { registerSmlAdmin } from './sml-admin';
 import { createSmlP4Bot, type SmlP4Mode, type SmlP4Draft } from './sml-p4-bot';
 import { MageDiagnosticError } from './mage-p2-diagnostic';
 import { MageKeyPool } from './mage-key-pool';
@@ -4330,7 +4332,9 @@ bot.use(async (ctx, next) => {
 });
 
 const mageP2Client = new MageSeedance25(undefined); // CDN downloads need no API key.
-const smlP4Client = new SmlSeedance25(process.env.SML_API_KEY);
+const smlP4Client = new SmlSeedance25(undefined); // Unauthenticated CDN helper; jobs select DB credentials.
+const smlKeyPool = new SmlKeyPool(db, process.env.SESSION_SECRET);
+registerSmlAdmin(bot, smlKeyPool, requireAdmin);
 const smlP4Orders = new SmlP4Orders(db);
 let smlP4Ready = false;
 const inspectSmlP4Image = async (bytes: Buffer) => {
@@ -4339,6 +4343,8 @@ const inspectSmlP4Image = async (bytes: Buffer) => {
 };
 const smlP4Runner = new SmlP4Runner({
   orders: smlP4Orders, client: smlP4Client,
+  pool: smlKeyPool,
+  clientForKey: key => new SmlSeedance25(key),
   charge: (job, price, debit) => beginCharge(job.dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER, debit),
   release: releaseGenerating,
   downloadImage: id => downloadMageP2Image(id, SML_P4.maxBytes),
@@ -4365,11 +4371,11 @@ const smlP4Runner = new SmlP4Runner({
 });
 const smlP4Bot = createSmlP4Bot({
   getSession, setSession,
-  available: () => smlP4Ready && smlP4Client.configured() && hasPublicMediaHost(),
+  available: async () => smlP4Ready && hasPublicMediaHost() && await smlKeyPool.availableCount() > 0,
   download: downloadMageP2Image,
   inspect: inspectSmlP4Image,
   run: async job => {
-    if (!smlP4Ready || !smlP4Client.configured() || !hasPublicMediaHost()) {
+    if (!smlP4Ready || !hasPublicMediaHost() || !await smlKeyPool.availableCount()) {
       await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined,
         `${SML_P4.label} belum tersedia. Saldo belum dipotong.`).catch(() => {});
       return;
@@ -15627,6 +15633,8 @@ app.listen(PORT, () => {
     });
     setInterval(() => { void recoverSmlP4().catch(() => console.error('[sml-p4] refund recovery pending')); }, 30000);
     await recoverSmlP4();
+    await smlKeyPool.ensureSchema();
+    await smlKeyPool.verifyEncryption();
     smlP4Ready = true;
     console.log('SD P4 order journal ready');
   } catch {

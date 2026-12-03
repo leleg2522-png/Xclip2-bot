@@ -62,4 +62,4 @@
 - [Vgenv video API](vgenv-api.md) — 30s/768p needs Long Videos, not ordinary 15s Videos; verify key capabilities and live quote before promising access or cost.
 - [Mage.space API](mage-space-api.md) — DB key pool managed via bot admin, no restart/extra secret; P2 I2V with 1–10 images and text/TXT; API spends Gems; no public video edit.
 - [OctopusX API](octopusx-api.md) — actual keys in Railway DB, add/manage via bot admin without restart or extra secret; regular Seedance Rp18k/30s/480p; preserve Flash/MAGI.
-- [SML Seedance API](sml-seedance-api.md) — VIP I2V delivered real 720p/30s; check per-key /prices, use public image URLs, and never log /balance raw.
+- [SML Seedance API](sml-seedance-api.md) — owner chose encrypted Railway DB key pool for P4; VIP delivers native 720p/30s; verify per-key prices and never log /balance raw.
