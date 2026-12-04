@@ -4,6 +4,7 @@
   "description": "Telegram bot for video generation, including Kling Motion Control via Picsart",
   "main": "dist/index.js",
   "scripts": {
+    "test:picsart-import": "tsx tests/picsart-token-import.test.ts && tsx tests/picsart-token-import-pg.test.ts",
     "setup:sml-pool": "tsx scripts/setup-sml-pool.ts",
     "test:sml-pool": "tsx tests/sml-pool.test.ts && tsx tests/sml-p4-pg.test.ts",
     "test:sml-p4": "tsx tests/sml-p4.test.ts && tsx tests/sml-p4-pg.test.ts",

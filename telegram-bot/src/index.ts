@@ -39,6 +39,8 @@ import { PooledVeniceWan3 } from './venice-pooled-wan3';
 import { registerVeniceAdmin } from './venice-admin';
 import { NewtakeAccountPool } from './newtake-account-pool';
 import { registerNewtakeAdmin } from './newtake-admin';
+import { PicsartTokenStore } from './picsart-token-store';
+import { registerPicsartTokenAdmin } from './picsart-token-admin';
 import { NewtakeMcpStore } from './newtake-mcp-store';
 import { NewtakeMcpOAuth } from './newtake-mcp-oauth';
 import { registerNewtakeMcpAdmin } from './newtake-mcp-admin';
@@ -1799,6 +1801,20 @@ registerVivareelAdmin(bot, vivareelKeyPool, requireAdmin);
 registerDeapiAdmin(bot, deapiKeyPool, requireAdmin);
 registerVeniceAdmin(bot, veniceKeyPool, requireAdmin);
 registerNewtakeAdmin(bot, newtakeAccountPool, requireAdmin);
+const picsartTokenStore = new PicsartTokenStore(db);
+registerPicsartTokenAdmin(bot, {
+  requireAdmin,
+  add: entry => picsartTokenStore.add(entry),
+  categorize: id => picsart.categorizeAccount(id),
+  send: (ctx, text) => retryTelegramRateLimit(() => ctx.reply(text)),
+  download: async (fileId, maxBytes) => {
+    const link = await retryTelegramFileRead(() => bot.telegram.getFileLink(fileId));
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer', timeout: 60000, maxContentLength: maxBytes,
+    });
+    return Buffer.from(response.data);
+  },
+});
 registerOctopusxAdmin(bot, octopusxStore, requireAdmin);
 registerVgenvAdmin(bot, vgenvKeyPool, requireAdmin);
 registerNewtakeMcpAdmin(bot, newtakeMcpOAuth, requireAdmin);
@@ -5091,40 +5107,7 @@ bot.command('removefreepikkey', async (ctx) => {
   return ctx.reply('✅ Key Freepik berhasil dinonaktifkan (dead).');
 });
 
-// ─── Picsart admin commands ───────────────────────────────────────────────────
-bot.command('addpicsartkey', async (ctx) => {
-  if (!(await requireAdmin(ctx))) return;
-  const session = getSession(ctx.from.id);
-
-  const raw = ctx.message.text.replace(/^\/addpicsartkey\s*/i, '').trim();
-  if (!raw) {
-    return ctx.reply(
-      '📝 Format:\n' +
-      '/addpicsartkey rt:xxxxx\n\n' +
-      'Ambil dari picsart.com (sudah login):\n' +
-      'F12 → Application → Cookies → nilai cookie REFRESH_TOKEN (diawali "rt:")'
-    );
-  }
-  // Optional label after the token: /addpicsartkey rt:xxx Akun Utama
-  const parts = raw.split(/\s+/);
-  const token = parts[0];
-  const label = parts.slice(1).join(' ') || undefined;
-  const credId = await picsart.addRefreshToken(token, label);
-  if (credId == null) return ctx.reply('❌ Token tidak valid. Harus diawali "rt:".');
-  try {
-    const c = await picsart.categorizeAccount(credId);
-    const poolLabel = c.pool === 'p500' ? 'Pool 500 (premium)' : 'Pool 5-100';
-    return ctx.reply(
-      `✅ Akun Picsart baru ditambahkan ke pool!${label ? `\n🏷️ Label: ${label}` : ''}\n💳 Sisa kredit: ${c.credits}` +
-      (c.tierCredits != null ? `\n🎚️ Tier: ${c.tierCredits}` : '') +
-      `\n🗂️ Masuk: ${poolLabel}` +
-      (c.renewDate ? `\n🔄 Reset: ${new Date(c.renewDate).toLocaleDateString('id-ID')}` : '') +
-      `\n\n🗂️ Lihat semua akun: /picsartpool`
-    );
-  } catch (e: any) {
-    return ctx.reply(`⚠️ Akun tersimpan, tapi verifikasi gagal:\n${String(e.message).slice(0, 280)}`);
-  }
-});
+// Picsart token commands and captioned TXT imports are registered before generation middleware.
 
 bot.command('picsartstatus', async (ctx) => {
   if (!(await requireAdmin(ctx))) return;
@@ -15548,6 +15531,7 @@ app.listen(PORT, () => {
 (async () => {
   try {
     await picsart.ensurePicsartSchema();
+    await picsartTokenStore.ensureSchema();
     console.log('✅ Picsart schema siap');
     await ensureBalanceSchema();
     console.log('✅ Saldo schema siap');

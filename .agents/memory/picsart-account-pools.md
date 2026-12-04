@@ -40,3 +40,21 @@ safeguards and unrelated non-Picsart provider routes.
 
 ## Checking credits safely
 `/guard/credits` (Bearer access token) returns `response.credits` (remaining) and `response.tierCredits` (tier) and does NOT rotate tokens — zero-risk. Only accounts with a still-valid access token can be checked without a refresh; checking expired ones requires `oauth2/refresh` which rotates the refresh token (owner is wary of mass-refreshing many accounts at once).
+
+## Bulk import must preserve existing accounts
+
+Skip duplicate token imports without refreshing, reclassifying, relabeling, or
+reactivating the existing pool account. Retain only a fingerprint of imported
+token history, not extra plaintext copies of old tokens.
+
+**Why:** Picsart rotates the pool's refresh token during verification, so checking
+only its current value would allow replaying the same import file to create
+duplicate accounts. Existing pool health and assignments must not change merely
+because the owner reuploads a file.
+
+**How to apply:** Recognize duplicates both within an input and across later
+imports, including after rotation. Do not promise account-identity deduplication:
+different tokens for the same account, or tokens rotated before import history
+was first recorded, cannot always be linked. Source deletion must succeed before
+processing; imports remain private/admin-only and unrelated TXT generation inputs
+must pass through unchanged.
