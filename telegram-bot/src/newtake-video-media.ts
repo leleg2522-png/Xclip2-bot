@@ -5,13 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { newtakeModel, type NewtakeRatio, type NewtakeVideoInput } from './newtake-video';
 export function validateNewtakeFacts(probe: any, ratio: NewtakeRatio,
-  options: { shortEdge?: number; requireAudio?: boolean } = {}) {
+  options: { shortEdge?: number; requireAudio?: boolean; duration?: number } = {}) {
   const video = probe.streams?.find((s: any) => s.codec_type === 'video');
   const width = Number(video?.width), height = Number(video?.height), seconds = Number(probe.format?.duration);
   const expected = ratio === '16:9' ? 16 / 9 : ratio === '9:16' ? 9 / 16 : 1;
   if (!Number.isInteger(width) || !Number.isInteger(height) || Math.min(width, height) !== (options.shortEdge ?? 480)
     || Math.abs(width / height / expected - 1) > 0.04 || !Number.isFinite(seconds)
-    || seconds < 29.5 || seconds > 30.5
+    || Math.abs(seconds - (options.duration ?? 30)) > 0.5
     || ((options.requireAudio ?? true) && !probe.streams.some((s: any) => s.codec_type === 'audio'))) {
     throw Error('NEWTAKE_OUTPUT_SPEC_MISMATCH');
   }
@@ -35,7 +35,8 @@ export async function prepareNewtakeDelivery(bytes: Buffer, input: NewtakeVideoI
     const source = path.join(dir, 'source.mp4'), output = path.join(dir, '480p.mp4');
     await fs.writeFile(source, bytes);
     const before = await probeNewtakeFile(source);
-    validateNewtakeFacts(before, input.ratio, { shortEdge: 1080, requireAudio: false });
+    const duration = input.duration ?? config.duration;
+    validateNewtakeFacts(before, input.ratio, { shortEdge: 1080, requireAudio: false, duration });
     const hasAudio = before.streams.some((s: any) => s.codec_type === 'audio');
     const scale = input.ratio === '16:9' ? '-2:480' : input.ratio === '9:16' ? '480:-2' : '480:480';
     await promisify(execFile)('ffmpeg', [
@@ -44,7 +45,7 @@ export async function prepareNewtakeDelivery(bytes: Buffer, input: NewtakeVideoI
       '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-pix_fmt', 'yuv420p', '-threads', '2',
       '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', output,
     ], { timeout: 180000, maxBuffer: 1024 * 1024 });
-    validateNewtakeFacts(await probeNewtakeFile(output), input.ratio, { requireAudio: hasAudio });
+    validateNewtakeFacts(await probeNewtakeFile(output), input.ratio, { requireAudio: hasAudio, duration });
     return await fs.readFile(output);
   } catch { throw Error('NEWTAKE_MAGI_FINISHING_FAILED'); }
   finally { await fs.rm(dir, { recursive: true, force: true }); }

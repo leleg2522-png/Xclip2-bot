@@ -33,7 +33,7 @@ export function createNewtakeVideoBot(deps: {
       const draft: NewtakeVideoDraft = { id: randomUUID(), model, images: [] };
       const config = configFor(draft.model);
       deps.set(user, { mode: 'ntvideo_ratio', newtakeDraft: draft });
-      return ctx.editMessageText(`${config.label} · 30 detik · hasil 480p${config.audio ? ' · audio' : ''}\nHarga Rp${config.price.toLocaleString('id-ID')}/video.` +
+      return ctx.editMessageText(`${config.label} · ${newtakeModel(model).duration} detik · hasil 480p${config.audio ? ' · audio' : ''}\nHarga Rp${config.price.toLocaleString('id-ID')}/video.` +
         `\nPrompt${model === 'standard' ? ' teks atau file .txt UTF-8' : ''} saja atau maksimal 10 foto referensi terpisah. Gagal generate/kirim = saldo kembali.\n\nPilih rasio:`,
       Markup.inlineKeyboard([
         ...(['9:16', '16:9', '1:1'] as const).map(r => [Markup.button.callback(r, `ntvideo_${r.replace(':', '')}:${draft.id}`)]),
@@ -56,7 +56,7 @@ export function createNewtakeVideoBot(deps: {
     if (action === 'ntvideo_done' && deps.session(user).mode === 'ntvideo_images') {
       if (draft.images.some(i => !i.image)) return ctx.reply('Foto masih diperiksa. Tunggu semuanya selesai.');
       deps.set(user, { mode: 'ntvideo_prompt' });
-      return ctx.editMessageText(`${draft.images.length} foto referensi siap.\nKirim prompt teks${draft.model === 'standard' ? ' atau file .txt UTF-8' : ''} untuk video 30 detik. Maksimal ${configFor(draft.model).maxPrompt.toLocaleString('id-ID')} karakter. /menu untuk batal.`);
+      return ctx.editMessageText(`${draft.images.length} foto referensi siap.\nKirim prompt teks${draft.model === 'standard' ? ' atau file .txt UTF-8' : ''} untuk video ${newtakeModel(draft.model).duration} detik. Maksimal ${configFor(draft.model).maxPrompt.toLocaleString('id-ID')} karakter. /menu untuk batal.`);
     }
     return ctx.reply('Ikuti langkah yang aktif atau gunakan /menu.');
   }

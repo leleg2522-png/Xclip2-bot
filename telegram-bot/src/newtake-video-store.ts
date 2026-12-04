@@ -55,7 +55,7 @@ export class NewtakeVideoStore {
   async create(id: string, userId: number, chatId: number, price: number, input: NewtakeVideoInput) {
     validateNewtakeVideo(input);
     if (!Number.isSafeInteger(price) || price !== newtakeModel(input.model).price) throw Error('NEWTAKE_PRICE_REQUIRED');
-    const encrypted = this.crypto.encrypt(JSON.stringify(input));
+    const encrypted = this.crypto.encrypt(JSON.stringify({ ...input, duration: newtakeModel(input.model).duration }));
     return this.transaction(async c => {
       const user = (await c.query('SELECT saldo FROM users WHERE id=$1 FOR UPDATE', [userId])).rows[0];
       const prior = (await c.query('SELECT user_id,stage FROM newtake_video_jobs WHERE id=$1', [id])).rows[0];
@@ -193,6 +193,10 @@ export class NewtakeVideoStore {
     if (!current?.refunded_at && current?.stage !== 'delivered') throw Error('NEWTAKE_REFUND_UNCONFIRMED');
     return false;
   }
-  decodeInput(job: NewtakeVideoJob): NewtakeVideoInput { return JSON.parse(this.crypto.decrypt(job.input_cipher)); }
+  decodeInput(job: NewtakeVideoJob): NewtakeVideoInput {
+    const input = JSON.parse(this.crypto.decrypt(job.input_cipher));
+    // Orders stored before per-model durations were always 30 seconds.
+    return { ...input, duration: input.duration ?? 30 };
+  }
   decodeResult(job: NewtakeVideoJob): any { return JSON.parse(this.crypto.decrypt(job.result_cipher!)); }
 }

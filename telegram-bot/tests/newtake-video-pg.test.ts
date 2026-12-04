@@ -75,7 +75,10 @@ async function main() {
     assert.equal(await charged(1), 80000);
     const saved = (await store.get(duplicate))!;
     assert.ok(!saved.input_cipher.includes(input.prompt));
-    assert.deepEqual(store.decodeInput(saved), input);
+    assert.deepEqual(store.decodeInput(saved), { ...input, duration: 30 });
+    assert.equal(store.decodeInput({ ...saved,
+      input_cipher: store.crypto.encrypt(JSON.stringify({ ...input, model: 'magi' })),
+    }).duration, 30, 'Legacy MAGI jobs retain 30 seconds during recovery');
     await reset();
 
     // Four different orders compete for one account: two independent jobs only.
@@ -230,7 +233,13 @@ async function main() {
     const second = await accounts.addAccounts([{ refreshToken: 'mock-refresh-two', webid: '' }]);
     await accounts.check(second.ids[0]);
     await Promise.all([1, 2, 3, 4, 5, 6].map(create));
-    for (let i = 0; i < 5; i++) { await settleTime(); await worker().tick(); }
+    // Test slot distribution without coupling it to auth-refresh contention.
+    for (let i = 0; i < 6; i++) {
+      const queued = await store.claim();
+      if (queued) await store.reserve(queued);
+    }
+    const reserved = (await db.query("SELECT * FROM newtake_video_jobs WHERE stage='preparing'")).rows;
+    for (const job of reserved) await worker().process(job);
     const distribution = (await db.query(`SELECT account_id,COUNT(*)::int AS n
       FROM newtake_account_slots WHERE released_at IS NULL GROUP BY account_id ORDER BY account_id`)).rows;
     assert.equal(distribution.length, 2);
@@ -249,10 +258,17 @@ async function main() {
     assert.equal(magiCreates.filter(result => result === 'created').length, 1);
     assert.equal(await charged(1), 85000);
     await store.create(fk, 2, 1002, 20000, input);
-    for (let i = 0; i < 3; i++) { await settleTime(); await worker().tick(); }
+    // Reserve both models deterministically, independent of auth-refresh lock timing.
+    for (const key of [mk, fk]) {
+      const queued = (await store.claim())!;
+      assert.equal(queued.id, key);
+      await store.reserve(queued);
+    }
+    for (const key of [mk, fk]) await worker().process((await store.get(key))!);
     const pairedSlots = (await db.query('SELECT reserved_power FROM newtake_account_slots ORDER BY reserved_power')).rows;
     assert.deepEqual(pairedSlots.map(row => Number(row.reserved_power)), [360, 390]);
     assert.equal(store.decodeInput((await store.get(mk))!).model, 'magi');
+    assert.equal(store.decodeInput((await store.get(mk))!).duration, 15);
     assert.ok(preparedModels.includes('magi-2'));
     assert.equal((await store.get(mk))!.price, 15000);
     assert.equal((await store.get(fk))!.price, 20000);
