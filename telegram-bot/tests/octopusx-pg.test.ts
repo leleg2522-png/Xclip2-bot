@@ -63,6 +63,7 @@ async function main() {
     const created = await Promise.all([store.create(id, 1, 42, input), store.create(id, 1, 42, input)]);
     assert.deepEqual(created.sort(), ['created', 'existing']);
     assert.equal(await saldo(), 82000, 'One debit for concurrent duplicate requests');
+    const encryptedPoolRow = (await db.query('SELECT * FROM octopusx_key_pool LIMIT 1')).rows[0];
     await worker().tick();
     assert.equal((await store.get(id))!.stage, 'delivered');
     assert.equal(delivered, 1);
@@ -77,8 +78,10 @@ async function main() {
     assert.ok(tables.includes('octopusx_key_pool'), 'Real pool metadata is persisted');
     const poolRow = (await db.query('SELECT * FROM octopusx_key_pool LIMIT 1')).rows[0];
     assert.ok(!JSON.stringify(poolRow).includes(apiKey), 'Pool never stores plaintext API keys');
-    assert.ok(poolRow.key_cipher.startsWith('v1.') && !('api_key' in poolRow));
-    assert.equal(store.crypto.decrypt(poolRow.key_cipher), apiKey, 'The actual key is recoverable from encrypted DB storage');
+    assert.ok(encryptedPoolRow.key_cipher.startsWith('v1.') && !('api_key' in poolRow));
+    assert.equal(store.crypto.decrypt(encryptedPoolRow.key_cipher), apiKey, 'Before use the actual key is recoverable from encrypted DB storage');
+    assert.equal(poolRow.key_cipher, null, 'Successful generation deletes the unneeded credential');
+    assert.ok(poolRow.consumed_at);
     assert.equal(await store.keys.sync(), 0, 'Re-sync does not duplicate configured keys');
 
     await reset();
@@ -109,13 +112,14 @@ async function main() {
     assert.equal(await saldo(), 100000);
 
     await reset('test-api-key-first\ntest-api-key-second');
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       await store.create(randomUUID(), 1, 42, input);
       await worker().tick();
     }
-    assert.deepEqual(submittedKeys, ['test-api-key-first', 'test-api-key-second', 'test-api-key-first', 'test-api-key-second'],
-      'Round-robin selection survives new worker instances');
-    assert.equal(await saldo(), 28000);
+    assert.deepEqual(submittedKeys, ['test-api-key-first', 'test-api-key-second'],
+      'Each key produces only one successful video across fresh worker instances');
+    await assert.rejects(store.create(randomUUID(), 1, 42, input), /KEY_NOT_FOUND/);
+    assert.equal(await saldo(), 64000, 'Exhausted keys cannot cause another debit');
 
     for (const rejection of ['rotate', 'preflight-invalid']) {
       await reset('test-api-key-first\ntest-api-key-second');
@@ -132,12 +136,12 @@ async function main() {
       assert.equal(await saldo(), 82000, 'Failover never debits the customer twice');
       assert.equal(delivered, 1);
       assert.equal(submits, rejection === 'rotate' ? 2 : 1);
-      assert.equal(await store.keys.availableCount(), 1);
+      assert.equal(await store.keys.availableCount(), 0);
       await store.keys.sync();
       assert.equal((await store.keys.list())[0].status, rejection === 'rotate' ? 'low_credit' : 'invalid',
         'Restart/sync must not silently reactivate bad keys');
       await store.keys.setEnabled(1, true);
-      assert.equal(await store.keys.availableCount(), 2);
+      assert.equal(await store.keys.availableCount(), 1);
     }
 
     await reset('test-api-key-first\ntest-api-key-second');
@@ -240,6 +244,14 @@ async function main() {
       await worker().tick();
       assert.equal((await store.get(order))!.stage, 'refunded');
       assert.equal(await saldo(), 100000);
+      const spent = (await db.query('SELECT consumed_at,key_cipher FROM octopusx_key_pool LIMIT 1')).rows[0];
+      if (failure === 'failed') {
+        assert.equal(spent.consumed_at, null, 'Failed provider generation does not consume the key');
+        assert.ok(spent.key_cipher);
+      } else {
+        assert.ok(spent.consumed_at, 'Successful video consumes the key even if Telegram delivery fails');
+        assert.equal(spent.key_cipher, null);
+      }
       await worker().tick();
       assert.equal(notices, 1, 'Refund notification is idempotent');
     }
@@ -284,13 +296,13 @@ async function main() {
     assert.equal(commandDeleted, true);
     assert.equal(await store.configured(), true, 'Admin-added DB key is usable immediately without restart');
     assert.equal(await dbOnly.credential(), 'test-key-added-via-bot', 'A separate runtime sees the database key immediately');
+    const wrongSecret = new OctopusxStore(db, 'wrong-session-secret-at-least-32-chars', () => '');
+    await assert.rejects(wrongSecret.verifyConfiguration(), /DECRYPT_FAILED/);
     const addedOrder = randomUUID();
     await store.create(addedOrder, 1, 42, input);
     await worker().tick();
     assert.equal((await store.get(addedOrder))!.stage, 'delivered');
     assert.equal(submittedKeys.at(-1), 'test-key-added-via-bot', 'Bot-added key reaches the real worker without any environment key');
-    const wrongSecret = new OctopusxStore(db, 'wrong-session-secret-at-least-32-chars', () => '');
-    await assert.rejects(wrongSecret.verifyConfiguration(), /DECRYPT_FAILED/);
 
     await reset();
     const refsId = randomUUID();
@@ -309,7 +321,7 @@ async function main() {
     await store.reserve(claims[0]);
     await store.beginSubmit(claims[0]);
     await assert.rejects(store.beginSubmit(claims[0]), /ALREADY_SUBMITTED/);
-    console.log('OctopusX pool PostgreSQL: round robin, explicit-rejection failover, original-key recovery, one charge/refund and no ambiguous replay passed.');
+    console.log('OctopusX pool PostgreSQL: single-use success, explicit-rejection failover, original-key recovery, one charge/refund and no ambiguous replay passed.');
   } finally {
     await db.end();
     await control.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);

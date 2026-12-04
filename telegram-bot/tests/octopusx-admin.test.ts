@@ -3,7 +3,7 @@ import { registerOctopusxAdmin } from '../src/octopusx-admin';
 
 async function main() {
   const handlers = new Map<string, (ctx: any) => Promise<any>>();
-  let admin = true, deletes = 0, writes = 0, failDelete = false, failWrite = false;
+  let admin = true, deletes = 0, writes = 0, failDelete = false, failWrite = false, consumed = false;
   const saved: string[][] = [], messages: string[] = [];
   const key1 = 'test-admin-api-key-first', key2 = 'test-admin-api-key-second';
   const store: any = { keys: {
@@ -14,9 +14,10 @@ async function main() {
       saved.push(keys);
       return keys.length;
     },
-    list: async () => [{ id: 1, enabled: true, status: 'available', active_jobs: 0, has_key: true }],
+    list: async () => [{ id: 1, enabled: !consumed, status: 'available', active_jobs: 0,
+      has_key: !consumed, consumed_at: consumed ? new Date() : null }],
     availableCount: async () => 1, stats: async () => ({ stored: 1 }),
-    setEnabled: async () => { writes++; return true; },
+    setEnabled: async () => { writes++; return !consumed; },
   } };
   registerOctopusxAdmin({ command: (name: string, fn: any) => { handlers.set(name, fn); } } as any, store, async () => admin);
   function ctx(text: string, type = 'private') {
@@ -59,6 +60,12 @@ async function main() {
   assert.doesNotMatch(messages.at(-1)!, /OCTOPUSX_API_KEY|restart Railway/);
   await handlers.get('nonaktifoctopuskey')!(ctx('/nonaktifoctopuskey 1'));
   assert.match(messages.at(-1)!, /dinonaktifkan/);
+  consumed = true;
+  await handlers.get('octopuspool')!(ctx('/octopuspool'));
+  assert.match(messages.at(-1)!, /habis dipakai/);
+  assert.doesNotMatch(messages.at(-1)!, /belum diimpor/);
+  await handlers.get('restoreoctopuskey')!(ctx('/restoreoctopuskey 1'));
+  assert.match(messages.at(-1)!, /tidak bisa diaktifkan lagi/);
   assert.ok(messages.every(message => !message.includes(key1) && !message.includes(key2)));
   console.log('OctopusX bot admin: private/admin-only DB import, deletion before saving, no key disclosure and live activation passed.');
 }

@@ -28,6 +28,7 @@ export async function stageOctopusxKeys(db: Pool, values: string[], connectionSt
     SELECT x.hash,x.cipher FROM jsonb_to_recordset($1::jsonb) AS x(hash text,cipher text)
     ON CONFLICT(key_hash) DO UPDATE SET import_cipher=EXCLUDED.import_cipher
       WHERE octopusx_key_pool.key_cipher IS NULL AND octopusx_key_pool.import_cipher IS NULL
+        AND octopusx_key_pool.consumed_at IS NULL
     RETURNING key_hash`, [JSON.stringify(rows)])).rowCount ?? 0;
   return { received: keys.length, staged: added, alreadyStoredOrPending: keys.length - added };
 }
@@ -37,7 +38,7 @@ export async function consumeOctopusxImports(db: Pool, permanent: OctopusxCrypto
   try {
     await client.query('BEGIN');
     const rows = (await client.query(`SELECT key_hash,import_cipher FROM octopusx_key_pool
-      WHERE import_cipher IS NOT NULL AND key_cipher IS NULL FOR UPDATE`)).rows;
+      WHERE import_cipher IS NOT NULL AND key_cipher IS NULL AND consumed_at IS NULL FOR UPDATE`)).rows;
     if (rows.length) {
       const crypto = transport(connectionString);
       // Validate the whole batch before changing anything. A wrong connection
@@ -52,7 +53,8 @@ export async function consumeOctopusxImports(db: Pool, permanent: OctopusxCrypto
       [JSON.stringify(ready)]);
     }
     // A private admin may have imported a staged key in the meantime.
-    await client.query('UPDATE octopusx_key_pool SET import_cipher=NULL WHERE key_cipher IS NOT NULL AND import_cipher IS NOT NULL');
+    await client.query(`UPDATE octopusx_key_pool SET import_cipher=NULL
+      WHERE import_cipher IS NOT NULL AND (key_cipher IS NOT NULL OR consumed_at IS NOT NULL)`);
     await client.query('COMMIT');
     return rows.length;
   } catch {

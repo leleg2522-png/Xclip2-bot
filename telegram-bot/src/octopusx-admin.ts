@@ -32,8 +32,9 @@ export function registerOctopusxAdmin(bot: Telegraf<any>, store: OctopusxStore,
     if (!await allowed(ctx)) return;
     try {
       const rows = await store.keys.list(), available = await store.keys.availableCount(), stats = await store.keys.stats();
-      return ctx.reply(`Pool OctopusX di database: ${stats.stored} key tersimpan · ${available} siap\n\n` +
-        rows.map(row => `ID ${row.id} · ${row.enabled ? 'aktif' : 'nonaktif'} · ${row.has_key ? row.status : 'belum diimpor'} · ${row.active_jobs} job`).join('\n') +
+      return ctx.reply(`Pool OctopusX di database: ${stats.stored} key tersimpan · ${available} belum terpakai\n` +
+        'Satu key untuk satu video berhasil. Key yang sedang dipakai tidak dipakai order lain.\n\n' +
+        rows.map(row => `ID ${row.id} · ${row.enabled ? 'aktif' : 'nonaktif'} · ${row.consumed_at ? 'habis dipakai' : row.has_key ? row.status : 'belum diimpor'} · ${row.active_jobs} job`).join('\n') +
         '\n\nMenampilkan maksimal 50 key. Tambah lewat /addoctopuskey di chat pribadi; langsung aktif tanpa restart.\n' +
         '/cekoctopus ID\n/nonaktifoctopuskey ID\n/restoreoctopuskey ID');
     } catch { return ctx.reply('Pool belum dapat dibaca. Periksa konfigurasi key dan database; key tidak ditampilkan.'); }
@@ -59,7 +60,7 @@ export function registerOctopusxAdmin(bot: Telegraf<any>, store: OctopusxStore,
         const enabled = command === 'restoreoctopuskey';
         const changed = await store.keys.setEnabled(Number(raw), enabled);
         return ctx.reply(changed ? `Key ID ${Number(raw)} ${enabled ? 'diaktifkan kembali' : 'dinonaktifkan untuk order baru'}. Job diterima tidak pernah disubmit ulang.`
-          : 'ID key tidak ditemukan dalam konfigurasi aktif.');
+          : 'Key tidak ditemukan atau sudah habis dipakai. Key yang sudah menghasilkan video tidak bisa diaktifkan lagi.');
       } catch { return ctx.reply('Status key belum dapat diubah; key tidak ditampilkan.'); }
     });
   }

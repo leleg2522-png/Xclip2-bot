@@ -17,6 +17,7 @@ export class OctopusxWorker {
     if (this.running) return;
     this.running = true;
     try {
+      await this.deps.store.retireSuccessfulKeys();
       for (const [id, job] of this.acks) {
         try { await this.deps.store.delivered(job); this.acks.delete(id); this.deps.settled(job, true); }
         catch { this.deps.log(id, 'delivery_ack_pending'); }

@@ -90,10 +90,32 @@ Hanya admin, hanya chat pribadi:
 | `/restoreoctopuskey ID` | Aktifkan kembali setelah admin mengatasi masalah/isi kuota |
 | `/octopusjobs` | Status order, refund, dan pengiriman terbaru |
 
-Pemilihan key bergiliran berdasarkan waktu terakhir dipakai. Jika kuota atau
+### Key sekali pakai
+
+Setiap key hanya boleh menghasilkan **satu video berhasil**. Begitu provider
+mengembalikan hasil video, key dikeluarkan dari pilihan order baru. Satu key
+tidak dipakai untuk dua generasi bersamaan; order lain menunggu atau memakai
+key lain. Kegagalan generate yang sudah terkonfirmasi terminal tidak menghabiskan
+key. Submit ambigu tetap ditahan, bukan dipakai lagi atau disubmit ulang.
+
+Credential dihapus otomatis setelah tidak ada job berjalan/ambigu yang masih
+membutuhkannya. Fingerprint dan waktu habis dipakai tetap disimpan sebagai
+penanda, bukan API key, sehingga restart, impor ulang, atau `/restoreoctopuskey`
+tidak mengaktifkan key bekas. Job lama tetap dapat dipantau memakai credential
+asal selama diperlukan. Hasil provider yang selesai setelah refund tetap
+menghabiskan key tanpa menagih atau mengirim ulang.
+
+Keberhasilan di sini berarti **video berhasil dibuat oleh provider**; kegagalan
+pengiriman Telegram tetap mendapat refund tetapi tidak mengembalikan key bekas.
+Saat worker versi baru berjalan, keberhasilan yang sudah tercatat dalam jurnal
+order juga ditandai habis dipakai. Tes manual di luar jurnal bot tidak otomatis
+dihitung sebagai riwayat order.
+
+Pemilihan key yang belum terpakai berdasarkan waktu terakhir dipakai. Jika kuota atau
 autentikasi **ditolak secara eksplisit sebelum job diterima**, lanjut ke key lain
 tanpa memotong saldo pelanggan lagi. Key bermasalah dilewati sampai dipulihkan admin.
-Jika semua key tidak tersedia, pelanggan mendapat refund penuh.
+Jika semua key habis/tidak tersedia, pelanggan mendapat refund penuh.
+Jika key yang sehat hanya sedang menangani job lain, order mengantre dulu.
 Key valid belum tentu punya dana cukup; cek autentikasi tidak mereset low_credit.
 Key nonaktif tetap dipakai untuk polling task lamanya, bukan submit baru.
 Menghapus key environment tidak menghilangkan key DB atau memutus pemulihan task.

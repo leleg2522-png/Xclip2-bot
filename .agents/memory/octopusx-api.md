@@ -56,6 +56,20 @@ encrypt production credentials with a possibly different local session secret.
 Rotate only after explicit pre-acceptance rejection; accepted or ambiguous paid
 jobs must never fail over to a new submission.
 
+## Single-use keys after one successful video
+
+The owner requested “Buat agar key nya 1 x Pakai ke buang” and explicitly chose
+“Setelah satu video berhasil”. Apply this only to the OctopusX pool.
+
+**Why:** This is a one-success-per-key policy, not deletion after an attempt or
+submission. Failed or uncertain jobs must not be mistaken for a successful video.
+
+**How to apply:** Retire a key from new submissions after successful video
+generation, serialize use while a job is unresolved, and retain credentials
+only while existing jobs still require them. Prevent restart, re-import, or
+admin restore from reviving consumed keys. Do not change other provider pools
+or release Railway changes without approval.
+
 ## Contracts and billing
 
 Use the current model-detail page and live model catalog for Seedance 2.5, not the older Doubao guide.
