@@ -73,6 +73,9 @@ Railway deployment as proof that Telegram polling is running.
 **Why:** A live deployment logged a transient network rejection immediately
 after startup while remaining online. The available logs did not establish that
 polling recovered or that the reported command reached its handler.
+Railway rolling releases can also briefly overlap old and new long pollers:
+Telegram 409 terminates Telegraf polling, while the global rejection guard can
+leave HTTP health green. Do not assume polling resumes when the old replica exits.
 
 **How to apply:** Supervise the launch/polling lifecycle separately, report actual
 connection readiness, and distinguish a polling retry from replaying a received
