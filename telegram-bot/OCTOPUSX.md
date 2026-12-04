@@ -1,7 +1,7 @@
 # Seedance 2.5 reguler — pool key database dengan pengelolaan lewat bot
 
 Mengganti **order baru** dari tombol `Seedance 2.5 Biasa` yang sebelumnya menuju Newtake.
-Paket: **Rp8.000 / 30 detik / 480p / audio**, teks atau maksimum **10 gambar referensi**.
+Paket: **Rp15.000 / 30 detik / 480p / audio**, teks atau maksimum **10 gambar referensi**.
 Rasio 16:9, 9:16, dan 1:1. Hasil diperiksa sebelum dikirim: durasi sekitar 30 detik,
 sisi pendek 480 piksel, rasio sesuai, dan ada audio. Tidak ada upscale tersembunyi.
 
@@ -23,7 +23,7 @@ Nama provider hanya untuk admin/log, bukan menu atau hasil pelanggan.
   Prompt ganda tidak membuat dua order.
 
 Perubahan TXT hanya untuk paket reguler ini; Flash, MAGI, dan paket P2/P3/P4
-tetap memakai alurnya masing-masing. Harga order baru **Rp8.000 / 30 detik / 480p**.
+tetap memakai alurnya masing-masing. Harga order baru **Rp15.000 / 30 detik / 480p**.
 Uji tanpa generasi berbayar: `pnpm run test:octopusx`.
 
 ## Konfigurasi Railway
@@ -123,7 +123,7 @@ Jangan menghapus credential langsung dari DB saat ada task yang memakainya.
 
 ## Penagihan dan pencegahan submit ganda
 
-- Rp8.000 dipotong sekali dalam transaksi yang sama dengan penyimpanan order baru.
+- Rp15.000 dipotong sekali dalam transaksi yang sama dengan penyimpanan order baru.
 - Order lama tidak dihitung ulang; refund mengikuti nilai `price` yang tersimpan
   saat order dibuat, termasuk order dengan harga lama Rp18.000.
 - Rotasi hanya sesudah penolakan eksplisit sebelum penerimaan job.
@@ -165,7 +165,7 @@ Dokumentasi provider:
 - https://docs.octopusx.ai/en/guide/video/seedance/generation
 - https://docs.octopusx.ai/en/guide/upload/create
 
-Tarif provider berbasis token, bukan harga tetap 30 detik. Paket Rp8.000
+Tarif provider berbasis token, bukan harga tetap 30 detik. Paket Rp15.000
 adalah harga jual yang dipilih pengguna; bukan bukti biaya upstream atau margin positif.
 
 ## Pengujian tanpa panggilan berbayar

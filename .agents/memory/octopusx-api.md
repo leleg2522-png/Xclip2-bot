@@ -8,7 +8,7 @@ description: Prefer current model-specific OctopusX contracts over older Doubao 
 ## Selected bot product
 
 For new orders, replace only the regular Seedance 2.5 route previously supplied by
-Newtake with OctopusX. Customer price is **Rp8,000 per 30 seconds at 480p**, with
+Newtake with OctopusX. Customer price is **Rp15,000 per 30 seconds at 480p**, with
 plain-text or UTF-8 **TXT prompts**, with up to **10 reference images**. Keep Flash, MAGI, and unrelated Seedance
 products unchanged. Historical Newtake jobs must retain their original provider
 and stored charge/refund amounts.
@@ -16,7 +16,7 @@ and stored charge/refund amounts.
 **Why:** The user said “buatkan gw pool key nya dan siapkan project ke bot”,
 specified “ganti yg dari newtake ai”, entered `18000`, and selected text and
 reference images. They later explicitly changed only the regular package:
-“Turunkan harga SD 2,5 biasa jadi 8k”. Preserve original recorded charges and
+“Sama harga SD 2,5 biasa jadi 15k”, superseding the unreleased Rp8,000 change. Preserve original recorded charges and
 refunds for older orders; P2/P3/P4 and Flash/MAGI prices are not part of this change.
 This authorizes preparing the integration, not releasing
 Railway changes or running a second bot.

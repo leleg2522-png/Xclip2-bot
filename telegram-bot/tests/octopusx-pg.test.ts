@@ -62,15 +62,15 @@ async function main() {
     const id = randomUUID();
     const created = await Promise.all([store.create(id, 1, 42, input), store.create(id, 1, 42, input)]);
     assert.deepEqual(created.sort(), ['created', 'existing']);
-    assert.equal(await saldo(), 92000, 'One Rp8,000 debit for concurrent duplicate requests');
-    assert.equal((await store.get(id))!.price, 8000);
+    assert.equal(await saldo(), 85000, 'One Rp15,000 debit for concurrent duplicate requests');
+    assert.equal((await store.get(id))!.price, 15000);
     const encryptedPoolRow = (await db.query('SELECT * FROM octopusx_key_pool LIMIT 1')).rows[0];
     await worker().tick();
     assert.equal((await store.get(id))!.stage, 'delivered');
     assert.equal(delivered, 1);
     assert.equal(submits, 1);
     assert.equal(await store.refund((await store.get(id))!), false);
-    assert.equal(await saldo(), 92000);
+    assert.equal(await saldo(), 85000);
     const stored = (await store.get(id))!;
     assert.ok(!JSON.stringify(stored).includes(apiKey), 'API key is not stored in job rows');
     assert.match(stored.api_key_hash, /^[a-f0-9]{64}$/);
@@ -120,7 +120,7 @@ async function main() {
     assert.deepEqual(submittedKeys, ['test-api-key-first', 'test-api-key-second'],
       'Each key produces only one successful video across fresh worker instances');
     await assert.rejects(store.create(randomUUID(), 1, 42, input), /KEY_NOT_FOUND/);
-    assert.equal(await saldo(), 84000, 'Exhausted keys cannot cause another debit');
+    assert.equal(await saldo(), 70000, 'Exhausted keys cannot cause another debit');
 
     for (const rejection of ['rotate', 'preflight-invalid']) {
       await reset('test-api-key-first\ntest-api-key-second');
@@ -134,7 +134,7 @@ async function main() {
       await worker().tick();
       assert.equal((await store.get(rotatedId))!.stage, 'delivered');
       assert.equal((await store.get(rotatedId))!.api_key_hash, octopusxKeyHash('test-api-key-second'));
-      assert.equal(await saldo(), 92000, 'Failover never debits the customer twice');
+      assert.equal(await saldo(), 85000, 'Failover never debits the customer twice');
       assert.equal(delivered, 1);
       assert.equal(submits, rejection === 'rotate' ? 2 : 1);
       assert.equal(await store.keys.availableCount(), 0);
@@ -197,7 +197,7 @@ async function main() {
     await ackWorker.tick();
     assert.equal(delivered, 1);
     assert.equal((await store.get(ackId))!.stage, 'delivering');
-    assert.equal(await saldo(), 92000, 'Known successful delivery is not refunded on ACK failure');
+    assert.equal(await saldo(), 85000, 'Known successful delivery is not refunded on ACK failure');
     ackFailure = false;
     await ackWorker.tick();
     assert.equal(delivered, 1, 'ACK retry must not send again');
@@ -268,7 +268,7 @@ async function main() {
     await worker().tick();
     assert.equal((await store.get(changedKeyId))!.stage, 'polling');
     assert.equal((await store.get(changedKeyId))!.provider_id, originalTask);
-    assert.equal(await saldo(), 92000);
+    assert.equal(await saldo(), 85000);
     assert.equal(submits, 1, 'Changing environment keys cannot resubmit an accepted job');
     apiKey = '';
     assert.equal(await store.configured(), true, 'Database keys work without environment credentials');
@@ -285,7 +285,7 @@ async function main() {
     assert.equal(await store.configured(), false);
     await store.verifyConfiguration(); // Empty pool must not prevent bot startup or adding the first key.
     await assert.rejects(store.create(randomUUID(), 1, 42, input));
-    assert.equal(await saldo(), 92000, 'Missing DB key fails before charging');
+    assert.equal(await saldo(), 85000, 'Missing DB key fails before charging');
     const commands = new Map<string, (ctx: any) => Promise<any>>();
     registerOctopusxAdmin({ command: (name: string, fn: any) => { commands.set(name, fn); } } as any, store, async () => true);
     let commandDeleted = false;
@@ -305,7 +305,7 @@ async function main() {
     assert.equal((await store.get(addedOrder))!.stage, 'delivered');
     assert.equal(submittedKeys.at(-1), 'test-key-added-via-bot', 'Bot-added key reaches the real worker without any environment key');
 
-    for (const historicalPrice of [18000, 23000]) {
+    for (const historicalPrice of [8000, 18000, 23000]) {
       await reset();
       const legacyId = randomUUID();
       await store.create(legacyId, 1, 42, input);
@@ -315,21 +315,21 @@ async function main() {
       behavior = 'failed';
       await worker().tick();
       assert.equal((await store.get(legacyId))!.price, historicalPrice);
-      assert.equal(await saldo(), 100000, 'Legacy refund returns the recorded original price, not Rp8,000');
+      assert.equal(await saldo(), 100000, 'Legacy refund returns the recorded original price, not Rp15,000');
       await worker().tick();
       assert.equal(await saldo(), 100000, 'Legacy refund remains idempotent');
     }
     await reset();
-    await db.query('UPDATE users SET saldo=7999 WHERE id=1');
+    await db.query('UPDATE users SET saldo=14999 WHERE id=1');
     assert.equal(await store.create(randomUUID(), 1, 42, input), 'insufficient');
-    assert.equal(await saldo(), 7999, 'Insufficient balance is not charged');
-    await db.query('UPDATE users SET saldo=8000 WHERE id=1');
+    assert.equal(await saldo(), 14999, 'Insufficient balance is not charged');
+    await db.query('UPDATE users SET saldo=15000 WHERE id=1');
     const exactPriceId = randomUUID();
     assert.equal(await store.create(exactPriceId, 1, 42, input), 'created');
-    assert.equal(await saldo(), 0, 'Exactly Rp8,000 can start a new regular order');
+    assert.equal(await saldo(), 0, 'Exactly Rp15,000 can start a new regular order');
     behavior = 'failed';
     await worker().tick();
-    assert.equal(await saldo(), 8000, 'A failed new-price order refunds exactly Rp8,000');
+    assert.equal(await saldo(), 15000, 'A failed new-price order refunds exactly Rp15,000');
 
     await reset();
     const refsId = randomUUID();

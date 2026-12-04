@@ -154,7 +154,7 @@ async function main() {
     assert.equal((await store.get(b))!.stage, 'refunded');
     assert.equal(submits, 1);
     assert.equal(deliveries, 1);
-    assert.equal(Number((await db.query('SELECT saldo FROM users')).rows[0].saldo), 192000);
+    assert.equal(Number((await db.query('SELECT saldo FROM users')).rows[0].saldo), 185000);
 
     await reset();
     const ready = await claim();

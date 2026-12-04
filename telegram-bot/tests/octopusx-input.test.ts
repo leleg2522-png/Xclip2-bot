@@ -42,7 +42,7 @@ const document = (name = 'story.txt', size = 100) =>
 
 async function main() {
   const album = harness(); await album.start();
-  assert.match(album.messages[0], /Rp8\.000/);
+  assert.match(album.messages[0], /Rp15\.000/);
   assert.match(album.messages[0], /file \.txt UTF-8/);
   const release = new Map<string, () => void>();
   album.photo(id => new Promise(resolve => { release.set(id, () => resolve({ ...image, bytes: Buffer.from(id).toString('base64') })); }));
