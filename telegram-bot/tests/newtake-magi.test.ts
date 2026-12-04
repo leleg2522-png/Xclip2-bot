@@ -13,7 +13,7 @@ import { modelControlKeyForCallback } from '../src/model-availability';
 const run = promisify(execFile);
 const input: NewtakeVideoInput = { model: 'magi', prompt: 'A river at dawn', ratio: '16:9', images: [] };
 async function main() {
-  assert.equal(newtakeModel('magi').price, 15000);
+  assert.equal(newtakeModel('magi').price, 4000);
   assert.equal(newtakeModel('magi').maxPower, 360);
   assert.equal(newtakeModel().model, 'star-video2.5-flash', 'Old persisted jobs remain Flash');
   assert.equal(newtakeModel().price, 20000);
@@ -58,7 +58,7 @@ async function main() {
   });
   await flow.callback(ctx(), 'mode_ntvideo_magi');
   assert.match(replies.at(-1)!, /MAGI-2.*15 detik.*480p/);
-  assert.match(replies.at(-1)!, /15\.000/);
+  assert.match(replies.at(-1)!, /4\.000/);
   assert.doesNotMatch(replies.at(-1)!, /audio/);
   const token = session.newtakeDraft.id;
   await flow.callback(ctx(), `ntvideo_169:${token}`);
@@ -96,6 +96,6 @@ async function main() {
     }
     await assert.rejects(() => prepareNewtakeDelivery(Buffer.from('corrupt media'), input), /NEWTAKE_MAGI_FINISHING_FAILED/);
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
-  console.log('MAGI passed: separate Rp15.000/360-power cap, native 1080p/15s, 10 references, draft/menu isolation, real landscape/portrait/square conversion to 480p with optional audio.');
+  console.log('MAGI passed: separate Rp4.000/360-power cap, native 1080p/15s, 10 references, draft/menu isolation, real landscape/portrait/square conversion to 480p with optional audio.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -35,7 +35,7 @@ async function main() {
   assert.equal(price('seedance25_p3_i2v_15'), 5500);
   assert.equal(price('picsart_seedance_25_flash'), 6000);
   assert.equal(newtakeModel('flash').price, 20000);
-  assert.equal(newtakeModel('magi').price, 15000);
+  assert.equal(newtakeModel('magi').price, 4000);
   const expiredPromo = await seedance25P2WeekendPromoStatus({
     query: async () => { throw Error('Expired promotion must not access eligibility data'); },
   } as any, 1, new Date('2026-12-01T00:00:00+07:00'));

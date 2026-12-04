@@ -5,7 +5,7 @@ export const NEWTAKE_MAX_POWER = 390;
 export const NEWTAKE_MODELS = {
   flash: { label: NEWTAKE_LABEL, price: NEWTAKE_PRICE, maxPower: NEWTAKE_MAX_POWER,
     provider: 'star-video2.5', model: 'star-video2.5-flash', resolution: '480p', maxPrompt: 30_000, audio: true, duration: 30 },
-  magi: { label: 'MAGI-2', price: 15_000, maxPower: 360,
+  magi: { label: 'MAGI-2', price: 4_000, maxPower: 360,
     provider: 'SandAI', model: 'magi-2', resolution: '1080p', maxPrompt: 15_000, audio: false, duration: 15 },
   standard: { label: 'Seedance 2.5 Biasa', price: 23_000, maxPower: 600,
     provider: 'star-video2.5', model: 'star-video2.5', resolution: '480p', maxPrompt: 30_000, audio: true, duration: 30 },

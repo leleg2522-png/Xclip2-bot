@@ -252,11 +252,12 @@ async function main() {
     const magi: NewtakeVideoInput = { ...input, model: 'magi' };
     const mk = randomUUID(), fk = randomUUID();
     await assert.rejects(() => store.create(randomUUID(), 1, 1001, 20000, magi), /NEWTAKE_PRICE_REQUIRED/);
-    await assert.rejects(() => store.create(randomUUID(), 1, 1001, 15000, input), /NEWTAKE_PRICE_REQUIRED/);
+    await assert.rejects(() => store.create(randomUUID(), 1, 1001, 4000, input), /NEWTAKE_PRICE_REQUIRED/);
+    await assert.rejects(() => store.create(randomUUID(), 1, 1001, 15000, magi), /NEWTAKE_PRICE_REQUIRED/);
     await db.query('UPDATE newtake_account_pool SET enabled=FALSE WHERE id=$1', [second.ids[0]]);
-    const magiCreates = await Promise.all(Array.from({ length: 4 }, () => store.create(mk, 1, 1001, 15000, magi)));
+    const magiCreates = await Promise.all(Array.from({ length: 4 }, () => store.create(mk, 1, 1001, 4000, magi)));
     assert.equal(magiCreates.filter(result => result === 'created').length, 1);
-    assert.equal(await charged(1), 85000);
+    assert.equal(await charged(1), 96000);
     await store.create(fk, 2, 1002, 20000, input);
     // Reserve both models deterministically, independent of auth-refresh lock timing.
     for (const key of [mk, fk]) {
@@ -270,19 +271,19 @@ async function main() {
     assert.equal(store.decodeInput((await store.get(mk))!).model, 'magi');
     assert.equal(store.decodeInput((await store.get(mk))!).duration, 15);
     assert.ok(preparedModels.includes('magi-2'));
-    assert.equal((await store.get(mk))!.price, 15000);
+    assert.equal((await store.get(mk))!.price, 4000);
     assert.equal((await store.get(fk))!.price, 20000);
     const beforeMagiRecovery = submits;
     providerComplete = true;
     await settleTime(); await worker().tick();
     assert.equal((await store.get(mk))!.stage, 'delivered');
     assert.equal(submits, beforeMagiRecovery, 'Recovery polls the accepted MAGI job, not a new paid submit');
-    assert.equal(await charged(1), 85000);
+    assert.equal(await charged(1), 96000);
     await reset();
 
     // An increased MAGI quote must stop before paid submit, even below Flash's 390 cap.
     const highQuote = randomUUID();
-    await store.create(highQuote, 1, 1001, 15000, magi);
+    await store.create(highQuote, 1, 1001, 4000, magi);
     const hq = (await store.claim())!;
     await store.reserve(hq);
     const preparedHighQuote = (await store.get(highQuote))!;
@@ -292,9 +293,9 @@ async function main() {
     assert.equal(await charged(1), 100000);
     await reset();
 
-    // A conversion/delivery exception refunds exactly MAGI's 15k, once.
+    // A conversion/delivery exception refunds exactly MAGI's 4k, once.
     const failedMagi = randomUUID();
-    await store.create(failedMagi, 1, 1001, 15000, magi);
+    await store.create(failedMagi, 1, 1001, 4000, magi);
     const throwingWorker = () => new NewtakeVideoWorker({
       store, accounts, api, deliver: async () => { throw Error('NEWTAKE_MAGI_FINISHING_FAILED'); },
       refunded: async () => {}, settled: () => {}, log: () => {},
@@ -306,9 +307,18 @@ async function main() {
     await store.refund((await store.get(failedMagi))!);
     assert.equal(await charged(1), 100000);
     await reset();
-    await db.query('UPDATE users SET saldo=14999 WHERE id=1');
-    assert.equal(await store.create(randomUUID(), 1, 1001, 15000, magi), 'insufficient');
-    assert.equal(await charged(1), 14999);
+    await db.query('UPDATE users SET saldo=3999 WHERE id=1');
+    assert.equal(await store.create(randomUUID(), 1, 1001, 4000, magi), 'insufficient');
+    assert.equal(await charged(1), 3999);
+    await reset();
+    // Old 15k orders still refund their recorded charge, not today's 4k tariff.
+    const legacyMagi = randomUUID();
+    await store.create(legacyMagi, 1, 1001, 4000, magi);
+    await db.query('UPDATE newtake_video_jobs SET price=15000 WHERE id=$1', [legacyMagi]);
+    await db.query('UPDATE users SET saldo=85000 WHERE id=1');
+    await store.refund((await store.get(legacyMagi))!);
+    await store.refund((await store.get(legacyMagi))!);
+    assert.equal(await charged(1), 100000);
     await reset();
 
     // Standard remains a separate encrypted model with its own tariff and power reservation.
@@ -336,7 +346,7 @@ async function main() {
     assert.equal((await store.get(standardKey))!.stage, 'polling');
     assert.equal((await store.get(flashKey))!.stage, 'polling');
     assert.ok(preparedModels.includes('star-video2.5'));
-    await store.create(waitingMagi, 3, 1003, 15000, magi);
+    await store.create(waitingMagi, 3, 1003, 4000, magi);
     await worker().tick();
     assert.equal((await store.get(waitingMagi))!.stage, 'queued', 'A third model cannot bypass two-slot account limits');
     const beforeStandardRecovery = submits;
@@ -383,7 +393,7 @@ async function main() {
     assert.equal(await store.get(noStandard), undefined);
     assert.equal(await charged(1), 22999);
     console.log('Newtake isolated PostgreSQL tests passed: atomic charge/dedup, two-slot cap, restart recovery, no paid replay, delivery success/failure and idempotent full refunds.');
-    console.log('MAGI PostgreSQL passed: Rp15.000 idempotent charge/refund, 360-power versus Flash 390-power slots, persisted model recovery, higher-quote refusal, and conversion failure refund.');
+    console.log('MAGI PostgreSQL passed: Rp4.000 idempotent charge/refund, legacy Rp15.000 refunds, 360-power versus Flash 390-power slots, persisted model recovery, higher-quote refusal, and conversion failure refund.');
     console.log('Standard PostgreSQL passed: Rp23.000 idempotent charge/refund, 600-power shared slots, encrypted model recovery without replay, higher-quote refusal, insufficient balance and provider/delivery/ambiguous-submit refunds.');
   } finally {
     await db.end();

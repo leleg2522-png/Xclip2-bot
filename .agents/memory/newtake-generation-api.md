@@ -33,12 +33,12 @@ increases before submission; do not silently substitute Flash.
 
 The user now wants MAGI-2 from Newtake at **15 seconds only** with a final 480p result,
 chose generating at native 1080p then downscaling to 480p, and set the
-customer price to **Rp15,000 per video**. Keep Flash's Rp20,000 price separate.
+customer price to **Rp4,000 per video**. Keep Flash's Rp20,000 price separate.
 
-**Why:** The user changed the duration from 30 to 15 seconds. Newtake's live canvas schema offered MAGI-2 only at 1080p, with a
+**Why:** The user changed the duration from 30 to 15 seconds and the selling price to 4000. Newtake's live canvas schema offered MAGI-2 only at 1080p, with a
 4–30-second duration range. The user selected “Turunkan hasil ke 480p”
 after being told that provider billing still follows native 1080p generation,
-then entered `15000` for MAGI's selling price.
+then later lowered MAGI's selling price from Rp15,000 to Rp4,000.
 
 **How to apply:** Do not send an unsupported 480p generation parameter or
 substitute Seedance Flash for MAGI. Preserve 30-second duration for already-stored legacy orders; the new duration applies to new orders only. Retrieve current quotes separately from

@@ -16,7 +16,7 @@ async function main() {
   assert.equal(config.model, 'star-video2.5');
   assert.equal(newtakeModel().model, 'star-video2.5-flash', 'Legacy encrypted jobs remain Flash');
   assert.equal(newtakeModel().price, 20000);
-  assert.equal(newtakeModel('magi').price, 15000);
+  assert.equal(newtakeModel('magi').price, 4000);
   for (const ratio of ['16:9', '9:16', '1:1'] as const) {
     const text = newtakeProposal({ ...input, ratio }, [], 'standard-text-test');
     assert.equal(text.provider, 'star-video2.5');

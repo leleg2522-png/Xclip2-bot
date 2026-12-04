@@ -29,7 +29,7 @@ async function main() {
   assert.equal(octopusxMenuModel().price, 8000);
   assert.equal(newtakeModel('standard').price, 23000, 'Old Newtake orders retain their contract');
   assert.equal(newtakeModel('flash').price, 20000);
-  assert.equal(newtakeModel('magi').price, 15000);
+  assert.equal(newtakeModel('magi').price, 4000);
   const images = Array.from({ length: 10 }, () => ({ bytes: 'aGVsbG8=', width: 100, height: 100 }));
   for (const ratio of ['16:9', '9:16', '1:1'] as const) {
     const refs = images.map((_, i) => `https://bot.example/ref/sd25/${'a'.repeat(64)}/${i}.jpg`);
