@@ -69,3 +69,18 @@ Do not read the headline dollar figures as a fixed video price.
 **Why:** The public model-detail JSON identifies the billing unit as one million tokens, which the rendered table omits. Applicable discounts can differ from the anonymous public quote.
 
 **How to apply:** The site's own public API `/app/public/models/22` exposes Seedance 2.5 pricing selectors and units. `/app/public/pricing/estimate` accepts `model_name`, `selection` (resolution and has_video_input), and `inputs.tokens`; its result quotes the supplied token quantity, not a verified video duration. Any dimensions/FPS-derived token count remains an estimate until actual usage and account charges are available. Some OctopusX routes reject Python's default User-Agent with 403 but work with `User-Agent: Mozilla/5.0`.
+
+## Disabled upstream accounts are not Cloudflare challenges
+
+An HTTP 403 from `/v1/models` can be a JSON provider error explicitly saying the
+upstream user/account is disabled. Cloudflare response headers alone do not
+establish that a WAF, geography restriction, image, or content policy caused it.
+
+**Why:** Pool checks found disabled-account JSON responses alongside another
+stored credential that could see Seedance and accept a generation. A local
+pool entry marked available is not proof that its upstream account is active.
+
+**How to apply:** Classify only allowlisted provider error reasons, without
+printing responses or credentials. Explicit disabled-account rejection may
+justify skipping that credential before submission; a generic 403 alone does
+not. Never switch credentials or replay after an accepted or uncertain POST.

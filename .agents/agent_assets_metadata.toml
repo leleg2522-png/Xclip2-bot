@@ -1972,3 +1972,17 @@ mtime_ms = 1796336539077
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:5408ccd6-10b4-44af-a044-eb6a4895f5d9/d321d692-25dd-4207-ac34-2a648b5b3f12/09d8cdee-8f20-41e3-a05e-bab21a88c23b"
 storage_version_token = "1796336582943624"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "DrjLgFk-hkLhAjKpmyHXn"
+uri = "file://generated-artifacts/octopus-owner-test/seedance25-xianxia-30s.mp4"
+type = "video"
+title = "Hasil tes Seedance 2.5 OctopusX — 30 detik"
+description = "Berhasil dibuat dengan key pool DB, gambar dan seluruh prompt TXT yang dikirim. File terverifikasi 30,08 detik, 854×480, dengan audio."
+logical_id = "5ca1545f-3af1-4593-ae1e-d4232df6f3ad"
+content_hash = "sha256:7ccdbf3c8e4e97046f5a65e7bbf0ad72fa6404246078637d9bc73f59038e1a21"
+size = 29408046
+mtime_ms = 1796365002525
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:5408ccd6-10b4-44af-a044-eb6a4895f5d9/5ca1545f-3af1-4593-ae1e-d4232df6f3ad/213c1b6d-2e3c-479a-8910-c4584f08b1ef"
+storage_version_token = "1796365044359001"
+content_type = "video/mp4"
