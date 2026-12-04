@@ -6734,28 +6734,29 @@ bot.on('callback_query', async (ctx) => {
   if (data === 'picsart_i2v_photos_done') {
     const session = getSession(userId);
     if (session.seedanceAudioDraft?.pending.length) return ctx.reply('Audio masih diperiksa. Tunggu semua diterima.');
-    if (session.picsartI2vPendingImages) return ctx.answerCbQuery('Tunggu semua gambar selesai diterima.').catch(() => {});
-    if (session.wanReferencePending) return ctx.answerCbQuery('Tunggu video selesai diperiksa.').catch(() => {});
-    const imageCount = session.picsartI2vImageUrls?.length ?? 0;
+    if (session.picsartI2vPendingImages) return ctx.reply('Tunggu semua gambar selesai diterima.');
+    if (session.wanReferencePending) return ctx.reply('Tunggu video selesai diperiksa.');
+    const imageCount = session.picsartI2vModel && isSeedance2I2vModel(session.picsartI2vModel)
+      ? (session.picsartSeedanceImageFileIds?.length ?? 0)
+      : (session.picsartI2vImageUrls?.length ?? 0);
       if (
-        session.mode !== 'picsart_i2v_wait_image'
+        !['picsart_i2v_wait_image', 'picsart_i2v_wait_prompt'].includes(session.mode)
         || !session.picsartI2vModel
         || !supportsMultiplePicsartI2vImages(session.picsartI2vModel)
         || (imageCount < 1 && !(['kling_v4', 'kling_v4_omni', 'wan_v3'].includes(session.picsartI2vModel) && session.picsartI2vVideoFileId))
       ) {
-      return ctx.answerCbQuery('Kirim minimal 1 foto atau video referensi yang didukung.').catch(() => {});
+      return ctx.reply('Kirim minimal 1 foto atau video referensi yang didukung pada sesi yang aktif.');
     }
       const model = session.picsartI2vModel;
       const label = session.picsartI2vDisplayLabel ?? picsart.PICSART_I2V_MODELS[model].label;
     const wanSettings = model === 'wan_v3'
       ? `\nHasil ${session.wanDurationSeconds ?? 30} detik · 1080p · harga tetap Rp6.000.\n` : '';
     setSession(userId, { mode: 'picsart_i2v_wait_prompt' });
-    return ctx.editMessageText(
-      `🌀 *${label}*\n\n✅ ${imageCount} foto acuan${session.picsartI2vVideoFileId ? ' + 1 video referensi' : ''} diterima.\n` +
+    const promptMessage = `🌀 *${label}*\n\n✅ ${imageCount} foto acuan${session.picsartI2vVideoFileId ? ' + 1 video referensi' : ''} diterima.\n` +
       (isSeedance2I2vModel(model) ? `${seedanceImageLabels(imageCount)}\n${SEEDANCE_IMAGE_LABEL_HELP}\n` : '') +
-      `${wanSettings}\n*Langkah terakhir:* Kirim *prompt teks* untuk video kamu (deskripsi adegan).`,
-      { parse_mode: 'Markdown' }
-    );
+      `${wanSettings}\n*Langkah terakhir:* Kirim *prompt teks* untuk video kamu (deskripsi adegan).`;
+    return ctx.editMessageText(promptMessage, { parse_mode: 'Markdown' })
+      .catch(() => ctx.reply(promptMessage, { parse_mode: 'Markdown' }));
   }
 
   if (data.startsWith('mode_pi2v_')) {

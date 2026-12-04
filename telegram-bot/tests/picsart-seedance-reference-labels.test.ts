@@ -23,6 +23,7 @@ function harness(model = 'seedance_2') {
     ...labels, validateSeedance25Prompt, SEEDANCE25_MAX_IMAGES: 30,
     getSession: () => state, setSession: (_id: number, patch: any) => { state = { ...state, ...patch }; },
     isSeedance2I2vModel, isPicsartI2vModelKey: isSeedance2I2vModel,
+    supportsMultiplePicsartI2vImages: () => true,
     maxPicsartI2vImages: () => 5, picsartI2vAddPhotoKeyboard: () => ({}),
     seedance25InputKeyboard: () => ({}),
     picsart: { PICSART_I2V_MODELS: Object.fromEntries(['seedance_2', 'seedance_2_mini', 'seedance_2_fast']
@@ -39,18 +40,32 @@ function harness(model = 'seedance_2') {
     console: { error() {} },
   });
   vm.runInContext(compile(['handleImageInput', 'submitPicsartI2vPrompt', 'submitSeedance25Prompt']), context);
+  const doneStart = source.indexOf("  if (data === 'picsart_i2v_photos_done') {");
+  const doneEnd = source.indexOf("\n  if (data.startsWith('mode_pi2v_'))", doneStart);
+  assert.ok(doneStart >= 0 && doneEnd > doneStart);
+  vm.runInContext(ts.transpileModule(
+    `async function finishImages(ctx) { const data = 'picsart_i2v_photos_done'; const userId = ctx.from.id;\n${source.slice(doneStart, doneEnd)}\n}`,
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText, context);
   const ctx = (message: any = {}) => ({ from: { id: 1 }, chat: { id: 1 }, message,
+    editMessageText: async (text: string) => { messages.push(text); },
     reply: async (text: string) => { messages.push(text); return { message_id: 10 }; } });
   return { state: () => state, patch: (patch: any) => { state = { ...state, ...patch }; }, jobs, messages, links,
     image: (id: string) => context.handleImageInput(ctx(), '', id),
     staleImage: () => context.handleImageInput(ctx(), 'https://example.test/old-flow.jpg', 'old-flow'),
     prompt: (text: string) => context.submitPicsartI2vPrompt(ctx(), text),
+    done: (editFails = false) => context.finishImages({ ...ctx(),
+      ...(editFails ? { editMessageText: async () => { throw Error('message cannot be edited'); } } : {}) }),
     primaryPrompt: (text: string) => context.submitSeedance25Prompt(ctx(), text),
   };
 }
 async function i2v() {
   for (const model of ['seedance_2', 'seedance_2_mini', 'seedance_2_fast']) {
     const h = harness(model);
+    const one = harness(model);
+    await one.image('single');
+    await one.done();
+    assert.equal(one.state().mode, 'picsart_i2v_wait_prompt');
+    assert.match(one.messages.at(-1)!, /1 foto acuan/);
     await h.staleImage();
     assert.equal(h.state().picsartSeedanceImageFileIds, undefined);
     h.messages.length = 0;
@@ -61,7 +76,11 @@ async function i2v() {
     assert.match(h.messages[1], /@2/);
     await h.image('first');
     assert.equal(h.state().picsartSeedanceImageFileIds.length, 2);
-    h.patch({ mode: 'picsart_i2v_wait_prompt' });
+    await h.done();
+    assert.equal(h.state().mode, 'picsart_i2v_wait_prompt');
+    assert.match(h.messages.at(-1)!, /2 foto acuan/);
+    assert.match(h.messages.at(-1)!, /@1/);
+    assert.match(h.messages.at(-1)!, /@2/);
     await h.prompt('Use @3');
     assert.equal(h.jobs.length, 0);
     assert.equal(h.state().mode, 'picsart_i2v_wait_prompt');
@@ -75,7 +94,41 @@ async function i2v() {
     for (let i = 0; i < 6; i++) await cap.image(`photo-${i}`);
     assert.equal(cap.state().picsartSeedanceImageFileIds.length, 5);
     assert.match(cap.messages.at(-1)!, /Maksimal 5/);
+    await cap.done(true);
+    assert.equal(cap.state().mode, 'picsart_i2v_wait_prompt');
+    assert.match(cap.messages.at(-1)!, /5 foto acuan/);
+    assert.match(cap.messages.at(-1)!, /Langkah terakhir/);
+    await cap.done();
+    assert.equal(cap.jobs.length, 0, 'Repeating continue must never generate or charge');
+    const empty = harness(model);
+    await empty.done();
+    assert.equal(empty.state().mode, 'picsart_i2v_wait_image');
+    assert.match(empty.messages.at(-1)!, /minimal 1 foto/);
+    await empty.image('first');
+    for (const pending of [
+      { picsartI2vPendingImages: 1 },
+      { seedanceAudioDraft: { pending: ['audio'] } },
+      { wanReferencePending: true },
+    ]) {
+      empty.patch(pending);
+      await empty.done();
+      assert.equal(empty.state().mode, 'picsart_i2v_wait_image');
+      empty.patch({ picsartI2vPendingImages: 0, seedanceAudioDraft: undefined, wanReferencePending: false });
+    }
+    empty.patch({ mode: 'idle' });
+    await empty.done();
+    assert.equal(empty.state().mode, 'idle', 'Old continue button cannot reopen a finished session');
   }
+  const urls = harness('kling_v4');
+  urls.patch({ picsartI2vDisplayLabel: 'Kling 4', picsartI2vImageUrls: ['https://example.test/reference.jpg'] });
+  await urls.done();
+  assert.equal(urls.state().mode, 'picsart_i2v_wait_prompt');
+  assert.match(urls.messages.at(-1)!, /1 foto acuan/);
+  const video = harness('wan_v3');
+  video.patch({ picsartI2vDisplayLabel: 'Wan 3', picsartI2vVideoFileId: 'video-reference' });
+  await video.done();
+  assert.equal(video.state().mode, 'picsart_i2v_wait_prompt');
+  assert.match(video.messages.at(-1)!, /1 video referensi/);
 }
 async function primary() {
   const h = harness();
