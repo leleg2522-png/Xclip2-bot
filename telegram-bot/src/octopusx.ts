@@ -1,6 +1,6 @@
 import { newtakeModel, validateNewtakeVideo, type NewtakeVideoInput } from './newtake-video';
 
-export const OCTOPUSX_PRICE = 18_000;
+export const OCTOPUSX_PRICE = 8_000;
 export const OCTOPUSX_LABEL = 'Seedance 2.5 Biasa';
 export function octopusxMenuModel() {
   return { ...newtakeModel('standard'), label: OCTOPUSX_LABEL, price: OCTOPUSX_PRICE };

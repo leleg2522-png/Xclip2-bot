@@ -70,7 +70,7 @@ assert(!JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)))
   .flat().some((b: any) => b.callback_data === 'mode_seedance12'));
 disabledModelKeys.delete('video_seedance25_12');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_ntvideo_standard').text,
-  /Seedance 2\.5 Biasa · 30 detik · 480p · Rp18\.000/);
+  /Seedance 2\.5 Biasa · 30 detik · 480p · Rp8\.000/);
 disabledModelKeys.add('video_seedance25_standard_30');
 const withoutStandard = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert(!withoutStandard.flat().some((b: any) => b.callback_data === 'mode_ntvideo_standard'));

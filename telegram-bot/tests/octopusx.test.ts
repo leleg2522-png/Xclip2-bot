@@ -25,8 +25,8 @@ async function main() {
     assert.throws(() => parseOctopusxKeys('test-key-one', value));
   }
   assert.match(octopusxKeyHash('test-key-one'), /^[a-f0-9]{64}$/);
-  assert.equal(OCTOPUSX_PRICE, 18000);
-  assert.equal(octopusxMenuModel().price, 18000);
+  assert.equal(OCTOPUSX_PRICE, 8000);
+  assert.equal(octopusxMenuModel().price, 8000);
   assert.equal(newtakeModel('standard').price, 23000, 'Old Newtake orders retain their contract');
   assert.equal(newtakeModel('flash').price, 20000);
   assert.equal(newtakeModel('magi').price, 15000);
@@ -114,7 +114,8 @@ async function main() {
   const ctx = (message: any = {}) => ({ from: { id: 1 }, message,
     reply: async (text: string) => { messages.push(text); }, editMessageText: async (text: string) => { messages.push(text); } });
   await flow.callback(ctx(), 'mode_ntvideo_standard');
-  assert.match(messages.at(-1)!, /18\.000/);
+  assert.match(messages.at(-1)!, /Rp8\.000/);
+  assert.doesNotMatch(messages.at(-1)!, /18\.000/);
   assert.doesNotMatch(messages.at(-1)!, /Octopus|Newtake/i);
   const token = session.newtakeDraft.id;
   await flow.callback(ctx(), `ntvideo_169:${token}`);
