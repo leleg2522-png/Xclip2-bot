@@ -9,6 +9,23 @@ sisi pendek 480 piksel, rasio sesuai, dan ada audio. Tidak ada upscale tersembun
 historis dengan provider dan harga yang tersimpan; harga lama bukan harga order baru.
 Nama provider hanya untuk admin/log, bukan menu atau hasil pelanggan.
 
+## Input gambar dan prompt
+
+- Pilih `Seedance 2.5 Biasa` → rasio → kirim hingga **10 gambar** JPG/PNG/WebP
+  (maksimal 10 MB per file). Album didukung; gambar ke-11 ditolak sebelum diunduh.
+- Tekan **Lanjut ke Prompt** setelah semua gambar selesai diperiksa.
+  Tanpa gambar tetap dapat membuat video dari teks.
+- Kirim prompt sebagai pesan biasa atau **file `.txt` UTF-8**, maksimal
+  **30.000 karakter**. UTF-8 BOM diterima, baris baru dipertahankan.
+- File kosong, biner, encoding rusak, format selain TXT, atau isi melebihi batas
+  ditolak tanpa memulai order; isi terlalu panjang tidak dipotong.
+- Prompt TXT yang selesai diunduh setelah batal/ganti sesi tidak memulai order.
+  Prompt ganda tidak membuat dua order.
+
+Perubahan TXT hanya untuk paket reguler ini; Flash, MAGI, dan paket P2/P3/P4
+tetap memakai alurnya masing-masing. Harga tetap **Rp18.000 / 30 detik / 480p**.
+Uji tanpa generasi berbayar: `pnpm run test:octopusx`.
+
 ## Konfigurasi Railway
 
 - `RAILWAY_DATABASE_URL`: database bot yang sudah ada. Jangan mengganti database.

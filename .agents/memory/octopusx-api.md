@@ -9,7 +9,7 @@ description: Prefer current model-specific OctopusX contracts over older Doubao 
 
 For new orders, replace only the regular Seedance 2.5 route previously supplied by
 Newtake with OctopusX. Customer price is **Rp18,000 per 30 seconds at 480p**, with
-text or up to **10 reference images**. Keep Flash, MAGI, and unrelated Seedance
+plain-text or UTF-8 **TXT prompts**, with up to **10 reference images**. Keep Flash, MAGI, and unrelated Seedance
 products unchanged. Historical Newtake jobs must retain their original provider
 and stored charge/refund amounts.
 
@@ -17,6 +17,12 @@ and stored charge/refund amounts.
 specified “ganti yg dari newtake ai”, entered `18000`, and selected text and
 reference images. This authorizes preparing the integration, not releasing
 Railway changes or running a second bot.
+
+The owner additionally requested “SD 2,5 yg dari octopus GE bisa pake txt file
+dan juga bisa input 10 gambar maks nya”.
+
+**Why:** TXT input is an explicit requirement for this regular route, not an
+instruction to change Flash, MAGI, or other packages.
 
 **How to apply:** Preserve provider separation for old-order recovery and never
 silently reroute accepted jobs.

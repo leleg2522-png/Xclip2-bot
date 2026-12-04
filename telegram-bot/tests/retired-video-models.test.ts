@@ -39,7 +39,7 @@ vm.runInContext(ts.transpileModule(priceFn.getText(ast), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText, prices);
 const tariff = vm.runInContext('hargaText()', prices);
-assert.match(tariff, /Seedance 2\.5 Biasa Teks \/ 1–10 foto \(30s, 480p, audio\) — Rp18000/);
+assert.match(tariff, /Seedance 2\.5 Biasa Teks\/TXT \/ 1–10 foto \(30s, 480p, audio\) — Rp18000/);
 assert.match(tariff, /Seedance 2\.5 · 12 detik \(480p, 1–10 gambar\) — Rp4499/);
 assert.doesNotMatch(tariff, /Wan v2|Wan 3\.0 \(30 detik · 480p\)|Seedance 2\.0 \(15 detik · 480p\)|HappyHorse/i);
 assert.match(tariff, /Wan 3\.0 \(hingga 30 detik · 1080p\)/);

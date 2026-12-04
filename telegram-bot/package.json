@@ -13,7 +13,7 @@
     "test:mage-p2": "tsx tests/mage-p2.test.ts",
     "test:mage-p2-diagnostic": "tsx tests/mage-p2-diagnostic.test.ts",
     "test:mage-p2-pg": "tsx tests/mage-p2-pg.test.ts",
-    "test:octopusx": "tsx tests/octopusx.test.ts && tsx tests/octopusx-admin.test.ts",
+    "test:octopusx": "tsx tests/octopusx.test.ts && tsx tests/octopusx-admin.test.ts && tsx tests/octopusx-input.test.ts",
     "test:octopusx-pg": "tsx tests/octopusx-pg.test.ts",
     "setup:octopusx": "tsx scripts/setup-octopusx.ts",
     "test:seedance12": "tsx tests/seedance12.test.ts",
