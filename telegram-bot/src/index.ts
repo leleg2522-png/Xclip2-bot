@@ -115,6 +115,13 @@ import {
   type PosbotSeedance25Job,
 } from './posbot-seedance25-bot';
 import {
+  createSeedance25Edan480Bot,
+  type Seedance25Edan480Mode,
+  type Seedance25Edan480Draft,
+  type Seedance25Edan480Job,
+} from './seedance25-edan-480-bot';
+import { SEEDANCE25_EDAN_480, generateSeedance25Edan480 } from './seedance25-edan-480';
+import {
   generatePosbotSeedance25,
   POSBOT_SEEDANCE25_PRICE,
   POSBOT_SEEDANCE25_MAX_MEDIA_BYTES,
@@ -348,6 +355,7 @@ const MODEL_PRICES = {
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v_15: 5500, // Seedance 2.5 P3 I2V, 15 seconds.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
+  seedance25_edan_480: 10000, // Separate Seedance 2.5 P3 30s native 480p package.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
   kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz native)
   kling_v3_standard: 2500, // Kling MC V3 Pro P5 (Alriz native)
@@ -1920,6 +1928,7 @@ type Mode =
   | P2Mode
   | SmlP4Mode
   | PosbotSeedance25BotMode
+  | Seedance25Edan480Mode
   | 'idle'
   | 'kling_wait_image'
   | 'kling_wait_video'
@@ -2033,6 +2042,7 @@ type GenerationDraftKind =
   | 'picsart_i2v'
   | 'oneover'
   | 'seedance25_flash'
+  | 'seedance25_edan_480'
   | 'runway'
   | 'sora'
   | 'veofast'
@@ -2071,6 +2081,7 @@ interface Session {
   seedance25P2?: P2Draft;
   smlP4Draft?: SmlP4Draft;
   posbotSeedance25Draft?: PosbotSeedance25Draft;
+  seedance25Edan480Draft?: Seedance25Edan480Draft;
   chinaVideoModel?: ChinaVideoModelKey;
   chinaVideoRatio?: ChinaVideoRatio;
   chinaVideoImageUrl?: string;
@@ -2325,6 +2336,7 @@ function setSession(userId: number, data: Partial<Session>) {
     ...(data.mode && !data.mode.startsWith('s12_') ? { seedance12Draft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('ntvideo_') ? { newtakeDraft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('s25p4_') ? { smlP4Draft: undefined } : {}),
+    ...(data.mode && !data.mode.startsWith('seedance25_edan_480_') ? { seedance25Edan480Draft: undefined } : {}),
   });
 }
 
@@ -2336,6 +2348,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
   'budget_video_ratio', 'budget_video_image', 'budget_video_end', 'budget_video_prompt',
   's25p2_wait_ratio', 's25p2_wait_media', 's25p2_wait_prompt',
   's25p4_ratio', 's25p4_images', 's25p4_prompt',
+  'seedance25_edan_480_wait_image', 'seedance25_edan_480_wait_prompt',
   'posbot_s25_wait_ratio', 'posbot_s25_wait_media', 'posbot_s25_wait_prompt',
   'china_video_wait_ratio', 'china_video_wait_image', 'china_video_wait_prompt',
   'kling_wait_image', 'kling_wait_video', 'kling_wait_prompt',
@@ -2404,6 +2417,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_genjutsu: 'genjutsu',
     mode_seedance25_p2: 'seedance25_p2',
     mode_seedance25_p4: 'seedance25_p4',
+    mode_seedance25_edan_480: 'seedance25_edan_480',
     mode_posbot_s25_i2v: 'seedance25_flash',
     mode_posbot_s25_r2v: 'posbot_seedance25',
     mode_seedance_mini_edit: 'picsart_i2v',
@@ -3046,6 +3060,10 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
       `30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)} · 1080p`,
       'mode_posbot_s25_i2v',
     )],
+    [Markup.button.callback(
+      `${SEEDANCE25_EDAN_480.label} · 30 detik · 480p · 1 gambar · ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`,
+      'mode_seedance25_edan_480',
+    )],
     [Markup.button.callback(`Seedance 2.5 P3 · R2V · 30 detik · ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`, 'mode_posbot_s25_r2v')],
     [Markup.button.callback(`SD 2,5 P4 · Teks / 1–30 gambar · Prompt/TXT · 30s · 720p · ${formatRupiah(MODEL_PRICES.seedance25_p4)}`, 'mode_seedance25_p4')],
     [Markup.button.callback('🌌 Grok Imagine Video', 'mode_pi2v_grok_imagine')],
@@ -3678,6 +3696,7 @@ function hargaText(
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
     line('video_seedance25_p2', `Seedance 2.5 P2 · 1–10 gambar · prompt teks/TXT (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
     line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V (15s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)} / 30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}, gambar/video/audio, hasil 1080p)`),
+    line('video_seedance25_edan_480', `${SEEDANCE25_EDAN_480.label} (1 gambar, 30 detik, 480p) — ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
     line('video_seedance25_p4', `SD 2,5 P4 · teks / 1–30 gambar · prompt teks/TXT (30 detik, 720p) — ${formatRupiah(MODEL_PRICES.seedance25_p4)}`),
     line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
@@ -4408,6 +4427,24 @@ const smlP4Bot = createSmlP4Bot({
     return smlP4Runner.run(job);
   },
   failed: () => console.error('[sml-p4] operation interrupted; refund recovery pending'),
+});
+const seedance25Edan480Bot = createSeedance25Edan480Bot({
+  getSession,
+  setSession,
+  available: async () => (await getAvailableEdanbotCookies()).length > 0,
+  price: () => MODEL_PRICES.seedance25_edan_480,
+  cooldownMs: getCooldownRemainingMs,
+  formatCooldown,
+  download: downloadMageP2Image,
+  inspect: inspectSmlP4Image,
+  run: runSeedance25Edan480,
+  failed: () => console.error('[seedance25-edan-480] operation interrupted'),
+});
+bot.use(async (ctx, next) => {
+  if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('seedance25_edan_480_')
+    || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
+  if (!await requireLogin(ctx)) return;
+  return seedance25Edan480Bot.message(ctx);
 });
 bot.use(async (ctx, next) => {
   if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('s25p4_')
@@ -5674,6 +5711,9 @@ bot.on('callback_query', async (ctx) => {
   }
   if (data === 'mode_seedance25_p4' || data.startsWith('s25p4_')) {
     return smlP4Bot.callback(ctx, data);
+  }
+  if (data === 'mode_seedance25_edan_480') {
+    return seedance25Edan480Bot.callback(ctx, data);
   }
 
   if ((data.startsWith('mode_posbot_s25_') && data !== 'mode_posbot_s25_i2v') || data.startsWith('pb25_')) {
@@ -11685,6 +11725,89 @@ async function pollEdanbotJob(cookie: string, jobId: string, maxMs = 600_000): P
     if (status === 'failed') throw new Error(`EDANBOT_JOB_FAILED: ${error || 'unknown'}`);
   }
   throw new Error(`EDANBOT_JOB_TIMEOUT: melewati batas waktu ${Math.ceil(maxMs / 60_000)} menit`);
+}
+
+async function runSeedance25Edan480(job: Seedance25Edan480Job) {
+  const price = MODEL_PRICES.seedance25_edan_480;
+  const charge = await beginCharge(job.dbUserId, price);
+  if (!charge.ok) {
+    await bot.telegram.editMessageText(
+      job.chatId, job.statusMsgId, undefined, chargeFailMsg(charge.reason, price),
+    ).catch(() => {});
+    return;
+  }
+
+  let refund = true;
+  let stage = 'download';
+  try {
+    await bot.telegram.editMessageText(
+      job.chatId, job.statusMsgId, undefined, `${SEEDANCE25_EDAN_480.label}: menyiapkan gambar...`,
+    ).catch(() => {});
+    const bytes = await downloadMageP2Image(job.imageFileId, SEEDANCE25_EDAN_480.maxImageBytes);
+    await inspectSmlP4Image(bytes);
+    const detected = detectMime(bytes);
+    if (!['image/jpeg', 'image/png'].includes(detected.mime)) throw Error('EDAN_SEEDANCE25_IMAGE_INVALID');
+
+    const result = await generateSeedance25Edan480(job.prompt, [{
+      buffer: bytes,
+      name: `reference.${detected.ext}`,
+      mime: detected.mime,
+    }], {
+      cookies: getAvailableEdanbotCookies,
+      markDead: markEdanbotCookieDead,
+      upload: async (cookie, image) => {
+        const asset = await uploadToEdanbot(cookie, image.buffer, image.name, image.mime);
+        if (asset.type !== 'image') throw Error('EDAN_SEEDANCE25_UPLOAD_TYPE_INVALID');
+        return asset;
+      },
+      submit: async (cookie, body) => {
+        const response = await edanbotHttp.post('https://edanbot.digital/api/generate', body, {
+          headers: { cookie, origin: 'https://edanbot.digital', referer: 'https://edanbot.digital/dashboard' },
+        });
+        const jobId = response.data?.job_id;
+        if (response.data?.ok !== true || typeof jobId !== 'string'
+          || !/^[a-zA-Z0-9_-]{1,200}$/.test(jobId)) {
+          throw Error('EDAN_SEEDANCE25_SUBMIT_NO_JOB_ID');
+        }
+        return jobId;
+      },
+      poll: (cookie, jobId) => pollEdanbotJob(cookie, jobId, EDANBOT_JOB_TIMEOUT_MS),
+      onStatus: current => {
+        stage = current;
+        const status = current === 'upload' ? 'mengunggah gambar acuan...'
+          : current === 'submit' ? 'mengirim permintaan...'
+          : 'video sedang dibuat. Hasil akan dikirim otomatis.';
+        void bot.telegram.editMessageText(
+          job.chatId, job.statusMsgId, undefined, `${SEEDANCE25_EDAN_480.label}: ${status}`,
+        ).catch(() => {});
+      },
+    });
+
+    stage = 'delivery';
+    const delivered = await sendResult(
+      job.chatId,
+      result.url,
+      `${SEEDANCE25_EDAN_480.label} · 16:9 · 30 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
+      true,
+    );
+    if (!delivered) throw Error('EDAN_SEEDANCE25_DELIVERY_FAILED');
+    refund = false;
+    markGenSuccess(job.userId);
+    await incrementKlingUsage(job.dbUserId);
+    await bot.telegram.deleteMessage(job.chatId, job.statusMsgId).catch(() => {});
+  } catch (error: any) {
+    const message = describeError(error);
+    console.error(`[seedance25-edan-480] user=${job.userId} stage=${stage} error=${message}`);
+    await notifyGenerationFailure(job.chatId, job.statusMsgId, error, stage);
+  } finally {
+    if (refund) {
+      await addSaldo(job.dbUserId, price).catch(() => {});
+      await bot.telegram.sendMessage(
+        job.chatId, `↩️ Saldo ${formatRupiah(price)} dikembalikan (video tidak berhasil dikirim).`,
+      ).catch(() => {});
+    }
+    releaseGenerating(job.dbUserId);
+  }
 }
 
 // ─── Background: Kling MC P2/P3 on Edanbot ──────────────────────────────────

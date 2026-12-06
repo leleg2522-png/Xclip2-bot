@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import ts from 'typescript';
+import {
+  SEEDANCE25_EDAN_480,
+  generateSeedance25Edan480,
+  seedance25Edan480Request,
+} from '../src/seedance25-edan-480';
+import { createSeedance25Edan480Bot } from '../src/seedance25-edan-480-bot';
+import { modelControlKeyForCallback } from '../src/model-availability';
+import { videoFamilyForCallback } from '../src/video-menu';
+
+const imageAsset = {
+  type: 'image',
+  url: 'https://edanbot.digital/uploads/reference.png',
+  name: 'reference.png',
+  size: 5,
+};
+
+async function providerContractTests() {
+  assert.equal(SEEDANCE25_EDAN_480.model, 'seedance-2.5-480p');
+  assert.equal(SEEDANCE25_EDAN_480.duration, 30);
+  assert.equal(SEEDANCE25_EDAN_480.resolution, '480p');
+  assert.equal(SEEDANCE25_EDAN_480.aspectRatio, '16:9');
+  assert.equal(SEEDANCE25_EDAN_480.maxImages, 1);
+
+  const body = seedance25Edan480Request('A person walks forward.', [imageAsset]);
+  assert.equal(body.model, 'seedance-2.5-480p');
+  assert.match(body.request_id, /^[\da-f-]{36}$/i);
+  assert.deepEqual(body.fields, {
+    prompt: 'A person walks forward.',
+    aspect_ratio: '16:9',
+    duration: 30,
+    resolution: '480p',
+    reference_images: [imageAsset.url],
+  });
+  assert.throws(() => seedance25Edan480Request('Prompt', [imageAsset, imageAsset]), /INVALID_REFERENCES/);
+  assert.throws(() => seedance25Edan480Request('Prompt', [
+    { ...imageAsset, url: 'https://example.test/image.png' },
+  ]), /INVALID_REFERENCES/);
+
+  const calls: string[] = [];
+  const result = await generateSeedance25Edan480('A person walks forward.', [
+    { buffer: Buffer.from('image'), name: 'reference.png', mime: 'image/png' },
+  ], {
+    cookies: async () => [{ id: 7, cookie: 'session=hidden-test-value' }],
+    markDead: async () => { calls.push('dead'); },
+    upload: async () => { calls.push('upload'); return imageAsset; },
+    submit: async (_cookie, request) => {
+      calls.push('submit');
+      assert.equal(request.model, 'seedance-2.5-480p');
+      return 'accepted_job';
+    },
+    poll: async (_cookie, id) => {
+      calls.push('poll');
+      assert.equal(id, 'accepted_job');
+      return 'https://static.freebeat.ai/result.mp4';
+    },
+  });
+  assert.deepEqual(calls, ['upload', 'submit', 'poll']);
+  assert.equal(result.jobId, 'accepted_job');
+  assert.equal(result.url, 'https://static.freebeat.ai/result.mp4');
+
+  let submissions = 0, deadCookies = 0, cookieLoads = 0;
+  await assert.rejects(() => generateSeedance25Edan480('A person walks forward.', [
+    { buffer: Buffer.from('image'), name: 'reference.png', mime: 'image/png' },
+  ], {
+    cookies: async () => { cookieLoads++; return [{ id: 1, cookie: 'session=first' }, { id: 2, cookie: 'session=second' }]; },
+    markDead: async () => { deadCookies++; },
+    upload: async () => imageAsset,
+    submit: async () => { submissions++; return 'accepted_job'; },
+    poll: async () => { const error: any = Error('unauthorized after submit'); error.response = { status: 401 }; throw error; },
+  }), /ACCEPTED_JOB_FAILED/);
+  assert.deepEqual({ submissions, deadCookies, cookieLoads }, { submissions: 1, deadCookies: 1, cookieLoads: 1 },
+    'An accepted job must not be resubmitted through another cookie');
+}
+
+async function botWizardTests() {
+  let state: any = { mode: 'idle', dbUserId: 77, generationDraft: true, generationDraftKind: 'seedance25_edan_480' };
+  const jobs: any[] = [];
+  const replies: string[] = [];
+  let available = true;
+  let downloaded = 0;
+  const bot = createSeedance25Edan480Bot({
+    getSession: () => state,
+    setSession: (_userId, patch) => {
+      state = { ...state, ...patch };
+      if (patch.mode === 'idle') {
+        state.generationDraft = false;
+        state.generationDraftKind = undefined;
+      }
+    },
+    available: () => available,
+    price: () => 10_000,
+    cooldownMs: () => 0,
+    formatCooldown: () => '1 menit',
+    download: async (id, maxBytes) => {
+      assert.equal(id, 'image-1');
+      assert.equal(maxBytes, 19 * 1024 * 1024);
+      downloaded++;
+      return Buffer.from('image');
+    },
+    inspect: async () => {},
+    run: async job => { jobs.push(job); },
+    failed: () => { throw Error('unexpected background failure'); },
+  });
+  const ctx = (message: any = {}) => ({
+    from: { id: 10 }, chat: { id: 20 }, message,
+    reply: async (text: string) => { replies.push(text); return { message_id: 55 }; },
+    editMessageText: async (text: string) => { replies.push(text); },
+  });
+
+  await bot.callback(ctx(), 'mode_seedance25_edan_480');
+  assert.equal(state.mode, 'seedance25_edan_480_wait_image');
+  assert.match(replies.join(' '), /30 detik · 480p[\s\S]*Rp10\.000/);
+  await bot.message(ctx({ document: { file_id: 'doc', mime_type: 'application/pdf', file_size: 10 } }));
+  assert.equal(downloaded, 0);
+  await bot.message(ctx({ photo: [{ file_id: 'image-1', file_size: 5 }] }));
+  assert.equal(downloaded, 1);
+  assert.equal(state.mode, 'seedance25_edan_480_wait_prompt');
+  await Promise.all([
+    bot.message(ctx({ text: 'A person walks forward.' })),
+    bot.message(ctx({ text: 'Duplicate prompt should not start a second job.' })),
+  ]);
+  assert.equal(jobs.length, 1);
+  assert.deepEqual(jobs[0], {
+    userId: 10,
+    dbUserId: 77,
+    chatId: 20,
+    statusMsgId: 55,
+    prompt: 'A person walks forward.',
+    imageFileId: 'image-1',
+  });
+  assert.equal(state.mode, 'idle');
+  assert.equal(state.generationDraft, false);
+
+  available = false;
+  state = { mode: 'idle', dbUserId: 77, generationDraft: true, generationDraftKind: 'seedance25_edan_480' };
+  await bot.callback(ctx(), 'mode_seedance25_edan_480');
+  assert.equal(state.mode, 'idle');
+  assert.equal(state.generationDraft, false);
+  assert.equal(modelControlKeyForCallback('mode_seedance25_edan_480'), 'video_seedance25_edan_480');
+  assert.equal(videoFamilyForCallback('mode_seedance25_edan_480'), 'seedance');
+}
+
+async function runnerTests() {
+  const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
+  const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true);
+  const declaration = ast.statements.find(node =>
+    ts.isFunctionDeclaration(node) && node.name?.text === 'runSeedance25Edan480');
+  assert(declaration, 'runSeedance25Edan480 exists');
+
+  for (const failure of [undefined, 'provider'] as const) {
+    const calls = {
+      charges: [] as number[], refunds: [] as number[], submits: 0, deliveries: [] as any[],
+      usage: 0, successes: 0, releases: 0, failureNotices: 0,
+    };
+    const context = vm.createContext({
+      Buffer,
+      SEEDANCE25_EDAN_480,
+      MODEL_PRICES: { seedance25_edan_480: 10_000 },
+      EDANBOT_JOB_TIMEOUT_MS: 600_000,
+      beginCharge: async (_id: number, price: number) => { calls.charges.push(price); return { ok: true }; },
+      chargeFailMsg: () => 'not enough saldo',
+      bot: { telegram: {
+        editMessageText: async () => {},
+        deleteMessage: async () => {},
+        sendMessage: async () => {},
+      } },
+      downloadMageP2Image: async () => Buffer.from('image'),
+      inspectSmlP4Image: async () => {},
+      detectMime: () => ({ mime: 'image/png', ext: 'png' }),
+      generateSeedance25Edan480: async (prompt: string, images: any[], deps: any) => {
+        assert.equal(prompt, 'A person walks forward.');
+        assert.equal(images.length, 1);
+        assert.equal(images[0].mime, 'image/png');
+        const asset = await deps.upload('session=fixture', images[0]);
+        const jobId = await deps.submit('session=fixture', {
+          model: 'seedance-2.5-480p',
+          request_id: 'fixture-request-id',
+          fields: {
+            prompt, aspect_ratio: '16:9', duration: 30, resolution: '480p',
+            reference_images: [asset.url],
+          },
+        });
+        calls.submits++;
+        assert.equal(jobId, 'accepted_job');
+        const url = await deps.poll('session=fixture', jobId);
+        if (failure) throw Error('EDANBOT_JOB_FAILED');
+        return { url, jobId };
+      },
+      getAvailableEdanbotCookies: async () => [{ id: 1, cookie: 'session=fixture' }],
+      markEdanbotCookieDead: async () => {},
+      uploadToEdanbot: async () => ({ ...imageAsset, type: 'image' }),
+      edanbotHttp: { post: async (url: string, body: any, config: any) => {
+        assert.equal(url, 'https://edanbot.digital/api/generate');
+        assert.equal(body.model, 'seedance-2.5-480p');
+        assert.equal(body.fields.duration, 30);
+        assert.equal(body.fields.resolution, '480p');
+        assert.equal(config.headers.origin, 'https://edanbot.digital');
+        return { data: { ok: true, job_id: 'accepted_job' } };
+      } },
+      pollEdanbotJob: async (_cookie: string, jobId: string) => {
+        assert.equal(jobId, 'accepted_job');
+        return 'https://static.freebeat.ai/result.mp4';
+      },
+      sendResult: async (...args: any[]) => { calls.deliveries.push(args); return true; },
+      formatRupiah: (value: number) => `Rp${value.toLocaleString('id-ID')}`,
+      markGenSuccess: () => { calls.successes++; },
+      incrementKlingUsage: async () => { calls.usage++; },
+      addSaldo: async (_id: number, price: number) => { calls.refunds.push(price); },
+      releaseGenerating: () => { calls.releases++; },
+      notifyGenerationFailure: async () => { calls.failureNotices++; },
+      describeError: (error: any) => String(error?.message ?? error),
+      console: { error() {} },
+    });
+    vm.runInContext(ts.transpile(declaration.getText(ast), {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+    }), context);
+    await context.runSeedance25Edan480({
+      userId: 10, dbUserId: 77, chatId: 20, statusMsgId: 55,
+      prompt: 'A person walks forward.', imageFileId: 'image-1',
+    });
+
+    assert.deepEqual(calls.charges, [10_000]);
+    assert.equal(calls.submits, 1);
+    assert.equal(calls.deliveries.length, failure ? 0 : 1);
+    assert.deepEqual(calls.refunds, failure ? [10_000] : []);
+    assert.equal(calls.successes, failure ? 0 : 1);
+    assert.equal(calls.usage, failure ? 0 : 1);
+    assert.equal(calls.releases, 1);
+    assert.equal(calls.failureNotices, failure ? 1 : 0);
+  }
+}
+
+async function main() {
+  await providerContractTests();
+  await botWizardTests();
+  await runnerTests();
+  console.log('Seedance 2.5 P3 Hemat: Edanbot contract, one-image wizard, single-submit behavior, Rp10.000 charge/refund, and menu controls passed.');
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

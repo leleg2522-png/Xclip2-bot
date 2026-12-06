@@ -1,44 +1,43 @@
 import { randomUUID } from 'node:crypto';
 import { validateSeedance25Prompt } from './seedance25-prompt';
 
-export const SEEDANCE25_FLASH_EDAN = {
-  label: 'Seedance 2.5 P3 480p',
-  model: 'seedance-2.5-flash-480p',
+export const SEEDANCE25_EDAN_480 = {
+  label: 'Seedance 2.5 P3 Hemat',
+  model: 'seedance-2.5-480p',
   aspectRatio: '16:9',
   duration: 30,
   resolution: '480p',
-  maxImages: 9,
+  maxImages: 1,
   maxImageBytes: 19 * 1024 * 1024,
   maxTotalBytes: 100 * 1024 * 1024,
 } as const;
 
-export type EdanFlashImage = { buffer: Buffer; name: string; mime: string };
-export type EdanFlashAsset = { type: string; url: string; name?: string; size?: number };
+export type EdanSeedanceImage = { buffer: Buffer; name: string; mime: string };
+export type EdanSeedanceAsset = { type: string; url: string; name?: string; size?: number };
 type Cookie = { id: number; cookie: string };
 
 type Dependencies = {
   cookies(): Promise<Cookie[]>;
   markDead(id: number): Promise<void>;
-  upload(cookie: string, image: EdanFlashImage): Promise<EdanFlashAsset>;
-  submit(cookie: string, body: ReturnType<typeof seedance25FlashEdanRequest>): Promise<string>;
+  upload(cookie: string, image: EdanSeedanceImage): Promise<EdanSeedanceAsset>;
+  submit(cookie: string, body: ReturnType<typeof seedance25Edan480Request>): Promise<string>;
   poll(cookie: string, jobId: string): Promise<string>;
   onStatus?(stage: 'upload' | 'submit' | 'poll'): void;
 };
 
-export function seedance25FlashEdanRequest(prompt: string, assets: EdanFlashAsset[]) {
+export function seedance25Edan480Request(prompt: string, assets: EdanSeedanceAsset[]) {
   const text = validateSeedance25Prompt(prompt);
-  if (assets.length < 1 || assets.length > SEEDANCE25_FLASH_EDAN.maxImages
-    || assets.some(asset => asset.type !== 'image' || !isEdanbotAssetUrl(asset.url))) {
-    throw new Error('EDANBOT_SEEDANCE25_FLASH_INVALID_REFERENCES');
+  if (assets.length !== 1 || assets.some(asset => asset.type !== 'image' || !isEdanbotAssetUrl(asset.url))) {
+    throw new Error('EDANBOT_SEEDANCE25_480_INVALID_REFERENCES');
   }
   return {
-    model: SEEDANCE25_FLASH_EDAN.model,
+    model: SEEDANCE25_EDAN_480.model,
     request_id: randomUUID(),
     fields: {
       prompt: text,
-      aspect_ratio: SEEDANCE25_FLASH_EDAN.aspectRatio,
-      duration: SEEDANCE25_FLASH_EDAN.duration,
-      resolution: SEEDANCE25_FLASH_EDAN.resolution,
+      aspect_ratio: SEEDANCE25_EDAN_480.aspectRatio,
+      duration: SEEDANCE25_EDAN_480.duration,
+      resolution: SEEDANCE25_EDAN_480.resolution,
       reference_images: assets.map(asset => asset.url),
     },
   };
@@ -59,17 +58,17 @@ function isAuthFailure(error: unknown): boolean {
   return status === 401 || status === 403;
 }
 
-export async function generateSeedance25FlashEdan(
+export async function generateSeedance25Edan480(
   prompt: string,
-  images: EdanFlashImage[],
+  images: EdanSeedanceImage[],
   deps: Dependencies,
 ) {
   const text = validateSeedance25Prompt(prompt);
   const totalBytes = images.reduce((sum, image) => sum + image.buffer.length, 0);
-  if (images.length < 1 || images.length > SEEDANCE25_FLASH_EDAN.maxImages
-    || images.some(image => !image.buffer.length || image.buffer.length > SEEDANCE25_FLASH_EDAN.maxImageBytes)
-    || totalBytes > SEEDANCE25_FLASH_EDAN.maxTotalBytes) {
-    throw new Error('EDANBOT_SEEDANCE25_FLASH_INVALID_REFERENCES');
+  if (images.length !== 1
+    || images.some(image => !image.buffer.length || image.buffer.length > SEEDANCE25_EDAN_480.maxImageBytes)
+    || totalBytes > SEEDANCE25_EDAN_480.maxTotalBytes) {
+    throw new Error('EDANBOT_SEEDANCE25_480_INVALID_REFERENCES');
   }
 
   const cookies = await deps.cookies();
@@ -78,21 +77,21 @@ export async function generateSeedance25FlashEdan(
     let jobId: string | undefined;
     try {
       deps.onStatus?.('upload');
-      const assets: EdanFlashAsset[] = [];
+      const assets: EdanSeedanceAsset[] = [];
       for (const image of images) {
         assets.push(await deps.upload(entry.cookie, image));
       }
-      const body = seedance25FlashEdanRequest(text, assets);
+      const body = seedance25Edan480Request(text, assets);
       deps.onStatus?.('submit');
       jobId = await deps.submit(entry.cookie, body);
       if (typeof jobId !== 'string' || !/^[a-zA-Z0-9_-]{1,200}$/.test(jobId)) {
         jobId = undefined;
-        throw new Error('EDANBOT_SEEDANCE25_FLASH_NO_JOB_ID');
+        throw new Error('EDANBOT_SEEDANCE25_480_NO_JOB_ID');
       }
       deps.onStatus?.('poll');
       const url = await deps.poll(entry.cookie, jobId);
       if (!url || new URL(url).protocol !== 'https:') {
-        throw new Error('EDANBOT_SEEDANCE25_FLASH_NO_RESULT');
+        throw new Error('EDANBOT_SEEDANCE25_480_NO_RESULT');
       }
       return { url, jobId };
     } catch (error) {
@@ -101,7 +100,7 @@ export async function generateSeedance25FlashEdan(
         if (!jobId) continue;
       }
       if (jobId) {
-        throw new Error(`EDANBOT_SEEDANCE25_FLASH_ACCEPTED_JOB_FAILED ${jobId}`, { cause: error });
+        throw new Error(`EDANBOT_SEEDANCE25_480_ACCEPTED_JOB_FAILED ${jobId}`, { cause: error });
       }
       throw error;
     }
