@@ -4,7 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { KLING_P4, klingP4VideoError, generateKlingP4Flora, type KlingP4Api } from '../src/kling-p4-flora';
-import { retryTelegramFileRead } from '../src/telegram-file-retry';
+import { KLING_MOTION_EDAN } from '../src/kling-motion-edan';
 
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
 assert.match(source, /kling_p4:\s*2500/);
@@ -14,7 +14,7 @@ for (const mode of ['image', 'video', 'prompt']) {
 }
 assert.match(source, /KLING_P4.label.*MODEL_PRICES.kling_p4/);
 assert.equal(KLING_P4.label, 'Kling MC V3 Pro P4');
-// Retain coverage of the legacy helper; public P4 now dispatches to P5 below.
+// Retain coverage of the old provider helper; the public P4 route now uses Edanbot.
 assert.equal(KLING_P4.modelId, 'iv2v-kling-2.6-motion');
 assert.equal(klingP4VideoError(100, 3), undefined);
 assert.equal(klingP4VideoError(100, 30), undefined);
@@ -98,68 +98,35 @@ async function testApi() {
 }
 
 const wrapperStart = source.indexOf('async function runKlingP4(');
-const start = source.indexOf('async function runKlingV3Standard(');
-const end = source.indexOf('// ─── Background: Kling Motion Control', start);
-assert.match(source.slice(wrapperStart, end), /return runKlingV3Standard\([\s\S]*prompt, 'p4'/);
-assert.doesNotMatch(source.slice(wrapperStart, end), /generateKlingP4Flora/);
-const compiled = ts.transpileModule(source.slice(start, end), {
+const wrapperEnd = source.indexOf('// ─── Background: Kling Motion Control', wrapperStart);
+const wrapper = source.slice(wrapperStart, wrapperEnd);
+assert.match(wrapper, /return runKlingMotionEdan\(/);
+assert.match(wrapper, /model:\s*KLING_MOTION_EDAN\.primaryModel/);
+assert.doesNotMatch(wrapper, /runKlingV3Standard|generateKlingAlrizFromPool|generateKlingP4Flora/);
+const compiled = ts.transpileModule(wrapper, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
 
-async function testBilling(delivered: boolean, failure = false, chargeOk = true) {
-  const events = { charges: [] as number[], refunds: [] as number[], releases: 0, successes: 0 };
+async function testRoute() {
+  const calls: unknown[][] = [];
   const ctx = vm.createContext({
-    MODEL_PRICES: { kling_p4: 2500 }, KLING_P4,
-    beginCharge: async (_id: number, price: number, max: number) => {
-      assert.equal(max, 3); events.charges.push(price); return { ok: chargeOk, reason: 'insufficient' };
-    },
-    chargeFailMsg: () => 'Insufficient balance',
-    notifyGenerationFailure: async () => {},
-    bot: { telegram: {
-      editMessageText: async () => {}, sendMessage: async () => {}, deleteMessage: async () => {},
-      getFileLink: async (id: string) => ({ href: `https://example.test/${id}` }),
-    } },
-    retryTelegramFileRead: (read: () => Promise<unknown>) => retryTelegramFileRead(read, async () => {}),
-    downloadBuffer: async () => ({ buf: Buffer.from('media'), mime: 'image/png', ext: 'png' }),
-    sharp: () => ({ metadata: async () => ({ format: 'png', width: 600, height: 600 }) }),
-    detectVideoType: () => ({ ext: 'mp4', mime: 'video/mp4' }),
-    alrizKeyPool: {},
-    generateKlingAlrizFromPool: async (input: any) => {
-      assert.equal(input.publicLabel, KLING_P4.label);
-      if (failure) throw Error('failed');
-      return 'https://example.test/result.mp4';
-    },
-    upscaleGeneratedVideo: async () => { assert.fail('P4 must never call Renderful'); },
-    getNextFloraKey() {}, markFloraKeyDead() {}, floraGetWorkspace() {},
-    floraUploadAsset() {}, floraGenerate() {}, floraPollRun() {}, isFloraKeyExhaustedError() {},
-    sendResult: async (_chat: number, _url: string, caption: string, video: boolean) => {
-      assert.ok(caption.includes(KLING_P4.label)); assert.ok(caption.includes('1K/1080p'));
-      assert.equal(_url, 'https://example.test/result.mp4');
-      assert.equal(video, true); return delivered;
-    },
-    incrementKlingUsage: async () => {}, markGenSuccess: () => { events.successes++; },
-    addSaldo: async (_id: number, amount: number) => { events.refunds.push(amount); },
-    releaseGenerating: () => { events.releases++; },
-    formatRupiah: (n: number) => `${n}`,
-    describeError: (e: any) => e.message,
-    console: { error() {} },
+    MODEL_PRICES: { kling_p4: 2500 }, KLING_P4, KLING_MOTION_EDAN,
+    runKlingMotionEdan: async (...args: unknown[]) => { calls.push(args); },
   });
   vm.runInContext(compiled, ctx);
   await ctx.runKlingP4(1, 2, 3, 4, 'image', 'video', 10, 'prompt');
-  assert.deepEqual(events.charges, [2500]);
-  assert.deepEqual(events.refunds, !chargeOk || (delivered && !failure) ? [] : [2500]);
-  assert.equal(events.releases, chargeOk ? 1 : 0);
-  assert.equal(events.successes, chargeOk && delivered && !failure ? 1 : 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[
+    1, 2, 3, 4, 'image', 'video', 'prompt',
+    { label: KLING_P4.label, price: 2500, icon: '🎭', model: KLING_MOTION_EDAN.primaryModel },
+    10,
+  ]]);
 }
 
 async function main() {
   await testApi();
   await testWizard();
-  await testBilling(true);
-  await testBilling(false);
-  await testBilling(false, true);
-  await testBilling(false, false, false);
-  console.log('Kling P4 P5 routing, wizard, 1080p delivery, billing and legacy no-resubmit tests passed.');
+  await testRoute();
+  console.log('Kling P4 Edanbot dispatch, wizard, input validation and legacy-helper checks passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
 

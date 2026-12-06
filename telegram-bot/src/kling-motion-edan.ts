@@ -2,9 +2,13 @@ import { randomUUID } from 'node:crypto';
 
 export const KLING_MOTION_EDAN = {
   model: 'kling-motion-26-pro--secondary',
+  primaryModel: 'kling-motion-26-pro',
   minReferenceSeconds: 3,
   maxReferenceSeconds: 30,
 } as const;
+export type KlingMotionEdanModel =
+  | typeof KLING_MOTION_EDAN.model
+  | typeof KLING_MOTION_EDAN.primaryModel;
 
 export type KlingMotionEdanAsset = {
   type: 'image' | 'video';
@@ -45,17 +49,19 @@ export function klingMotionEdanRequest(
   image: KlingMotionEdanAsset,
   video: KlingMotionEdanAsset,
   duration: number,
+  model: KlingMotionEdanModel = KLING_MOTION_EDAN.model,
 ) {
   if (typeof prompt !== 'string'
     || !isEdanbotAsset(image, 'image')
     || !isEdanbotAsset(video, 'video')
+    || ![KLING_MOTION_EDAN.model, KLING_MOTION_EDAN.primaryModel].includes(model)
     || !Number.isFinite(duration)
     || duration < KLING_MOTION_EDAN.minReferenceSeconds
     || duration > KLING_MOTION_EDAN.maxReferenceSeconds) {
     throw new Error('KLING_MOTION_EDAN_INVALID_INPUT');
   }
   return {
-    model: KLING_MOTION_EDAN.model,
+    model,
     request_id: randomUUID(),
     fields: {
       prompt,
@@ -79,6 +85,7 @@ export async function generateKlingMotionEdan(
   video: KlingMotionEdanMedia,
   duration: number,
   deps: Dependencies,
+  model: KlingMotionEdanModel = KLING_MOTION_EDAN.model,
 ) {
   if (!image.buffer.length || !video.buffer.length) throw new Error('KLING_MOTION_EDAN_INVALID_MEDIA');
   const cookies = await deps.cookies();
@@ -90,7 +97,7 @@ export async function generateKlingMotionEdan(
       deps.onStatus?.('upload');
       const imageAsset = await deps.upload(entry.cookie, image);
       const videoAsset = await deps.upload(entry.cookie, video);
-      const body = klingMotionEdanRequest(prompt, imageAsset, videoAsset, duration);
+      const body = klingMotionEdanRequest(prompt, imageAsset, videoAsset, duration, model);
 
       deps.onStatus?.('submit');
       jobId = await deps.submit(entry.cookie, body);

@@ -18,7 +18,7 @@
 - [Picsart account pools](picsart-account-pools.md) — reserve actual balances still exactly 500 for Seedance 2.5; leftovers remain usable by other models regardless of p500 tag.
 - [Seedance 2.5 routes](seedance-api.md) — P2 uses Mage I2V with 1–10 images/TXT; P1/P2/P3 30s Rp20,000, P3 15s Rp5,500; preserve other providers and Flash/MAGI.
 - [Seedance 12s Picsart package](picsart-seedance12-product.md) — separate Rp4,499/12s/max-10-image product; native 480p is intentional, not mandatory 1080p finishing.
-- [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 use Edanbot Kling Motion 2.6 Pro; P1 stays Picsart and P4/P5 stay Alriz.
+- [Kling Motion package routing](edanbot-kling-motion.md) — P2 uses Edanbot secondary; P3/P4 use its primary model; P1 remains Picsart and P5 Alriz.
 - [Kling 2.1 P2 Alriz backend](kling21-p2-alriz.md) — public P2 is single-image I2V on Alriz Kling 2.5 Turbo, selected at 720p; keep it distinct from Motion Control P2.
 - [Picsart Kling 4 and Omni](picsart-kling4.md) — all Kling 4 delivers native 720p without upscale; non-Pro Flash/Flash Omni 10/15s; Pro/start–end stays regular.
 - [Paid provider post-submit failover](paid-provider-post-submit-failover.md) — failover may retry only before an upstream paid job is accepted; post-submit auth loss must refund, not resubmit.

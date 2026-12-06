@@ -151,7 +151,7 @@ import {
   validateKling4ProTxtDocument, decodeKling4ProTxt,
 } from './kling4-pro-prompt';
 import { generateKlingV3Pro, KLING_V3_PRO } from './kling-v3-pro-edan';
-import { generateKlingMotionEdan, KLING_MOTION_EDAN } from './kling-motion-edan';
+import { generateKlingMotionEdan, KLING_MOTION_EDAN, type KlingMotionEdanModel } from './kling-motion-edan';
 import { PgDramaStore } from './microdrama-store';
 import { registerMicrodrama } from './microdrama-bot';
 import { DeapiKeyPool } from './deapi-key-pool';
@@ -348,8 +348,8 @@ const MODEL_PRICES = {
   flora_seedance_2_5_480_per_second: 1500,
   chat: 100,           // Chat AI per pesan
   kling_mc: 3500,      // Kling MC3.0 PRO (Picsart Motion Control)
-  kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Picsart Motion Control)
-  kling_p2: 4000,      // Kling MC V3 PRO P2 (Picsart Motion Control)
+  kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Edanbot primary model)
+  kling_p2: 4000,      // Kling MC V3 PRO P2 (Edanbot secondary model)
   seedance25_p2: 20000, // Seedance 2.5 P2, 30 seconds, mandatory 1080p finishing.
   seedance25_p4: SML_P4.price,
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
@@ -357,7 +357,7 @@ const MODEL_PRICES = {
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
   seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
-  kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz native)
+  kling_p4: 2500,      // Kling MC V3 Pro P4 (Edanbot primary model)
   kling_v3_standard: 2500, // Kling MC V3 Pro P5 (Alriz native)
   heygen: 2500,
   xclip_motion: 3500,
@@ -432,7 +432,7 @@ function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration?: Kling4
 
 // Batas durasi video referensi Kling Motion Control (detik).
 const KLING_MAX_REF_SECONDS = 16;
-// P2/P3 use Edanbot Motion Control and accept reference clips up to 30s.
+// P2/P3/P4 use Edanbot Motion Control and accept reference clips up to 30s.
 const KLING_P2_P3_MAX_REF_SECONDS = 30;
 const SEEDANCE25_P3_I2V_LABEL = 'Seedance 2.5 P3 I2V';
 const SEEDANCE25_P3_I2V_MAX_IMAGES = 10;
@@ -3726,7 +3726,7 @@ function hargaText(
     line('video_kling_mc_p1', `Kling MC3.0 PRO — ${formatRupiah(MODEL_PRICES.kling_mc)} 🔥PROMO`),
     line('video_kling_mc_p2', `Kling MC V3 PRO P2 — ${formatRupiah(MODEL_PRICES.kling_p2)} 🔥PROMO`),
     line('video_kling_mc_p3', `Kling MC V3.0 PRO P3 — ${formatRupiah(MODEL_PRICES.kling_p3)} 🔥PROMO`),
-    line('video_kling_mc_p4', `${KLING_P4.label} (1K/1080p) — ${formatRupiah(MODEL_PRICES.kling_p4)}`),
+    line('video_kling_mc_p4', `${KLING_P4.label} (native) — ${formatRupiah(MODEL_PRICES.kling_p4)}`),
     line('video_kling_mc_p5', `${ALRIZ_KLING_P5.label} (1K/1080p) — ${formatRupiah(MODEL_PRICES.kling_v3_standard)}`),
     line('video_heygen', `Heygen Video (15 detik · 1080p) — ${formatRupiah(promoPrice('heygen', MODEL_PRICES.heygen))}`),
     line('video_xclip_motion', `Xclip Motion (3–15 detik · 1080p) — ${formatRupiah(MODEL_PRICES.xclip_motion)}`),
@@ -5841,7 +5841,7 @@ bot.on('callback_query', async (ctx) => {
           [Markup.button.callback('🕹️ Kling MC3.0 PRO 🔥PROMO', 'mode_kling')],
           [Markup.button.callback('🎭 Kling MC V3 PRO P2 🔥PROMO', 'mode_klingp2')],
           [Markup.button.callback('🎭 Kling MC V3.0 PRO P3 🔥PROMO', 'mode_klingp3')],
-          [Markup.button.callback(`🎭 ${KLING_P4.label} · 1K · ${formatRupiah(MODEL_PRICES.kling_p4)}`, 'mode_klingp4')],
+          [Markup.button.callback(`🎭 ${KLING_P4.label} · native · ${formatRupiah(MODEL_PRICES.kling_p4)}`, 'mode_klingp4')],
           [Markup.button.callback(`🕺 Xclip Motion · 1080p · ${formatRupiah(MODEL_PRICES.xclip_motion)}`, 'mode_har_xclip_motion')],
           [Markup.button.callback(`🎭 ${ALRIZ_KLING_P5.label} · 1K · ${formatRupiah(MODEL_PRICES.kling_v3_standard)}`, 'mode_klingv3std')],
           [Markup.button.callback('Kembali ke Kling', 'menu_video_family_kling')],
@@ -11463,13 +11463,10 @@ async function runXclipMotion(
 
 async function runKlingV3Standard(
   chatId: number, userId: number, dbUserId: number, statusMsgId: number,
-  imageFileId: string, videoFileId: string, seconds: number | undefined, prompt: string,
-  route: 'p5' | 'p4' = 'p5'
+  imageFileId: string, videoFileId: string, seconds: number | undefined, prompt: string
 ) {
-  const LABEL = route === 'p4' ? KLING_P4.label
-    : ALRIZ_KLING_P5.label;
-  const PRICE = route === 'p4' ? MODEL_PRICES.kling_p4
-    : MODEL_PRICES.kling_v3_standard;
+  const LABEL = ALRIZ_KLING_P5.label;
+  const PRICE = MODEL_PRICES.kling_v3_standard;
   const status = async (text: string) => {
     await bot.telegram.editMessageText(chatId, statusMsgId, undefined, text).catch(() => {});
   };
@@ -11500,9 +11497,6 @@ async function runKlingV3Standard(
     if (await sendResult(chatId, url, `🎭 ${LABEL} · 1K/1080p\n\n/menu untuk buat lagi`, true)) {
       refund = false;
       markGenSuccess(userId);
-      if (route === 'p4') {
-        await incrementKlingUsage(dbUserId).catch(error => console.error(`[${userId}] Kling P4 usage update: ${describeError(error)}`));
-      }
       await bot.telegram.deleteMessage(chatId, statusMsgId).catch(() => {});
     }
   } catch (error) {
@@ -11523,9 +11517,16 @@ async function runKlingP4(
   chatId: number, userId: number, dbUserId: number, statusMsgId: number,
   imageFileId: string, videoFileId: string, seconds: number | undefined, prompt: string
 ) {
-  return runKlingV3Standard(
+  return runKlingMotionEdan(
     chatId, userId, dbUserId, statusMsgId,
-    imageFileId, videoFileId, seconds, prompt, 'p4'
+    imageFileId, videoFileId, prompt,
+    {
+      label: KLING_P4.label,
+      price: MODEL_PRICES.kling_p4,
+      icon: '🎭',
+      model: KLING_MOTION_EDAN.primaryModel,
+    },
+    seconds,
   );
 }
 
@@ -11833,7 +11834,7 @@ async function runSeedance25Edan480(job: Seedance25Edan480Job) {
   }
 }
 
-// ─── Background: Kling MC P2/P3 on Edanbot ──────────────────────────────────
+// ─── Background: Kling MC P2/P3/P4 on Edanbot ────────────────────────────────
 
 async function runKlingMotionEdan(
   chatId: number,
@@ -11843,7 +11844,7 @@ async function runKlingMotionEdan(
   imageFileId: string,
   videoFileId: string,
   prompt: string,
-  variant: { label: string; price: number; icon: string },
+  variant: { label: string; price: number; icon: string; model?: KlingMotionEdanModel },
   videoDuration?: number,
 ) {
   const { label, price: PRICE, icon } = variant;
@@ -11916,6 +11917,7 @@ async function runKlingMotionEdan(
           bot.telegram.editMessageText(chatId, statusMsgId, undefined, `⏳ ${label}: ${text}`).catch(() => {});
         },
       },
+      variant.model,
     );
 
     const delivered = await sendResult(chatId, result.url, `${icon} ${label}\n\n/menu untuk buat lagi`, true);
@@ -11938,8 +11940,8 @@ async function runKlingMotionEdan(
   }
 }
 
-// P2/P3 share Edanbot's Kling Motion 2.6 Pro backend while keeping separate
-// customer-facing names and the existing package prices.
+// P2 stays on Edanbot's secondary model; P3/P4 use the HAR-verified primary
+// model. Each tier keeps its customer-facing name and current package price.
 async function runKlingP2(
   chatId: number,
   userId: number,
@@ -11989,6 +11991,7 @@ async function runKlingP3(
       label: 'Kling MC V3.0 PRO P3',
       price: MODEL_PRICES.kling_p3,
       icon: '🎭',
+      model: KLING_MOTION_EDAN.primaryModel,
     },
     videoDuration,
   );

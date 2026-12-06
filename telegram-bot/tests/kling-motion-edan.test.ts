@@ -28,6 +28,10 @@ assert.deepEqual(request.fields, {
 });
 assert.equal(KLING_MOTION_EDAN.minReferenceSeconds, 3);
 assert.equal(KLING_MOTION_EDAN.maxReferenceSeconds, 30);
+assert.equal(
+  klingMotionEdanRequest('follow the reference', image, video, 14.3, KLING_MOTION_EDAN.primaryModel).model,
+  'kling-motion-26-pro',
+);
 
 for (const duration of [2.99, 30.01, Number.NaN]) {
   assert.throws(() => klingMotionEdanRequest('', image, video, duration), /INVALID_INPUT/);
@@ -63,6 +67,16 @@ async function providerTests() {
   assert.deepEqual(state, {
     uploads: 2, submits: 1, polls: 1, markedDead: [], stages: ['upload', 'submit', 'poll'],
   });
+
+  let primaryModel: string | undefined;
+  await generateKlingMotionEdan('follow', imageMedia, videoMedia, 14.3, {
+    cookies: async () => [{ id: 7, cookie: 'session-primary' }],
+    markDead: async () => {},
+    upload: async (_cookie, media) => media === imageMedia ? image : video,
+    submit: async (_cookie, body) => { primaryModel = body.model; return 'primary-job'; },
+    poll: async () => 'https://cdn.example/primary.mp4',
+  }, KLING_MOTION_EDAN.primaryModel);
+  assert.equal(primaryModel, 'kling-motion-26-pro');
 
   const rotated: number[] = [];
   let validUploads = 0;
