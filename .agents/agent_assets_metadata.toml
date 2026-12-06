@@ -1986,3 +1986,17 @@ mtime_ms = 1796365002525
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:5408ccd6-10b4-44af-a044-eb6a4895f5d9/5ca1545f-3af1-4593-ae1e-d4232df6f3ad/213c1b6d-2e3c-479a-8910-c4584f08b1ef"
 storage_version_token = "1796365044359001"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "w8moBGv1zCnjeX3Z5Qfa2"
+uri = "file://attached_assets/edanbot-test-landscape.png"
+type = "image"
+title = "Gambar uji Seedance Edanbot"
+description = "Ilustrasi landscape 16:9 buatan sendiri untuk satu uji. Upload ditolak Edanbot dengan HTTP 401 sebelum job generasi dibuat."
+logical_id = "e5e1ba51-3cfd-4d45-bdbe-2529912d924a"
+content_hash = "sha256:48b9973425d7eb7cf0ce561190ab6bb6a813fcf1e803cee68524c8e6fc24d428"
+size = 27859
+mtime_ms = 1796558675217
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/e5e1ba51-3cfd-4d45-bdbe-2529912d924a/5f9123cf-4504-49f1-90a2-95029bfcb91b"
+storage_version_token = "1796558799734123"
+content_type = "image/png"
