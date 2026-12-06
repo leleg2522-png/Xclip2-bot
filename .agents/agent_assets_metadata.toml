@@ -2014,3 +2014,17 @@ mtime_ms = 1796559510039
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/1d6d00fe-ef8a-4b6d-a295-cf1cc6c4578b/ad9de4dd-68ac-48b3-96c1-b43cdd230a92"
 storage_version_token = "1796559558104597"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "CygFTe1zBTc7nXmhkZiUD"
+uri = "file://generated-artifacts/seedance-api-finder-30s-480p.mp4"
+type = "video"
+title = "Tes Seedance 2.5 Flat — 30 detik, 480p"
+description = "Satu job text-to-video dari API Finder. Hasil terverifikasi: 30,08 detik, 854×480, H.264 dengan audio AAC. Tarif publik 480p: sekitar $0,85 per video."
+logical_id = "dffbf5cb-bcb4-4145-9ab7-44b459e2916c"
+content_hash = "sha256:a66f5078b9599a91597c12ec80be07aa511880b26f515703bf8ab41988c10721"
+size = 16276263
+mtime_ms = 1796579106952
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/dffbf5cb-bcb4-4145-9ab7-44b459e2916c/1a0e781f-15b2-47af-8047-eb86196f2321"
+storage_version_token = "1796579142254503"
+content_type = "video/mp4"
