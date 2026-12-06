@@ -106,12 +106,15 @@ async function apiTests() {
     assert.equal(h.calls.submits.length, error === 'no-key' ? 0 : 1, `${error}: never replay a paid run`);
   }
 }
-async function billingTest(outcome: string, route: 'p5' | 'xclip_motion' = 'p5') {
+async function billingTest(outcome: string, route: 'p4' | 'p5' | 'xclip_motion' = 'p5') {
   const price = route === 'xclip_motion' ? 3500 : 2500;
-  const label = route === 'xclip_motion' ? 'Xclip Motion' : ALRIZ_KLING_P5.label;
+  const label = route === 'xclip_motion' ? 'Xclip Motion'
+    : route === 'p4' ? KLING_P4.label : ALRIZ_KLING_P5.label;
+  const outputQuality = route === 'p4' ? 'native' : '1K/1080p';
   const events = { charges: [] as number[], refunds: [] as number[], releases: 0, upscales: 0, deliveries: 0, successes: 0, usage: 0, messages: [] as string[] };
   const ctx = vm.createContext({
-    MODEL_PRICES: { kling_v3_standard: 2500, xclip_motion: 3500, kling_p2: 4000, kling_p3: 4000 }, KLING_V3_STANDARD, ALRIZ_KLING_P5,
+    MODEL_PRICES: { kling_v3_standard: 2500, kling_p4: 2500, xclip_motion: 3500, kling_p2: 4000, kling_p3: 4000 },
+    KLING_V3_STANDARD, KLING_P4, ALRIZ_KLING_P5,
     alrizKeyPool: { kind: 'fixture-pool' },
     HAR_MODELS: { xclip_motion: { label: 'Xclip Motion' } },
     beginCharge: async (_id: number, amount: number, limit: number) => {
@@ -139,7 +142,7 @@ async function billingTest(outcome: string, route: 'p5' | 'xclip_motion' = 'p5')
       return 'https://example.test/native.mp4';
     },
     generateKlingAlrizFromPool: async (input: any, api: any) => {
-      assert.equal(route, 'p5', 'Only P5 remains on Alriz');
+      assert.ok(route === 'p4' || route === 'p5', 'P4 and P5 use the Alriz MC backend');
       assert.equal(input.publicLabel, label);
       assert.equal(api.pool.kind, 'fixture-pool');
       assert.equal(api.apiKey, undefined, 'P5 must not depend on a Variables key');
@@ -168,7 +171,7 @@ async function billingTest(outcome: string, route: 'p5' | 'xclip_motion' = 'p5')
     },
     sendResult: async (_chat: number, url: string, caption: string, video: boolean) => {
       events.deliveries++; assert.equal(url, route !== 'xclip_motion' ? 'https://example.test/native.mp4' : 'https://example.test/1080.mp4');
-      assert.ok(caption.includes(label)); assert.ok(caption.includes('1K/1080p'));
+      assert.ok(caption.includes(label)); assert.ok(caption.includes(outputQuality));
       if (route === 'xclip_motion') assert.doesNotMatch(caption, /P5|Kling/i);
       assert.doesNotMatch(caption, /flora|standard|renderful/i); assert.equal(video, true);
       return outcome !== 'delivery';
@@ -178,8 +181,8 @@ async function billingTest(outcome: string, route: 'p5' | 'xclip_motion' = 'p5')
     incrementKlingUsage: async () => { events.usage++; },
     formatRupiah: (n: number) => String(n), describeError: classifierContext.describeError, console: { error() {} },
   });
-  const start = source.indexOf('async function runKlingV3Standard(');
-  const end = source.indexOf('// ─── Background: Kling MC V3 Pro P4', start);
+  const start = source.indexOf('async function runKlingAlrizMc(');
+  const end = source.indexOf('// ─── Background: Kling Motion Control', start);
   vm.runInContext(compile(source.slice(start, end)), ctx);
   if (route === 'xclip_motion') {
     const dispatchStart = source.indexOf('async function runHarModel(');
@@ -187,7 +190,11 @@ async function billingTest(outcome: string, route: 'p5' | 'xclip_motion' = 'p5')
     vm.runInContext(compile(source.slice(dispatchStart, dispatchEnd)), ctx);
     await ctx.runHarModel(1, 2, 3, 4, 'move', { model: 'xclip_motion', imageFileId: 'image', videoFileId: 'video', seconds: 10 });
   } else {
-    await ctx.runKlingV3Standard(1, 2, 3, 4, 'image', 'video', 10, 'move');
+    if (route === 'p4') {
+      await ctx.runKlingP4(1, 2, 3, 4, 'image', 'video', 10, 'move');
+    } else {
+      await ctx.runKlingV3Standard(1, 2, 3, 4, 'image', 'video', 10, 'move');
+    }
   }
   assert.deepEqual(events.charges, [price]);
   const succeeds = outcome === 'success' || (route !== 'xclip_motion' && ['upscale-fallback', 'upscale-error'].includes(outcome));
@@ -256,6 +263,7 @@ async function main() {
   for (const outcome of ['success', 'delivery', 'provider', 'insufficient', 'upscale-fallback', 'upscale-error']) {
     await billingTest(outcome);
   }
-  console.log('Kling P5 Alriz: native output, refunds and wizard tests passed.');
+  for (const outcome of ['success', 'delivery', 'provider']) await billingTest(outcome, 'p4');
+  console.log('Kling MC P4/P5 Alriz routing, billing, native delivery and wizard tests passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

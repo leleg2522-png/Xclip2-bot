@@ -363,7 +363,7 @@ const MODEL_PRICES = {
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
   seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
-  kling_p4: 2500,      // Kling MC V3 Pro P4 (Edanbot primary model)
+  kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz MC)
   kling_v3_standard: 2500, // Kling MC V3 Pro P5 (Alriz native)
   heygen: 2500,
   xclip_motion: 3500,
@@ -438,7 +438,7 @@ function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration?: Kling4
 
 // Batas durasi video referensi Kling Motion Control (detik).
 const KLING_MAX_REF_SECONDS = 16;
-// P2/P3/P4 use Edanbot Motion Control and accept reference clips up to 30s.
+// P2/P3 use Edanbot; P4/P5 use Alriz MC. All accept reference clips up to 30s.
 const KLING_P2_P3_MAX_REF_SECONDS = 30;
 const SEEDANCE25_P3_I2V_LABEL = 'Seedance 2.5 P3 I2V';
 const SEEDANCE25_P3_I2V_MAX_IMAGES = API_FINDER_SEEDANCE25_MAX_IMAGES;
@@ -11479,14 +11479,14 @@ async function runXclipMotion(
   }
 }
 
-// ─── Background: Kling Motion V3 Standard ───────────────────────────────────
+// ─── Background: shared Alriz MC backend for P4/P5 ──────────────────────────
 
-async function runKlingV3Standard(
+async function runKlingAlrizMc(
   chatId: number, userId: number, dbUserId: number, statusMsgId: number,
-  imageFileId: string, videoFileId: string, seconds: number | undefined, prompt: string
+  imageFileId: string, videoFileId: string, seconds: number | undefined, prompt: string,
+  packageInfo: { label: string; price: number; resolutionLabel?: string },
 ) {
-  const LABEL = ALRIZ_KLING_P5.label;
-  const PRICE = MODEL_PRICES.kling_v3_standard;
+  const { label: LABEL, price: PRICE, resolutionLabel } = packageInfo;
   const status = async (text: string) => {
     await bot.telegram.editMessageText(chatId, statusMsgId, undefined, text).catch(() => {});
   };
@@ -11514,7 +11514,8 @@ async function runKlingV3Standard(
       publish: (bytes, isVideo) => publishMedia(bytes, isVideo, undefined, true),
       status,
     });
-    if (await sendResult(chatId, url, `🎭 ${LABEL} · 1K/1080p\n\n/menu untuk buat lagi`, true)) {
+    const outputLabel = resolutionLabel ? ` · ${resolutionLabel}` : '';
+    if (await sendResult(chatId, url, `🎭 ${LABEL}${outputLabel}\n\n/menu untuk buat lagi`, true)) {
       refund = false;
       markGenSuccess(userId);
       await bot.telegram.deleteMessage(chatId, statusMsgId).catch(() => {});
@@ -11531,22 +11532,33 @@ async function runKlingV3Standard(
   }
 }
 
-// ─── Background: Kling MC V3 Pro P4 ──────────────────────────────────────────
+async function runKlingV3Standard(
+  chatId: number, userId: number, dbUserId: number, statusMsgId: number,
+  imageFileId: string, videoFileId: string, seconds: number | undefined, prompt: string
+) {
+  return runKlingAlrizMc(
+    chatId, userId, dbUserId, statusMsgId, imageFileId, videoFileId, seconds, prompt,
+    {
+      label: ALRIZ_KLING_P5.label,
+      price: MODEL_PRICES.kling_v3_standard,
+      resolutionLabel: '1K/1080p',
+    },
+  );
+}
+
+// ─── Background: Kling MC V3 Pro P4 on Alriz ─────────────────────────────────
 
 async function runKlingP4(
   chatId: number, userId: number, dbUserId: number, statusMsgId: number,
   imageFileId: string, videoFileId: string, seconds: number | undefined, prompt: string
 ) {
-  return runKlingMotionEdan(
-    chatId, userId, dbUserId, statusMsgId,
-    imageFileId, videoFileId, prompt,
+  return runKlingAlrizMc(
+    chatId, userId, dbUserId, statusMsgId, imageFileId, videoFileId, seconds, prompt,
     {
       label: KLING_P4.label,
       price: MODEL_PRICES.kling_p4,
-      icon: '🎭',
-      model: KLING_MOTION_EDAN.primaryModel,
+      resolutionLabel: 'native',
     },
-    seconds,
   );
 }
 
@@ -11854,7 +11866,7 @@ async function runSeedance25Edan480(job: Seedance25Edan480Job) {
   }
 }
 
-// ─── Background: Kling MC P2/P3/P4 on Edanbot ────────────────────────────────
+// ─── Background: Kling MC P2/P3 on Edanbot ───────────────────────────────────
 
 async function runKlingMotionEdan(
   chatId: number,
@@ -11960,8 +11972,8 @@ async function runKlingMotionEdan(
   }
 }
 
-// P2 stays on Edanbot's secondary model; P3/P4 use the HAR-verified primary
-// model. Each tier keeps its customer-facing name and current package price.
+// P2/P3 stay on Edanbot's secondary/primary models; P4/P5 use Alriz MC.
+// Each tier keeps its customer-facing name and current package price.
 async function runKlingP2(
   chatId: number,
   userId: number,

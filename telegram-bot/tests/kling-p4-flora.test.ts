@@ -4,7 +4,6 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { KLING_P4, klingP4VideoError, generateKlingP4Flora, type KlingP4Api } from '../src/kling-p4-flora';
-import { KLING_MOTION_EDAN } from '../src/kling-motion-edan';
 
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
 assert.match(source, /kling_p4:\s*2500/);
@@ -14,7 +13,7 @@ for (const mode of ['image', 'video', 'prompt']) {
 }
 assert.match(source, /KLING_P4.label.*MODEL_PRICES.kling_p4/);
 assert.equal(KLING_P4.label, 'Kling MC V3 Pro P4');
-// Retain coverage of the old provider helper; the public P4 route now uses Edanbot.
+// Retain coverage of the legacy provider helper; the public P4 route now uses Alriz.
 assert.equal(KLING_P4.modelId, 'iv2v-kling-2.6-motion');
 assert.equal(klingP4VideoError(100, 3), undefined);
 assert.equal(klingP4VideoError(100, 30), undefined);
@@ -100,9 +99,9 @@ async function testApi() {
 const wrapperStart = source.indexOf('async function runKlingP4(');
 const wrapperEnd = source.indexOf('// ─── Background: Kling Motion Control', wrapperStart);
 const wrapper = source.slice(wrapperStart, wrapperEnd);
-assert.match(wrapper, /return runKlingMotionEdan\(/);
-assert.match(wrapper, /model:\s*KLING_MOTION_EDAN\.primaryModel/);
-assert.doesNotMatch(wrapper, /runKlingV3Standard|generateKlingAlrizFromPool|generateKlingP4Flora/);
+assert.match(wrapper, /return runKlingAlrizMc\(/);
+assert.match(wrapper, /resolutionLabel:\s*'native'/);
+assert.doesNotMatch(wrapper, /runKlingMotionEdan|runKlingV3Standard|generateKlingP4Flora/);
 const compiled = ts.transpileModule(wrapper, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
@@ -110,15 +109,14 @@ const compiled = ts.transpileModule(wrapper, {
 async function testRoute() {
   const calls: unknown[][] = [];
   const ctx = vm.createContext({
-    MODEL_PRICES: { kling_p4: 2500 }, KLING_P4, KLING_MOTION_EDAN,
-    runKlingMotionEdan: async (...args: unknown[]) => { calls.push(args); },
+    MODEL_PRICES: { kling_p4: 2500 }, KLING_P4,
+    runKlingAlrizMc: async (...args: unknown[]) => { calls.push(args); },
   });
   vm.runInContext(compiled, ctx);
   await ctx.runKlingP4(1, 2, 3, 4, 'image', 'video', 10, 'prompt');
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[
-    1, 2, 3, 4, 'image', 'video', 'prompt',
-    { label: KLING_P4.label, price: 2500, icon: '🎭', model: KLING_MOTION_EDAN.primaryModel },
-    10,
+    1, 2, 3, 4, 'image', 'video', 10, 'prompt',
+    { label: KLING_P4.label, price: 2500, resolutionLabel: 'native' },
   ]]);
 }
 
@@ -126,7 +124,7 @@ async function main() {
   await testApi();
   await testWizard();
   await testRoute();
-  console.log('Kling P4 Edanbot dispatch, wizard, input validation and legacy-helper checks passed.');
+  console.log('Kling P4 Alriz dispatch, wizard, input validation and legacy-helper checks passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
 

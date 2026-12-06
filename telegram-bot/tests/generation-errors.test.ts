@@ -78,9 +78,10 @@ async function main() {
   const source=readFileSync('src/index.ts','utf8');
   const ast=ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true);
   const delegates: Record<string,string> = {
-    runKlingP4:'runKlingV3Standard',runKlingP2:'runKlingMotionEdan',runKlingP3:'runKlingMotionEdan',
+    runKlingP4:'runKlingAlrizMc',runKlingV3Standard:'runKlingAlrizMc',
+    runKlingP2:'runKlingMotionEdan',runKlingP3:'runKlingMotionEdan',
     runSeedance25P3I2v:'runPicsartSeedance25',
-    runSeedance25P2:'runPicsartSeedance25',runSeedanceMiniVideoEdit:'runSeedanceVideoEdit',
+    runSeedance25P2:'mageP2Runner.run',runSeedanceMiniVideoEdit:'runSeedanceVideoEdit',
     runSeedanceFastVideoEdit:'runSeedanceVideoEdit',runSeedance2VideoEdit:'runSeedanceVideoEdit',
     runKling21Pro:'runPicsartI2v',
   };
