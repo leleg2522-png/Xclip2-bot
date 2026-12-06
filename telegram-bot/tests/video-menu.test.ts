@@ -100,7 +100,7 @@ const p3I2vButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_
 assert.match(flashButton, /Rp6\.000/);
 assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 15s Rp5\.500 \/ 30s Rp20\.000 · 1080p/);
 const edan480Button = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_edan_480').text;
-assert.match(edan480Button, /Seedance 2\.5 P3 Hemat · 30 detik · 480p · 1 gambar · Rp10\.000/);
+assert.match(edan480Button, /Seedance 2\.5 P3 Hemat · 30 detik · 480p · 1–10 gambar · Rp10\.000/);
 assert.equal(videoFamilyForCallback('mode_seedance25_edan_480'), 'seedance');
 assert.equal(modelControlKeyForCallback('mode_seedance25_edan_480'), 'video_seedance25_edan_480');
 for (const publicLabel of [flashButton, p3I2vButton]) {

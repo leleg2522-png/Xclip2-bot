@@ -7,7 +7,7 @@ export const SEEDANCE25_EDAN_480 = {
   aspectRatio: '16:9',
   duration: 30,
   resolution: '480p',
-  maxImages: 1,
+  maxImages: 10,
   maxImageBytes: 19 * 1024 * 1024,
   maxTotalBytes: 100 * 1024 * 1024,
 } as const;
@@ -27,7 +27,9 @@ type Dependencies = {
 
 export function seedance25Edan480Request(prompt: string, assets: EdanSeedanceAsset[]) {
   const text = validateSeedance25Prompt(prompt);
-  if (assets.length !== 1 || assets.some(asset => asset.type !== 'image' || !isEdanbotAssetUrl(asset.url))) {
+  if (assets.length < 1 || assets.length > SEEDANCE25_EDAN_480.maxImages
+    || new Set(assets.map(asset => asset.url)).size !== assets.length
+    || assets.some(asset => asset.type !== 'image' || !isEdanbotAssetUrl(asset.url))) {
     throw new Error('EDANBOT_SEEDANCE25_480_INVALID_REFERENCES');
   }
   return {
@@ -65,7 +67,7 @@ export async function generateSeedance25Edan480(
 ) {
   const text = validateSeedance25Prompt(prompt);
   const totalBytes = images.reduce((sum, image) => sum + image.buffer.length, 0);
-  if (images.length !== 1
+  if (images.length < 1 || images.length > SEEDANCE25_EDAN_480.maxImages
     || images.some(image => !image.buffer.length || image.buffer.length > SEEDANCE25_EDAN_480.maxImageBytes)
     || totalBytes > SEEDANCE25_EDAN_480.maxTotalBytes) {
     throw new Error('EDANBOT_SEEDANCE25_480_INVALID_REFERENCES');

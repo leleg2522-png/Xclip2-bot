@@ -3061,7 +3061,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
       'mode_posbot_s25_i2v',
     )],
     [Markup.button.callback(
-      `${SEEDANCE25_EDAN_480.label} · 30 detik · 480p · 1 gambar · ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`,
+      `${SEEDANCE25_EDAN_480.label} · 30 detik · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`,
       'mode_seedance25_edan_480',
     )],
     [Markup.button.callback(`Seedance 2.5 P3 · R2V · 30 detik · ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`, 'mode_posbot_s25_r2v')],
@@ -3696,7 +3696,7 @@ function hargaText(
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
     line('video_seedance25_p2', `Seedance 2.5 P2 · 1–10 gambar · prompt teks/TXT (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
     line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V (15s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)} / 30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}, gambar/video/audio, hasil 1080p)`),
-    line('video_seedance25_edan_480', `${SEEDANCE25_EDAN_480.label} (1 gambar, 30 detik, 480p) — ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`),
+    line('video_seedance25_edan_480', `${SEEDANCE25_EDAN_480.label} (maks. 10 gambar, 30 detik, 480p) — ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
     line('video_seedance25_p4', `SD 2,5 P4 · teks / 1–30 gambar · prompt teks/TXT (30 detik, 720p) — ${formatRupiah(MODEL_PRICES.seedance25_p4)}`),
     line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
@@ -11741,18 +11741,30 @@ async function runSeedance25Edan480(job: Seedance25Edan480Job) {
   let stage = 'download';
   try {
     await bot.telegram.editMessageText(
-      job.chatId, job.statusMsgId, undefined, `${SEEDANCE25_EDAN_480.label}: menyiapkan gambar...`,
+      job.chatId, job.statusMsgId, undefined,
+      `${SEEDANCE25_EDAN_480.label}: menyiapkan ${job.imageFileIds.length} gambar...`,
     ).catch(() => {});
-    const bytes = await downloadMageP2Image(job.imageFileId, SEEDANCE25_EDAN_480.maxImageBytes);
-    await inspectSmlP4Image(bytes);
-    const detected = detectMime(bytes);
-    if (!['image/jpeg', 'image/png'].includes(detected.mime)) throw Error('EDAN_SEEDANCE25_IMAGE_INVALID');
+    if (job.imageFileIds.length < 1 || job.imageFileIds.length > SEEDANCE25_EDAN_480.maxImages
+      || new Set(job.imageFileIds).size !== job.imageFileIds.length) {
+      throw Error('EDAN_SEEDANCE25_IMAGE_COUNT_INVALID');
+    }
+    const images: { buffer: Buffer; name: string; mime: string }[] = [];
+    let totalBytes = 0;
+    for (const [index, fileId] of job.imageFileIds.entries()) {
+      const bytes = await downloadMageP2Image(fileId, SEEDANCE25_EDAN_480.maxImageBytes);
+      totalBytes += bytes.length;
+      if (totalBytes > SEEDANCE25_EDAN_480.maxTotalBytes) throw Error('EDAN_SEEDANCE25_TOTAL_IMAGE_SIZE');
+      await inspectSmlP4Image(bytes);
+      const detected = detectMime(bytes);
+      if (!['image/jpeg', 'image/png'].includes(detected.mime)) throw Error('EDAN_SEEDANCE25_IMAGE_INVALID');
+      images.push({
+        buffer: bytes,
+        name: `reference-${index + 1}.${detected.ext}`,
+        mime: detected.mime,
+      });
+    }
 
-    const result = await generateSeedance25Edan480(job.prompt, [{
-      buffer: bytes,
-      name: `reference.${detected.ext}`,
-      mime: detected.mime,
-    }], {
+    const result = await generateSeedance25Edan480(job.prompt, images, {
       cookies: getAvailableEdanbotCookies,
       markDead: markEdanbotCookieDead,
       upload: async (cookie, image) => {
@@ -11774,7 +11786,7 @@ async function runSeedance25Edan480(job: Seedance25Edan480Job) {
       poll: (cookie, jobId) => pollEdanbotJob(cookie, jobId, EDANBOT_JOB_TIMEOUT_MS),
       onStatus: current => {
         stage = current;
-        const status = current === 'upload' ? 'mengunggah gambar acuan...'
+        const status = current === 'upload' ? `mengunggah ${job.imageFileIds.length} gambar acuan...`
           : current === 'submit' ? 'mengirim permintaan...'
           : 'video sedang dibuat. Hasil akan dikirim otomatis.';
         void bot.telegram.editMessageText(
@@ -11787,7 +11799,7 @@ async function runSeedance25Edan480(job: Seedance25Edan480Job) {
     const delivered = await sendResult(
       job.chatId,
       result.url,
-      `${SEEDANCE25_EDAN_480.label} · 16:9 · 30 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
+      `${SEEDANCE25_EDAN_480.label} · ${job.imageFileIds.length} gambar · 16:9 · 30 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
       true,
     );
     if (!delivered) throw Error('EDAN_SEEDANCE25_DELIVERY_FAILED');
