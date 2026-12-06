@@ -46,7 +46,7 @@ assert.match(autoUpscale, /bytedanceUpscalerHttp\.post/);
 assert.match(autoUpscale, /model: 'bytedance-video-upscaler'/);
 assert.match(autoUpscale, /resolution: '1080p'/);
 assert.match(autoUpscale, /normalize: normalizeFlora1080/);
-assert.match(autoUpscale, /pollForResult\(taskId, userId, key, pollUrl, 120\)/);
+assert.match(autoUpscale, /pollForResult\(taskId, userId, key, pollUrl, 120(?:, !!diagnostic)?\)/);
 assert.doesNotMatch(autoUpscale, /getNextFloraKey|floraUploadVideo|floraGenerate|floraPollRun|generateFlora1080/);
 assert.match(source, /Seedance 2\.5 Uncensored/);
 assert.match(source, /if \(config\.mandatoryUpscale && !finalVideo\.upscaled\)/);

@@ -126,7 +126,7 @@ async function botWizardTests() {
 
   await bot.callback(ctx(), 'mode_seedance25_edan_480');
   assert.equal(state.mode, 'seedance25_edan_480_wait_image');
-  assert.match(replies.join(' '), /30 detik · 480p[\s\S]*Rp10\.000/);
+  assert.match(replies.join(' '), /30 detik · hasil 1080p[\s\S]*Rp10\.000/);
   await bot.message(ctx({ document: { file_id: 'doc', mime_type: 'application/pdf', file_size: 10 } }));
   assert.equal(downloaded, 0);
   const albumOrder = ['image-2', 'image-1', ...expectedFileIds.slice(2)];
@@ -171,12 +171,12 @@ async function runnerTests() {
     ts.isFunctionDeclaration(node) && node.name?.text === 'runSeedance25Edan480');
   assert(declaration, 'runSeedance25Edan480 exists');
 
-  for (const failure of [undefined, 'provider'] as const) {
+  for (const failure of [undefined, 'provider', 'upscale', 'upscale-throw'] as const) {
     const expectedFileIds = Array.from({ length: 10 }, (_, index) => `image-${index + 1}`);
     const downloadedFileIds: string[] = [];
     const calls = {
       charges: [] as number[], refunds: [] as number[], submits: 0, deliveries: [] as any[],
-      usage: 0, successes: 0, releases: 0, failureNotices: 0,
+      usage: 0, successes: 0, releases: 0, failureNotices: 0, upscales: 0, order: [] as string[],
     };
     const context = vm.createContext({
       Buffer,
@@ -197,6 +197,7 @@ async function runnerTests() {
       inspectSmlP4Image: async () => {},
       detectMime: () => ({ mime: 'image/png', ext: 'png' }),
       generateSeedance25Edan480: async (prompt: string, images: any[], deps: any) => {
+        calls.order.push('provider');
         assert.equal(prompt, 'A person walks forward.');
         assert.equal(images.length, 10);
         assert(images.every(image => image.mime === 'image/png'));
@@ -213,8 +214,18 @@ async function runnerTests() {
         calls.submits++;
         assert.equal(jobId, 'accepted_job');
         const url = await deps.poll('session=fixture', jobId);
-        if (failure) throw Error('EDANBOT_JOB_FAILED');
+        if (failure === 'provider') throw Error('EDANBOT_JOB_FAILED');
         return { url, jobId };
+      },
+      upscaleGeneratedVideo: async (url: string, userId: number, chatId: number, statusMsgId: number, statusText: string) => {
+        calls.order.push('upscale');
+        calls.upscales++;
+        assert.equal(url, 'https://static.freebeat.ai/result.mp4');
+        assert.deepEqual([userId, chatId, statusMsgId], [10, 20, 55]);
+        assert.match(statusText, /1080p/);
+        if (failure === 'upscale') return { url, upscaled: false };
+        if (failure === 'upscale-throw') throw Error('RENDERFUL_UPSCALE_FAILED');
+        return { url: 'https://example.test/finished-1080.mp4', upscaled: true };
       },
       getAvailableEdanbotCookies: async () => [{ id: 1, cookie: 'session=fixture' }],
       markEdanbotCookieDead: async () => {},
@@ -235,7 +246,13 @@ async function runnerTests() {
         assert.equal(jobId, 'accepted_job');
         return 'https://static.freebeat.ai/result.mp4';
       },
-      sendResult: async (...args: any[]) => { calls.deliveries.push(args); return true; },
+      sendResult: async (...args: any[]) => {
+        calls.order.push('deliver');
+        calls.deliveries.push(args);
+        assert.equal(args[1], 'https://example.test/finished-1080.mp4');
+        assert.match(args[2], /1080p/);
+        return true;
+      },
       formatRupiah: (value: number) => `Rp${value.toLocaleString('id-ID')}`,
       markGenSuccess: () => { calls.successes++; },
       incrementKlingUsage: async () => { calls.usage++; },
@@ -257,6 +274,10 @@ async function runnerTests() {
     assert.deepEqual(downloadedFileIds, expectedFileIds);
     assert.deepEqual(calls.charges, [10_000]);
     assert.equal(calls.submits, 1);
+    assert.equal(calls.upscales, failure === 'provider' ? 0 : 1);
+    assert.deepEqual(calls.order, failure === undefined
+      ? ['provider', 'upscale', 'deliver']
+      : failure === 'provider' ? ['provider'] : ['provider', 'upscale']);
     assert.equal(calls.deliveries.length, failure ? 0 : 1);
     assert.deepEqual(calls.refunds, failure ? [10_000] : []);
     assert.equal(calls.successes, failure ? 0 : 1);
@@ -270,7 +291,7 @@ async function main() {
   await providerContractTests();
   await botWizardTests();
   await runnerTests();
-  console.log('Seedance 2.5 P3 Hemat: Edanbot 10-image contract, album wizard, single-submit behavior, Rp10.000 charge/refund, and menu controls passed.');
+  console.log('Seedance 2.5 P3 Hemat: 10-image album, Edanbot submit, mandatory Renderful 1080p finishing, Rp10.000 charge/refund, and menu controls passed.');
 }
 
 main().catch(error => {

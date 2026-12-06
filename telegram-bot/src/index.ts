@@ -355,7 +355,7 @@ const MODEL_PRICES = {
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v_15: 5500, // Seedance 2.5 P3 I2V, 15 seconds.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
-  seedance25_edan_480: 10000, // Separate Seedance 2.5 P3 30s native 480p package.
+  seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
   kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz native)
   kling_v3_standard: 2500, // Kling MC V3 Pro P5 (Alriz native)
@@ -3061,7 +3061,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
       'mode_posbot_s25_i2v',
     )],
     [Markup.button.callback(
-      `${SEEDANCE25_EDAN_480.label} · 30 detik · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`,
+      `${SEEDANCE25_EDAN_480.label} · 30 detik · 1080p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`,
       'mode_seedance25_edan_480',
     )],
     [Markup.button.callback(`Seedance 2.5 P3 · R2V · 30 detik · ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`, 'mode_posbot_s25_r2v')],
@@ -3696,7 +3696,7 @@ function hargaText(
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
     line('video_seedance25_p2', `Seedance 2.5 P2 · 1–10 gambar · prompt teks/TXT (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
     line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V (15s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v_15)} / 30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}, gambar/video/audio, hasil 1080p)`),
-    line('video_seedance25_edan_480', `${SEEDANCE25_EDAN_480.label} (maks. 10 gambar, 30 detik, 480p) — ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`),
+    line('video_seedance25_edan_480', `${SEEDANCE25_EDAN_480.label} (maks. 10 gambar, 30 detik, hasil 1080p) — ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
     line('video_seedance25_p4', `SD 2,5 P4 · teks / 1–30 gambar · prompt teks/TXT (30 detik, 720p) — ${formatRupiah(MODEL_PRICES.seedance25_p4)}`),
     line('video_grok', `Grok Imagine Video — ${formatRupiah(MODEL_PRICES.picsart_i2v)}`),
@@ -11796,10 +11796,21 @@ async function runSeedance25Edan480(job: Seedance25Edan480Job) {
     });
 
     stage = 'delivery';
+    stage = 'upscale';
+    const finished = await upscaleGeneratedVideo(
+      result.url,
+      job.userId,
+      job.chatId,
+      job.statusMsgId,
+      `${SEEDANCE25_EDAN_480.label}: menyiapkan hasil 1080p...`,
+    );
+    if (!finished.upscaled || !finished.url) throw Error('EDAN_SEEDANCE25_1080_FINISH_FAILED');
+
+    stage = 'delivery';
     const delivered = await sendResult(
       job.chatId,
-      result.url,
-      `${SEEDANCE25_EDAN_480.label} · ${job.imageFileIds.length} gambar · 16:9 · 30 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
+      finished.url,
+      `${SEEDANCE25_EDAN_480.label} · ${job.imageFileIds.length} gambar · 16:9 · 30 detik · 1080p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
       true,
     );
     if (!delivered) throw Error('EDAN_SEEDANCE25_DELIVERY_FAILED');

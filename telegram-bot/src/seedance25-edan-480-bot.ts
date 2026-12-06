@@ -72,7 +72,7 @@ export function createSeedance25Edan480Bot(d: {
     const draft = { id: randomUUID() };
     d.setSession(userId, { mode: 'seedance25_edan_480_wait_image', seedance25Edan480Draft: draft });
     return ctx.editMessageText(
-      `${SEEDANCE25_EDAN_480.label} · 30 detik · 480p\nHarga Rp${d.price().toLocaleString('id-ID')} per video.\n\n` +
+      `${SEEDANCE25_EDAN_480.label} · 30 detik · hasil 1080p\nHarga Rp${d.price().toLocaleString('id-ID')} per video.\n\n` +
       `Kirim 1–${MAX_IMAGES} gambar JPG/PNG sekaligus sebagai album. Maksimal 19 MB per gambar, 100 MB total.\n` +
       'Setelah semua gambar diterima, kirim prompt teks. Rasio video 16:9. /menu untuk batal.',
     );
@@ -207,7 +207,7 @@ export function createSeedance25Edan480Bot(d: {
       };
       d.setSession(userId, { mode: 'idle', seedance25Edan480Draft: undefined });
       const status = await ctx.reply(
-        `${SEEDANCE25_EDAN_480.label} sedang diproses · ${images.length} gambar · 30 detik · 480p.`,
+        `${SEEDANCE25_EDAN_480.label} sedang diproses · ${images.length} gambar · 30 detik · hasil 1080p.`,
       );
       job.statusMsgId = status.message_id;
       void d.run(job).catch(d.failed);

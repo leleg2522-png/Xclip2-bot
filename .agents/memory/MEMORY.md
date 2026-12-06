@@ -63,4 +63,4 @@
 - [Mage.space API](mage-space-api.md) — DB key pool managed via bot admin, no restart/extra secret; P2 I2V with 1–10 images and text/TXT; API spends Gems; no public video edit.
 - [OctopusX API](octopusx-api.md) — actual keys in Railway DB, add/manage via bot admin without restart or extra secret; regular Seedance Rp18k/30s/480p; preserve Flash/MAGI.
 - [SML Seedance API](sml-seedance-api.md) — owner chose encrypted Railway DB key pool for P4; VIP delivers native 720p/30s; verify per-key prices and never log /balance raw.
-- [Seedance Edanbot 480p package](seedance-edanbot-480p.md) — separate 30s/480p/Rp10,000 option; user wants 10 ordered images, but a live two-image job failed without a provider reason.
+- [Seedance Edanbot package](seedance-edanbot-480p.md) — 480p source → mandatory Renderful 1080p at Rp10,000; 1–10 images remain requested despite a failed two-image live job.
