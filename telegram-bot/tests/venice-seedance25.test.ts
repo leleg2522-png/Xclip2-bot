@@ -284,8 +284,8 @@ async function telegramRouting() {
   assert.equal(state.mode, 'idle');
   assert.match(source, /picsart_seedance_25:\s*VENICE_SEEDANCE25_PRICE/);
   assert.match(source, /seedance25Settings: \{ provider: 'venice'/);
-  assert.match(source, /seedance25_p2: 8500/);
-  assert.match(source, /seedance25_p3_i2v: 9999/);
+  assert.match(source, /seedance25_p2: 20000/);
+  assert.match(source, /seedance25_p3_i2v: 20000/);
   assert.match(source, /picsart_seedance_25_flash: 6000/);
 }
 

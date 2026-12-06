@@ -6,9 +6,9 @@ description: Reverse-engineered submit/poll shape for the Picsart AI Playground 
 # Picsart Seedance 2.5 (ByteDance) video API
 
 The primary public product's newer Venice provider/price decision is recorded
-in [Seedance provider choice](alriz-seedance-route.md). The active Picsart
-contract here remains relevant to the separate P2/P3 routes and legacy jobs;
-do not use it to override the primary provider choice.
+in [Seedance provider choice](alriz-seedance-route.md). The active public P2
+route is Mage and P3 I2V is API Finder Flat; the Picsart contract here is
+relevant to legacy jobs and other explicitly Picsart-backed routes.
 
 ## Official documentation versus historical capture
 
@@ -133,22 +133,23 @@ to Picsart or legacy Edan. See [Mage scope](mage-space-api.md).
 
 ### P3 I2V route
 
-Public Seedance 2.5 P3 I2V retains Picsart 480p generation and mandatory
-1080p finishing, with 15-second/Rp5,500 and 30-second/Rp20,000 options.
-It accepts the historical multimodal P2-style
-reference combinations and limits (up to 10 images, videos, and audios; audio-only
-is allowed), both ratios, and text/TXT prompts. P3 R2V remains on Posbot and
-also costs Rp20,000 for 30 seconds.
+Public P3 I2V uses API Finder Flat model `seedance-2.5-deal2-YH`, at $0.85
+per accepted video, 30 seconds and native 480p, followed by mandatory Renderful
+1080p finishing. The customer price remains Rp20,000; the 15-second tier is
+disabled. It accepts up to 10 images and 10 audio references (including audio
+only), but no video references; both ratios and text/TXT prompts remain.
+P3 R2V stays on Posbot at Rp20,000/30 seconds.
 
-**Why:** The user selected P2's route and a separate 15-second option, then
-requested Rp20,000 for the 30-second packages across P1, P2, and P3.
-The 15-second package was not included in that price increase.
+**Why:** The user chose API Finder for P3 I2V only, explicitly removed video
+references and the 15-second package, and retained the existing 30-second price.
+P3 R2V was not included in the migration.
 
-**How to apply:** Keep P3's 15-second price and multimodal reference
-types/limits, ratio choices, text/TXT prompts, Picsart generation, mandatory
-finishing, and full-refund behavior. Keep P3 R2V's provider unchanged, but
-apply the same Rp20,000 price to its 30-second package. This instruction does
-not change separate Flash or MAGI prices.
+**How to apply:** Keep P3 I2V separate from P3 R2V, P2, Flash, the separate P3
+Hemat product and P4. Require the public HTTPS media host and API Finder key;
+never send Telegram-token URLs to the provider. Submit once only and do not
+retry an ambiguous/accepted job or fail over after submit. Require successful
+1080p finishing and refund on any generation, finishing or delivery failure.
+See [API Finder P3 route](api-finder-seedance-p3.md).
 
 For P2, “dua jalur” means two prompt-input methods after reference uploads:
 an ordinary text message or a UTF-8 TXT file. Both still require references;
@@ -160,9 +161,9 @@ the user selected “Tetap memakai referensi”.
 **How to apply:** Keep the same reference inputs, price and delivery settings
 for both prompt-input methods; do not add a reference-free route on this basis.
 
-The former P2 allowance of 10 images plus 10 videos is historical and superseded
-for P2 by the Mage image-only decision. Do not apply that reduction to P3,
-which retains its separate multimodal contract.
+The former Picsart P3 allowance of image/video/audio references is historical
+for P3 I2V; the active API Finder route allows images/audio only. Keep the
+separate P3 R2V video-reference workflow unchanged.
 
 ### Historical Edan capture and limits
 

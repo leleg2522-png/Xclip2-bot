@@ -39,7 +39,7 @@ const context = vm.createContext({
     seedance25_12: SEEDANCE12.price,
     seedance25_p4: SML_P4.price,
     seedance25_p2: 20000, picsart_seedance_25_flash: 6000,
-    seedance25_p3_i2v_15: 5500, seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, posbot_seedance25: 20000,
+     seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, posbot_seedance25: 20000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
@@ -98,7 +98,7 @@ assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_se
 const flashButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text;
 const p3I2vButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text;
 assert.match(flashButton, /Rp6\.000/);
-assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 15s Rp5\.500 \/ 30s Rp20\.000 · 1080p/);
+assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 30s Rp20\.000 · 1080p/);
 const edan480Button = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_edan_480').text;
 assert.match(edan480Button, /Seedance 2\.5 P3 Hemat · 30 detik · 1080p · 1–10 gambar · Rp10\.000/);
 assert.equal(videoFamilyForCallback('mode_seedance25_edan_480'), 'seedance');

@@ -16,7 +16,8 @@
 - [Flora AI API](flora-ai-api.md) — generate pakai params.image_url/video_url (bukan inputs[]); upload form_fields snake_case; "1 key 1 task" salah (paralel jalan); tak ada endpoint saldo credits
 - [XclipAI referral scheme](xclip-referral-scheme.md) — 5% dari SETIAP top-up undangan masuk saldo utama pengundang; bonus cair hanya saat order PAID, idempotent via UNIQUE(order_id)
 - [Picsart account pools](picsart-account-pools.md) — reserve actual balances still exactly 500 for Seedance 2.5; leftovers remain usable by other models regardless of p500 tag.
-- [Seedance 2.5 routes](seedance-api.md) — P2 uses Mage I2V with 1–10 images/TXT; P1/P2/P3 30s Rp20,000, P3 15s Rp5,500; preserve other providers and Flash/MAGI.
+- [Seedance 2.5 routes](seedance-api.md) — P2 uses Mage; P3 I2V uses API Finder Flat 30s/Rp20,000; P3 R2V remains Posbot; preserve Flash/MAGI.
+- [API Finder Seedance P3](api-finder-seedance-p3.md) — P3 I2V uses Flat $0.85/30s/480p, 1–10 images/audio, no video refs, mandatory Renderful, and no submit replay.
 - [Seedance 12s Picsart package](picsart-seedance12-product.md) — separate Rp4,499/12s/max-10-image product; native 480p is intentional, not mandatory 1080p finishing.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2 uses Edanbot secondary; P3/P4 use its primary model; P1 remains Picsart and P5 Alriz.
 - [Kling 2.1 P2 Alriz backend](kling21-p2-alriz.md) — public P2 is single-image I2V on Alriz Kling 2.5 Turbo, selected at 720p; keep it distinct from Motion Control P2.
@@ -38,7 +39,7 @@
 - [ChinaAPI video and billing](chinaapi-video-billing.md) — live catalog beats SEO; unlimited key quota is not wallet balance; Wan 3.0 pricing and request fields depend on resolution.
 - [Vinc browser API](vinc-browser-api.md) — completed Seedance 2.5 T2V evidence; sanitized HAR lacks login, and catalog I2V entries do not prove a working upload/generate flow.
 - [NovAI Seedance API](novai-seedance-api.md) — main-domain API works; Seedance 2.5 is listed, but trial video submit returned 403 despite advertised trial support.
-- [Seedance 2.5 provider choice](alriz-seedance-route.md) — primary Venice route: Rp20,000, max 30s, 480p → mandatory Renderful 1080p; separate P2/P3 and Flash stay unchanged.
+- [Seedance 2.5 provider choice](alriz-seedance-route.md) — primary Venice route: Rp20,000, max 30s, 480p → mandatory Renderful 1080p; P3 I2V moved separately, other routes remain isolated.
 - [Venice API access](venice-api-access.md) — inference balances use api_keys/rate_limits; billing 401 and queue 402 do not prove an invalid key or zero funds.
 - [Seedance Uncensored customer labels](seedance-uncensored-labels.md) — do not show Seedance 2.5 Uncensored's native source resolution in customer-facing bot copy; advertise the 1K delivered result.
 - [Aiveed API](aiveed-api.md) — image test succeeded; Banana 2.1 requested 1K delivered 768px; honor polling rate limits without resubmitting.

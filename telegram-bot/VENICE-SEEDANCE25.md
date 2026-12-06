@@ -1,7 +1,8 @@
 # Primary Seedance 2.5: Venice → Renderful
 
-Only the primary `Seedance 2.5` Telegram product now selects Venice. P2/P3,
-Flash, Genjutsu and the other Seedance families remain on their existing routes.
+Only the primary `Seedance 2.5` Telegram product selects Venice. P2, P3 R2V,
+Flash, Genjutsu and the other Seedance families stay separate. P3 I2V now uses
+the API Finder Flat route documented in `API-FINDER-SEEDANCE25-P3.md`.
 
 - Fixed customer charge: **Rp20,000**.
 - Output generation: **30 seconds** (provider contract accepts 4–30),
