@@ -356,7 +356,7 @@ const MODEL_PRICES = {
   chat: 100,           // Chat AI per pesan
   kling_mc: 3500,      // Kling MC3.0 PRO (Picsart Motion Control)
   kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Edanbot primary model)
-  kling_p2: 4000,      // Kling MC V3 PRO P2 (Edanbot secondary model)
+  kling_p2: 4000,      // Kling MC V3 PRO P2 (same Edanbot primary model as P3)
   seedance25_p2: 20000, // Seedance 2.5 P2, 30 seconds, mandatory 1080p finishing.
   seedance25_p4: SML_P4.price,
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
@@ -438,7 +438,7 @@ function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration?: Kling4
 
 // Batas durasi video referensi Kling Motion Control (detik).
 const KLING_MAX_REF_SECONDS = 16;
-// P2/P3 use Edanbot; P4/P5 use Alriz MC. All accept reference clips up to 30s.
+// P2/P3 both use Edanbot's primary model; P4/P5 use Alriz MC.
 const KLING_P2_P3_MAX_REF_SECONDS = 30;
 const SEEDANCE25_P3_I2V_LABEL = 'Seedance 2.5 P3 I2V';
 const SEEDANCE25_P3_I2V_MAX_IMAGES = API_FINDER_SEEDANCE25_MAX_IMAGES;
@@ -11972,7 +11972,7 @@ async function runKlingMotionEdan(
   }
 }
 
-// P2/P3 stay on Edanbot's secondary/primary models; P4/P5 use Alriz MC.
+// P2/P3 both use Edanbot's primary model; P4/P5 use Alriz MC.
 // Each tier keeps its customer-facing name and current package price.
 async function runKlingP2(
   chatId: number,
@@ -11996,6 +11996,7 @@ async function runKlingP2(
       label: 'Kling MC V3 PRO P2',
       price: MODEL_PRICES.kling_p2,
       icon: '🎭',
+      model: KLING_MOTION_EDAN.primaryModel,
     },
     videoDuration,
   );

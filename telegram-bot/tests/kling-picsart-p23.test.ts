@@ -109,7 +109,7 @@ async function checkVariant(variant: 'p2' | 'p3') {
   const h = harness();
   const label = variant === 'p2' ? 'Kling MC V3 PRO P2'
     : 'Kling MC V3.0 PRO P3';
-  const model = variant === 'p2' ? 'kling-motion-26-pro--secondary' : 'kling-motion-26-pro';
+  const model = 'kling-motion-26-pro';
   const run = variant === 'p2' ? h.context.runKlingP2
     : h.context.runKlingP3;
   await run(1, 2, 3, 4, 'photo-id', 'video-id', 14.3, 'Follow this motion.');

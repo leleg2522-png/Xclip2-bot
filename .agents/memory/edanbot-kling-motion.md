@@ -1,13 +1,13 @@
 ---
 name: Kling Motion package routing and Edanbot
-description: P2/P3 use Edanbot secondary/primary; P4/P5 use Alriz MC and its database key pool.
+description: P2/P3 share Edanbot primary; P4/P5 use Alriz MC and its database key pool.
 ---
 
 # Current Kling Motion routing
 
 P1 uses Picsart Motion Control (`v26`) and remains limited to 16-second
-reference videos. P2 uses Edanbot's `kling-motion-26-pro--secondary` model;
-P3 uses its primary `kling-motion-26-pro` model. P2/P3 accept 3–30-second
+reference videos. P2 and P3 both use Edanbot's primary
+`kling-motion-26-pro` model. P2/P3 accept 3–30-second
 references and remain separate customer packages (Rp4,000 each). P4 and P5
 share Alriz `mc-kling-2.6-pro` through the database key pool, but keep their
 separate labels and prices (Rp2,500 each). Keep P5's public name
@@ -16,8 +16,8 @@ separate labels and prices (Rp2,500 each). Keep P5's public name
 **Why:** The user corrected the routing: P2/P3 stay on Edanbot, while P4/P5
 use Alriz MC. The earlier P3/P4 Edanbot routing was mistaken.
 
-**How to apply:** Keep P2/P3 on the shared Edanbot upload/poll flow, selecting
-the secondary model for P2 and primary model for P3. Route P4/P5 through the
+**How to apply:** Keep P2/P3 on the shared Edanbot upload/poll flow and use the
+same primary model for both. Route P4/P5 through the
 Alriz database key pool and shared `mc-kling-2.6-pro` submit flow. Preserve
 package-specific labels, prices, and delivery copy. Do not change P1 or Xclip
 Motion's separate finishing policy.
@@ -77,13 +77,13 @@ uploaded HAR confirms a distinct Edanbot Kling Motion model and input contract.
 
 **How to apply:** Keep Edanbot cookie-pool and direct no-proxy handling for
 Edanbot-backed products, with separate request builders and model identifiers.
-Use the verified Edanbot Motion contract with the correct tier model: secondary
-for P2 and primary for P3. Do not route P4/P5 through Edanbot.
+Use the verified Edanbot Motion contract and primary model for both P2 and P3.
+Do not route P4/P5 through Edanbot.
 
 ## Edanbot API flow
 - Auth: `EDANBOT_COOKIE` secret. It is the value of a Flask **signed** `session=` cookie. Normalize: prepend `session=` if missing (users often paste only the value → 401 without the prefix).
 - **Never route edanbot via Decodo proxy:** on Railway the proxy answers 407 (proxy auth) for these calls. Use a plain no-proxy axios client. The cookie is signed, not IP-bound, so direct calls work from any IP.
-- Upload and poll through the same cookie-backed API, but keep each product's verified payload separate. Kling Motion P2 uses `kling-motion-26-pro--secondary`; P3 uses `kling-motion-26-pro` with `prompt`, `image_url`, `video_url`, `reference_video_duration`, `character_orientation`, and `keep_original_sound`. Kling v3 Pro I2V uses its own model payload.
+- Upload and poll through the same cookie-backed API, but keep each product's verified payload separate. Kling Motion P2/P3 both use `kling-motion-26-pro` with `prompt`, `image_url`, `video_url`, `reference_video_duration`, `character_orientation`, and `keep_original_sound`. Kling v3 Pro I2V uses its own model payload.
 - Headers: cookie + `user-agent`, `referer: https://edanbot.digital/dashboard`, `origin: https://edanbot.digital`.
 
 ## Multi-user safety
