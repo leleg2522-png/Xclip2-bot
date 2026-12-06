@@ -5,10 +5,16 @@ import { SEEDANCE25_MAX_PROMPT_CHARS } from './seedance25-picsart';
 // every allowed prompt, including an optional BOM, without accepting large files.
 export const SEEDANCE25_MAX_TXT_BYTES = SEEDANCE25_MAX_PROMPT_CHARS * 4 + 3;
 
-export function validateSeedance25Prompt(text: string, maxChars = SEEDANCE25_MAX_PROMPT_CHARS): string {
+export function validateSeedance25Prompt(
+  text: string,
+  maxChars = SEEDANCE25_MAX_PROMPT_CHARS,
+  countUnicodeCodePoints = false,
+): string {
   const prompt = text.trim();
   if (!prompt) throw Error('Prompt kosong. Kirim teks atau file .txt berisi deskripsi video.');
-  if (prompt.length > maxChars) {
+  // API Finder counts Unicode characters; legacy Seedance routes keep their existing JS length check.
+  const length = countUnicodeCodePoints ? [...prompt].length : prompt.length;
+  if (length > maxChars) {
     throw Error(`Prompt maksimal ${maxChars.toLocaleString('id-ID')} karakter. Isi file tidak dipotong; pendekkan prompt lalu kirim ulang.`);
   }
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(prompt)) {
@@ -26,7 +32,11 @@ export function validateSeedance25TxtDocument(file: { file_name?: string; file_s
   }
 }
 
-export function decodeSeedance25Txt(buffer: Buffer, maxChars = SEEDANCE25_MAX_PROMPT_CHARS): string {
+export function decodeSeedance25Txt(
+  buffer: Buffer,
+  maxChars = SEEDANCE25_MAX_PROMPT_CHARS,
+  countUnicodeCodePoints = false,
+): string {
   if (buffer.length > maxChars * 4 + 3) {
     throw Error(`File .txt terlalu besar. Maksimal ${maxChars.toLocaleString('id-ID')} karakter; isi file tidak dipotong.`);
   }
@@ -36,5 +46,5 @@ export function decodeSeedance25Txt(buffer: Buffer, maxChars = SEEDANCE25_MAX_PR
   } catch {
     throw Error('Encoding file tidak valid. Simpan file .txt sebagai UTF-8 lalu kirim ulang.');
   }
-  return validateSeedance25Prompt(text, maxChars);
+  return validateSeedance25Prompt(text, maxChars, countUnicodeCodePoints);
 }

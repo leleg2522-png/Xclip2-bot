@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   API_FINDER_SEEDANCE25_FLAT_MODEL,
+  API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS,
   API_FINDER_VIDEO_BASE_URL,
   buildApiFinderSeedance25Request,
   generateApiFinderSeedance25,
@@ -24,6 +25,20 @@ async function main() {
     images: [image],
     audios: [audio],
   });
+  const maxPrompt = '😀'.repeat(API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS);
+  const maxPromptRequest = buildApiFinderSeedance25Request({
+    prompt: maxPrompt,
+    ratio: '16:9',
+    imageUrls: [image],
+    audioUrls: [],
+  });
+  assert.equal([...maxPromptRequest.prompt].length, API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS);
+  assert.throws(() => buildApiFinderSeedance25Request({
+    prompt: `${maxPrompt}😀`,
+    ratio: '16:9',
+    imageUrls: [image],
+    audioUrls: [],
+  }), /API_FINDER_PROMPT_TOO_LONG/);
   assert.throws(() => buildApiFinderSeedance25Request({
     prompt: 'Animate the subject',
     ratio: '16:9',

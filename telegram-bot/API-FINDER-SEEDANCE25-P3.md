@@ -9,7 +9,8 @@
 - Inputs: up to 10 images and 10 audio references; audio-only is allowed.
   Video references are not supported. The existing 19MB/file and 100MB combined
   limits remain, with a 30-second aggregate audio limit.
-- Text messages and UTF-8 TXT prompts remain supported.
+- Text messages and UTF-8 TXT prompts remain supported, with a maximum of 5,000
+  Unicode characters per prompt. The bot rejects longer prompts before charging.
 - P3 R2V stays on Posbot. P2, Flash, the separate P3 Hemat product, P4 and other
   Seedance routes are not moved by this change.
 

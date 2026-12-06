@@ -11,6 +11,7 @@ import {
   SEEDANCE25_MAX_TXT_BYTES, validateSeedance25Prompt,
   validateSeedance25TxtDocument, decodeSeedance25Txt,
 } from '../src/seedance25-prompt';
+import { API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS } from '../src/api-finder-seedance25';
 import { validateSeedance25Request, type Seedance25Settings } from '../src/seedance25-picsart';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
@@ -32,6 +33,21 @@ function checkDecoding() {
   assert.equal(decodeSeedance25Txt(Buffer.from('\ufeff中文 prompt 🎥\r\nBaris kedua')), '中文 prompt 🎥\r\nBaris kedua');
   assert.equal(decodeSeedance25Txt(Buffer.from('a'.repeat(20000))).length, 20000);
   assert.equal(decodeSeedance25Txt(Buffer.from('界'.repeat(20000))).length, 20000);
+  const p3Prompt = '😀'.repeat(API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS);
+  assert.equal(
+    validateSeedance25Prompt(p3Prompt, API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true),
+    p3Prompt,
+  );
+  assert.equal(
+    decodeSeedance25Txt(Buffer.from(p3Prompt), API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true),
+    p3Prompt,
+  );
+  assert.throws(() => validateSeedance25Prompt(
+    `${p3Prompt}😀`, API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true,
+  ), /5\.000 karakter/);
+  assert.throws(() => decodeSeedance25Txt(
+    Buffer.from(`${p3Prompt}😀`), API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true,
+  ), /5\.000 karakter/);
   for (const bytes of [
     Buffer.alloc(0), Buffer.from(' \r\n\t'), Buffer.from('\ufeff'),
     Buffer.from([0xc3, 0x28]), Buffer.from([0xff, 0xfe, 0x61, 0]),
@@ -47,6 +63,22 @@ function checkDecoding() {
     {}, { file_name: 'script.pdf' }, { file_name: 'script.txt.exe' },
     { file_name: 'script.txt', file_size: SEEDANCE25_MAX_TXT_BYTES + 1 },
   ]) assert.throws(() => validateSeedance25TxtDocument(file));
+}
+
+async function checkP3PlainTextLimit() {
+  const replies: string[] = [];
+  const context = vm.createContext({
+    API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS,
+    getSession: () => ({ seedance25FlashProvider: 'p3_i2v' }),
+    validateSeedance25Prompt,
+  });
+  vm.runInContext(functionCode('submitSeedance25FlashPrompt'), context);
+  await context.submitSeedance25FlashPrompt({
+    from: { id: 1 },
+    reply: async (message: string) => { replies.push(message); },
+  }, 'x'.repeat(API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS + 1));
+  assert.equal(replies.length, 1);
+  assert.match(replies[0], /Prompt maksimal 5\.000 karakter/);
 }
 
 function harness() {
@@ -160,6 +192,8 @@ async function checkFlow() {
   assert.match(source, /if \(session.mode === 'oneover_wait_prompt'\) return handleSeedance25Txt\(ctx\);/);
   assert.match(source, /return submitSeedance25Prompt\(ctx, ctx.message.text\);/);
   assert.match(source, /Kirim prompt sebagai pesan teks atau file \.txt UTF-8/);
+  assert.match(source, /API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS/);
+  assert.match(source, /decodeSeedance25Txt\(buffer, maxChars, true\)/);
 }
 
 async function checkDocumentToProviderPayload() {
@@ -271,7 +305,7 @@ async function main() {
   assert.deepEqual(invalid.waits, [8000]);
   assert.equal(invalid.jobs.length, 0, 'No paid generate after reference failure');
   assert.match(invalid.messages[0], /Referensi tidak bisa dibaca/);
-  checkDecoding(); await checkFlow(); await checkDocumentToProviderPayload();
+  checkDecoding(); await checkP3PlainTextLimit(); await checkFlow(); await checkDocumentToProviderPayload();
   console.log('PASS Seedance 2.5 TXT: strict UTF-8, full long prompt, bounds, retry, references, shared text/TXT claim, cancellation and isolation.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

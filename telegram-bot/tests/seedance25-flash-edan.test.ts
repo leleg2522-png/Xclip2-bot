@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS } from '../src/api-finder-seedance25';
+import { validateSeedance25Prompt } from '../src/seedance25-prompt';
 
 const source = readFileSync('src/index.ts', 'utf8');
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true);
@@ -22,6 +24,7 @@ async function main() {
     Buffer,
     API_FINDER_API_KEY: 'test-key',
     API_FINDER_SEEDANCE25_MAX_AUDIOS: 10,
+    API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS,
     SEEDANCE25_P3_I2V_MAX_IMAGES: 10,
     SEEDANCE25_MAX_REFERENCE_SECONDS: 30,
     SEEDANCE25_MAX_MEDIA_BYTES: 19 * 1024 * 1024,
@@ -31,7 +34,7 @@ async function main() {
     MODEL_PRICES: { seedance25_p3_i2v: 20000 },
     MAX_PARALLEL_GENERATIONS_PER_USER: 3,
     hasPublicMediaHost: () => publicHostAvailable,
-    validateSeedance25Prompt: (prompt: string) => prompt,
+    validateSeedance25Prompt,
     validateSeedanceImageMentions: () => {},
     beginCharge: async (_dbUserId: number, price: number) => {
       charges.push(price);
@@ -102,6 +105,13 @@ async function main() {
 
   const chargeCount = charges.length;
   const providerRequestCount = requests.length;
+  await context.runSeedance25P3I2v(
+    1, 2, 3, 4, 'x'.repeat(API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS + 1), ['photo-1'], [], '16:9',
+  );
+  assert.equal(charges.length, chargeCount, 'an over-limit prompt is rejected before charging');
+  assert.equal(requests.length, providerRequestCount);
+  assert.match(progress.at(-1), /prompt tidak valid/);
+
   context.API_FINDER_API_KEY = '';
   await context.runSeedance25P3I2v(
     1, 2, 3, 4, 'Animate the subject in @1.', ['photo-1'], [], '16:9',

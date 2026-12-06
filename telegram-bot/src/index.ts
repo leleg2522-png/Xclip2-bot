@@ -129,6 +129,7 @@ import {
 import {
   API_FINDER_SEEDANCE25_MAX_IMAGES,
   API_FINDER_SEEDANCE25_MAX_AUDIOS,
+  API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS,
   generateApiFinderSeedance25,
 } from './api-finder-seedance25';
 import {
@@ -6567,11 +6568,13 @@ bot.on('callback_query', async (ctx) => {
         seedance25FlashInputKeyboard(),
       );
     }
+    const maxPromptChars = draft.seedance25FlashProvider === 'p3_i2v'
+      ? API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS : 20_000;
     setSession(userId, { mode: 'seedance25_flash_wait_prompt' });
     return ctx.editMessageText(
       `✅ Referensi siap: ${images} gambar, ${videos} video, ${audios} audio.\n` +
       (images ? 'Urutan gambar dipertahankan sebagai urutan upload.\n' : '') +
-      `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' ? ' atau file .txt UTF-8' : ''} maksimal 20.000 karakter.\n\n` +
+      `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' ? ' atau file .txt UTF-8' : ''} maksimal ${maxPromptChars.toLocaleString('id-ID')} karakter.\n\n` +
       (draft.seedance25FlashProvider === 'p3_i2v'
         ? `Mode: referensi gambar/audio + prompt, video 30 detik, hasil 1080p, ${draft.seedance25Ratio}.`
         : images > 0 && videos > 0
@@ -8054,9 +8057,11 @@ async function submitSeedance25FlashPrompt(
   genjutsuMaxSeconds: 15 | 30 = 30,
 ) {
   const userId = ctx.from.id;
+  const promptLimit = getSession(userId).seedance25FlashProvider === 'p3_i2v'
+    ? API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS : undefined;
   let prompt: string;
   try {
-    prompt = validateSeedance25Prompt(rawPrompt);
+    prompt = validateSeedance25Prompt(rawPrompt, promptLimit, promptLimit !== undefined);
   } catch (error: any) {
     return ctx.reply(error.message);
   }
@@ -8333,9 +8338,10 @@ async function handleSeedance25P3I2vTxt(ctx: any) {
   const draft = getSession(userId);
   if (draft.mode !== 'seedance25_flash_wait_prompt' || draft.seedance25FlashProvider !== 'p3_i2v'
     || !draft.seedance25FlashDraftId) return;
+  const maxChars = API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS;
   const doc = ctx.message.document;
   try {
-    validateSeedance25TxtDocument(doc);
+    validateSeedance25TxtDocument(doc, maxChars);
   } catch (error: any) {
     return ctx.reply(error.message);
   }
@@ -8344,13 +8350,13 @@ async function handleSeedance25P3I2vTxt(ctx: any) {
   try {
     const link = await retryTelegramFileRead<{ href: string }>(() => ctx.telegram.getFileLink(doc.file_id));
     const response = await telegramHttp.get(link.href, {
-      responseType: 'arraybuffer', timeout: 30_000, maxContentLength: SEEDANCE25_MAX_TXT_BYTES,
+      responseType: 'arraybuffer', timeout: 30_000, maxContentLength: maxChars * 4 + 3,
     });
     buffer = Buffer.from(response.data);
   } catch {
     const current = getSession(userId);
     if (current.mode === 'seedance25_flash_wait_prompt' && current.seedance25FlashDraftId === draftId) {
-      return ctx.reply('File TXT tidak bisa diunduh atau terlalu besar. Kirim ulang UTF-8, maksimal 20.000 karakter.');
+      return ctx.reply(`File TXT tidak bisa diunduh atau terlalu besar. Kirim ulang UTF-8, maksimal ${maxChars.toLocaleString('id-ID')} karakter.`);
     }
     return;
   }
@@ -8359,7 +8365,7 @@ async function handleSeedance25P3I2vTxt(ctx: any) {
     || current.seedance25FlashProvider !== 'p3_i2v') return;
   let prompt: string;
   try {
-    prompt = decodeSeedance25Txt(buffer);
+    prompt = decodeSeedance25Txt(buffer, maxChars, true);
   } catch (error: any) {
     return ctx.reply(error.message);
   }
@@ -12702,7 +12708,7 @@ async function runSeedance25P3I2v(
       || !SEEDANCE25_RATIOS.includes(ratio)) {
       throw new Error('SEEDANCE25_P3_I2V_INVALID_REFERENCES');
     }
-    prompt = validateSeedance25Prompt(prompt);
+    prompt = validateSeedance25Prompt(prompt, API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true);
     validateSeedanceImageMentions(prompt, imageFileIds.length);
   } catch {
     await bot.telegram.editMessageText(

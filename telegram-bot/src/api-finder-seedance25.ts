@@ -5,6 +5,7 @@ export const API_FINDER_SEEDANCE25_POLL_INTERVAL_MS = 5_000;
 export const API_FINDER_SEEDANCE25_MAX_POLL_ATTEMPTS = 360;
 export const API_FINDER_SEEDANCE25_MAX_IMAGES = 10;
 export const API_FINDER_SEEDANCE25_MAX_AUDIOS = 10;
+export const API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS = 5_000;
 const MAX_VIDEO_DOWNLOAD_BYTES = 250 * 1024 * 1024;
 
 export type ApiFinderSeedance25Ratio = '16:9' | '9:16';
@@ -52,8 +53,11 @@ export function buildApiFinderSeedance25Request(input: ApiFinderSeedance25Input)
   const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
   const images = input.imageUrls;
   const audios = input.audioUrls;
-  if (!prompt || prompt.length > 20_000
-    || !['16:9', '9:16'].includes(input.ratio)
+  if (!prompt) throw new Error('API_FINDER_INVALID_SEEDANCE25_REQUEST');
+  if ([...prompt].length > API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS) {
+    throw new Error('API_FINDER_PROMPT_TOO_LONG');
+  }
+  if (!['16:9', '9:16'].includes(input.ratio)
     || !Array.isArray(images) || images.length > API_FINDER_SEEDANCE25_MAX_IMAGES
     || !Array.isArray(audios) || audios.length > API_FINDER_SEEDANCE25_MAX_AUDIOS
     || (input.videoUrls?.length ?? 0) > 0
