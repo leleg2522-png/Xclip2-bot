@@ -2000,3 +2000,17 @@ mtime_ms = 1796558675217
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/e5e1ba51-3cfd-4d45-bdbe-2529912d924a/5f9123cf-4504-49f1-90a2-95029bfcb91b"
 storage_version_token = "1796558799734123"
 content_type = "image/png"
+
+[[outputs]]
+id = "v_Dv9RBvpJl7m25Mu9JpF"
+uri = "file://generated-artifacts/edanbot-seedance-480p-test.mp4"
+type = "video"
+title = "Video uji Seedance 2.5 Edanbot"
+description = "Satu generasi 30 detik berhasil dari gambar pantai baru; hasil MP4 H.264/AAC, 854×480. Job dikirim satu kali, tanpa rilis/restart Railway."
+logical_id = "1d6d00fe-ef8a-4b6d-a295-cf1cc6c4578b"
+content_hash = "sha256:c1f8a4084943625d290088d03a409e2a74c04affaeb35be4a146c1a3e109ffed"
+size = 5863565
+mtime_ms = 1796559510039
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/1d6d00fe-ef8a-4b6d-a295-cf1cc6c4578b/ad9de4dd-68ac-48b3-96c1-b43cdd230a92"
+storage_version_token = "1796559558104597"
+content_type = "video/mp4"
