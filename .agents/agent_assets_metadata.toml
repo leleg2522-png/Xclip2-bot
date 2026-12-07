@@ -2028,3 +2028,17 @@ mtime_ms = 1796579106952
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/dffbf5cb-bcb4-4145-9ab7-44b459e2916c/1a0e781f-15b2-47af-8047-eb86196f2321"
 storage_version_token = "1796579142254503"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "Tf5bWHE7gv6lWuxP07x-x"
+uri = "file://generated-artifacts/oneover-wan3.0-30s-480p-test.mp4"
+type = "video"
+title = "OneOver Wan 3.0 test video"
+description = "Wan 3.0 text-to-video test, 30 seconds, 480p. OneOver charged 360 credits."
+logical_id = "5958a57a-1f1b-4e2e-b555-2bbebb0d4447"
+content_hash = "sha256:db5432bceb9396c74303a26357a0a137d55096c97eed6a8da97a69fa2b973d06"
+size = 28436290
+mtime_ms = 1796655185842
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/5958a57a-1f1b-4e2e-b555-2bbebb0d4447/03371860-a24e-4e41-bc1c-cebc9ee3bde1"
+storage_version_token = "1796655203149537"
+content_type = "video/mp4"
