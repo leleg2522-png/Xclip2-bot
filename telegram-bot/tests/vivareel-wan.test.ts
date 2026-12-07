@@ -102,6 +102,8 @@ async function main() {
     const context: any = {
       console: { log() {}, warn() {}, error() {} },
       Buffer, Date, Error, Math,
+      oneOverWan3Ready: true,
+      oneOverWan3KeyPool: { availableCount: async () => 1 },
       picsart: {
         PICSART_I2V_MODELS: { wan_v3: { label: 'Wan 3.0', settingsLabel: '30 detik · 480p source → 1080p' },
           pixverse_v6: { label: 'PixVerse', settingsLabel: '15 detik' } },
@@ -114,7 +116,7 @@ async function main() {
       beginCharge: async () => ({ ok: mode !== 'charge-rejected', reason: 'insufficient' }),
       chargeFailMsg: () => 'insufficient', supportsMultiplePicsartI2vImages: () => false,
       downloadBuffer: async () => { throw Error('Wan T2V must not download reference media'); },
-      generateOneOverWan3: async (input: any) => {
+      generateOneOverWan3FromPool: async (input: any) => {
         events.push('oneover');
         assert.equal(input.prompt, 'duel');
         assert.equal(input.ratio, '9:16');

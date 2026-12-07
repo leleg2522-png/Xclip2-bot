@@ -15,7 +15,6 @@ export class OneOverWan3Error extends Error {
     this.name = 'OneOverWan3Error';
   }
 }
-
 export interface OneOverWan3Input {
   prompt: string;
   ratio: OneOverWan3Ratio;
@@ -172,15 +171,4 @@ export class OneOverWan3Client {
 
     throw new OneOverWan3Error('ONEOVER_WAN3_TIMEOUT');
   }
-}
-
-export function generateOneOverWan3(
-  input: OneOverWan3Input,
-  options: { transport?: typeof fetch; pause?: (ms: number) => Promise<void> } = {},
-): Promise<OneOverWan3Result> {
-  return new OneOverWan3Client(
-    process.env.ONEOVER_API_KEY ?? '',
-    options.transport,
-    options.pause,
-  ).generate(input);
 }

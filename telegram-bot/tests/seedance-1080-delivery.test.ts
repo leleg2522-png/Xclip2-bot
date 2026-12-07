@@ -21,6 +21,8 @@ function harness(options: { upscale?: boolean; failDelivery?: boolean; failUpsca
     inputs: [] as any[], messages: [] as string[],
   };
   const context = vm.createContext({
+    oneOverWan3Ready: true,
+    oneOverWan3KeyPool: { availableCount: async () => 1 },
     picsart: {
       describePicsartPostSubmitCause,
       PICSART_I2V_MODELS, PICSART_I2V_MAX_IMAGES: 5,
@@ -32,7 +34,7 @@ function harness(options: { upscale?: boolean; failDelivery?: boolean; failUpsca
         return { url: `https://example.test/${input.userId}.mp4` };
       },
     },
-    generateOneOverWan3: async (input: any) => {
+    generateOneOverWan3FromPool: async (input: any) => {
       events.order.push('generate');
       events.inputs.push(input);
       input.onStatus('poll');

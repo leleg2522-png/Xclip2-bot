@@ -105,7 +105,8 @@ async function main() {
 
   const bot = readFileSync('src/index.ts', 'utf8');
   assert.match(bot, /picsart_wan_v3: 4500/);
-  assert.match(bot, /generateOneOverWan3\(/);
+  assert.match(bot, /generateOneOverWan3FromPool\(/);
+  assert.match(bot, /new OneOverWan3KeyPool\(db, process\.env\.SESSION_SECRET\)/);
   assert.match(bot, /model === 'kling_v4_t2v' \|\| model === 'wan_v3' \? 'picsart_i2v_wait_prompt'/);
   assert.match(bot, /Wan 3\.0 hanya mendukung text-to-video/);
   assert.doesNotMatch(bot, /Wan regular.*foto acuan.*video referensi/);

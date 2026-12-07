@@ -1,4 +1,6 @@
-import { generateOneOverWan3, ONEOVER_WAN3_PROMPT_LIMIT, validateOneOverWan3Prompt } from './oneover-wan3';
+import { ONEOVER_WAN3_PROMPT_LIMIT, validateOneOverWan3Prompt } from './oneover-wan3';
+import { OneOverWan3KeyPool, generateOneOverWan3FromPool } from './oneover-wan3-key-pool';
+import { registerOneOverWan3Admin } from './oneover-wan3-admin';
 import { VivareelKeyPool } from './vivareel-key-pool';
 import { registerVivareelAdmin } from './vivareel-admin';
 import { generationErrorMessage } from './generation-errors';
@@ -4396,6 +4398,9 @@ const mageP2Client = new MageSeedance25(undefined); // CDN downloads need no API
 const smlP4Client = new SmlSeedance25(undefined); // Unauthenticated CDN helper; jobs select DB credentials.
 const smlKeyPool = new SmlKeyPool(db, process.env.SESSION_SECRET);
 registerSmlAdmin(bot, smlKeyPool, requireAdmin);
+const oneOverWan3KeyPool = new OneOverWan3KeyPool(db, process.env.SESSION_SECRET);
+let oneOverWan3Ready = false;
+registerOneOverWan3Admin(bot, oneOverWan3KeyPool, requireAdmin);
 const smlP4Orders = new SmlP4Orders(db);
 let smlP4Ready = false;
 const inspectSmlP4Image = async (bytes: Buffer) => {
@@ -8658,6 +8663,15 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     setSession(userId, { mode: 'idle' });
     return ctx.reply('⚠️ Rasio video belum dipilih. Mulai lagi dari /menu.');
   }
+  if (model === 'wan_v3') {
+    try {
+      if (!oneOverWan3Ready || await oneOverWan3KeyPool.availableCount() < 1) {
+        return ctx.reply('Wan 3.0 sementara tidak tersedia karena belum ada key OneOver aktif. Prompt belum dikirim; coba lagi nanti.');
+      }
+    } catch {
+      return ctx.reply('Pool key OneOver belum dapat diakses. Prompt belum dikirim; coba lagi nanti.');
+    }
+  }
   const displayLabel = activeDraft.picsartI2vDisplayLabel;
   const priceKey = activeDraft.picsartI2vPriceKey;
   const publicLabel = displayLabel ?? cfg.label;
@@ -12195,6 +12209,19 @@ async function runPicsartI2v(
   const label = customerSafeModelLabel(opts.displayLabel ?? cfg.label, cfg.label);
   const seedance1080 = isSeedance2I2vModel(opts.model);
   const wanHD = opts.model === 'wan_v3';
+  if (wanHD) {
+    try {
+      if (!oneOverWan3Ready || await oneOverWan3KeyPool.availableCount() < 1) {
+        await bot.telegram.editMessageText(chatId, statusMsgId, undefined,
+          'Wan 3.0 sementara tidak tersedia karena belum ada key OneOver aktif. Saldo belum dipotong.').catch(() => {});
+        return;
+      }
+    } catch {
+      await bot.telegram.editMessageText(chatId, statusMsgId, undefined,
+        'Pool key OneOver belum dapat diakses. Saldo belum dipotong; coba lagi nanti.').catch(() => {});
+      return;
+    }
+  }
   const kling4Native = opts.model === 'kling_v4' || opts.model === 'kling_v4_t2v' || opts.model === 'kling_v4_omni' || opts.model === 'kling_v4_regular' || opts.model === 'kling_v4_frames';
   const nativeSettings = kling4Native
     ? cfg.settingsLabel.replace(/(?:10\/15|30) detik/, `${opts.duration ?? picsart.kling4DefaultDuration(opts.model)} detik`)
@@ -12275,12 +12302,12 @@ async function runPicsartI2v(
       ).catch(() => {});
     };
     const result = opts.model === 'wan_v3'
-      ? await generateOneOverWan3({
+      ? await generateOneOverWan3FromPool({
           prompt,
           ratio: opts.ratio === '16:9' ? '16:9' : '9:16',
           onStatus: providerStage => reportProviderStage(providerStage),
           onPoll: reportPoll,
-        })
+        }, oneOverWan3KeyPool)
       : await picsart.generatePicsartI2v({
           userId: dbUserId,
           model: opts.model,
@@ -15898,6 +15925,14 @@ app.listen(PORT, () => {
     console.log('SD P4 order journal ready');
   } catch {
     console.error('SD P4 unavailable; check configuration and database, details withheld');
+  }
+  try {
+    await oneOverWan3KeyPool.ensureSchema();
+    await oneOverWan3KeyPool.verifyEncryption();
+    oneOverWan3Ready = true;
+    console.log('OneOver Wan 3.0 database key pool ready');
+  } catch {
+    console.error('OneOver Wan 3.0 unavailable; key pool not ready, details withheld');
   }
   try {
     await mageP2Orders.ensureSchema();

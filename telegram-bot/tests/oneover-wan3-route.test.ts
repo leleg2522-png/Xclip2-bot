@@ -80,7 +80,7 @@ async function main() {
   assert.match(source, /Wan 3\.0 T2V tidak menerima foto referensi/);
   assert.match(source, /Wan 3\.0 T2V tidak menerima video referensi/);
   assert.match(source, /picsart_wan_v3: 4500/);
-  assert.match(source, /generateOneOverWan3\(/);
+  assert.match(source, /generateOneOverWan3FromPool\(/);
   assert.match(source, /const finalVideo = \(seedance1080 \|\| wanHD\)/);
   assert.match(source, /wanHD && !finalVideo\.upscaled/);
   assert.match(readFileSync('src/picsart.ts', 'utf8'), /WAN_V3_USES_ONEOVER/);
