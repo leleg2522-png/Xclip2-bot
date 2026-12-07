@@ -22,16 +22,19 @@ function fragment(start: string, end: string) {
   assert.ok(a >= 0 && b > a); return source.slice(a, b);
 }
 
-function harness(model: 'kling_v4' | 'kling_v4_omni' | 'happywan') {
+function harness(model: 'kling_v4' | 'kling_v4_omni' | 'happywan', happyWanRatio: picsart.HappyWanAspectRatio = '9:16') {
   let state: any = { mode: 'picsart_i2v_wait_image', dbUserId: 77,
     picsartI2vModel: model, picsartI2vImageUrls: [], picsartI2vDraftId: 'draft',
-    picsartI2vVideoMode: 'feature', picsartI2vDuration: 15, picsartI2vRatio: '9:16' };
+    picsartI2vVideoMode: 'feature', picsartI2vDuration: 15,
+    picsartI2vRatio: happyWanRatio === '9:16' || happyWanRatio === '16:9' ? happyWanRatio : undefined,
+    picsartI2vHappyWanAspectRatio: model === 'happywan' ? happyWanRatio : undefined };
   const handlers: Record<string, any> = {}, jobs: any[][] = [], messages: string[] = [];
   let gate = Promise.resolve(), sequence = 0;
   const Markup = { inlineKeyboard: (rows: any) => ({ reply_markup: { inline_keyboard: rows } }),
     button: { callback: (text: string, data: string) => ({ text, callback_data: data }) } };
   const context = vm.createContext({
     picsart, KLING4_DURATIONS, KLING4_REFERENCE_VIDEO_MAX_BYTES, retryTelegramFileRead, Markup,
+    userModelPrice: async () => 3000, getPicsartI2vPrice: () => 3000, formatRupiah: (n: number) => String(n),
     getSession: () => state,
     setSession: (_id: number, patch: any) => { state = { ...state, ...patch }; },
     requireLogin: async () => true, getCooldownRemainingMs: () => 0,
@@ -43,11 +46,11 @@ function harness(model: 'kling_v4' | 'kling_v4_omni' | 'happywan') {
   });
   const helpers = [
     'supportsMultiplePicsartI2vImages', 'maxPicsartI2vImages', 'picsartI2vPublicSettings',
-    'picsartI2vAddPhotoKeyboard', 'handleKling4ReferenceVideo', 'handleKling4ReferencePhoto',
+    'picsartI2vAddPhotoKeyboard', 'picsartI2vRatioKeyboard', 'handleKling4ReferenceVideo', 'handleKling4ReferencePhoto',
     'submitPicsartI2vPrompt',
   ].map(fn).join('\n');
   const photoBranch = fragment("if (session.mode === 'picsart_i2v_wait_image')", "if (session.mode === 'oneover_wait_image')");
-  const callbackBranches = fragment("if (data === 'picsart_kling4_video_feature'", "if (data.startsWith('mode_pi2v_'))");
+  const callbackBranches = fragment("if (data.startsWith('picsart_ratio_') || data.startsWith('happywan_ratio_'))", "if (data.startsWith('mode_pi2v_'))");
   vm.runInContext(compile(helpers + `
     async function handleImageInput(ctx, fileUrl, fileId) {
       const userId = ctx.from.id, session = getSession(userId);
@@ -139,12 +142,23 @@ async function main() {
   await happywan.prompt();
   assert.equal(happywan.jobs.length, 1);
   assert.equal(happywan.jobs[0][5].imageUrls.length, 10, 'All references reach the generation job');
+  assert.equal(happywan.jobs[0][5].happyWanAspectRatio, '9:16');
 
-  const happywanTextOnly = harness('happywan');
+  const happywanTextOnly = harness('happywan', 'adaptive');
+  const happywanRatioKeyboard = happywanTextOnly.context.picsartI2vRatioKeyboard('happywan');
+  const happywanRatioButtons = happywanRatioKeyboard.reply_markup.inline_keyboard.flat().map((button: any) => button.callback_data);
+  assert.equal(JSON.stringify(happywanRatioButtons.slice(0, 7)), JSON.stringify([
+    'happywan_ratio_adaptive', 'happywan_ratio_21_9', 'happywan_ratio_16_9',
+    'happywan_ratio_9_16', 'happywan_ratio_4_3', 'happywan_ratio_1_1', 'happywan_ratio_3_4',
+  ]));
+  happywanTextOnly.set({ mode: 'picsart_i2v_wait_ratio' });
+  await happywanTextOnly.callback('happywan_ratio_adaptive');
+  assert.equal(happywanTextOnly.state().picsartI2vHappyWanAspectRatio, 'adaptive');
   await happywanTextOnly.callback('picsart_i2v_photos_done');
   assert.equal(happywanTextOnly.state().mode, 'picsart_i2v_wait_prompt', 'HappyWAN still supports text-only generation');
   await happywanTextOnly.prompt();
   assert.equal(happywanTextOnly.jobs[0][5].imageUrls.length, 0);
+  assert.equal(happywanTextOnly.jobs[0][5].happyWanAspectRatio, 'adaptive');
   const mp4 = execFileSync('ffmpeg', [
     '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=32x32:r=1', '-t', '31',
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1',

@@ -2195,6 +2195,7 @@ interface Session {
   // Picsart image-to-video wizard state
   picsartI2vModel?: picsart.PicsartI2vModelKey;
   picsartI2vRatio?: picsart.WanV3AspectRatio;
+  picsartI2vHappyWanAspectRatio?: picsart.HappyWanAspectRatio;
   picsartI2vDuration?: Kling4Duration;
   picsartI2vDisplayLabel?: string;
   picsartI2vImageUrl?: string;
@@ -3202,7 +3203,23 @@ function maxPicsartI2vImages(model?: picsart.PicsartI2vModelKey): number {
     : model === 'kling_v3' ? KLING_V3_PRO.maxImages : picsart.PICSART_I2V_MAX_IMAGES;
 }
 
-function picsartI2vRatioKeyboard() {
+function picsartI2vRatioKeyboard(model?: picsart.PicsartI2vModelKey) {
+  if (model === 'happywan') {
+    return Markup.inlineKeyboard([
+      [Markup.button.callback('🎛️ Otomatis (adaptive)', 'happywan_ratio_adaptive')],
+      [
+        Markup.button.callback('21:9', 'happywan_ratio_21_9'),
+        Markup.button.callback('16:9', 'happywan_ratio_16_9'),
+        Markup.button.callback('9:16', 'happywan_ratio_9_16'),
+      ],
+      [
+        Markup.button.callback('4:3', 'happywan_ratio_4_3'),
+        Markup.button.callback('1:1', 'happywan_ratio_1_1'),
+        Markup.button.callback('3:4', 'happywan_ratio_3_4'),
+      ],
+      [Markup.button.callback('« Kembali', 'back_main')],
+    ]);
+  }
   return Markup.inlineKeyboard([
     [
       Markup.button.callback('📱 9:16 (Portrait)', 'picsart_ratio_916'),
@@ -6673,10 +6690,19 @@ bot.on('callback_query', async (ctx) => {
     );
   }
 
-  if (data.startsWith('picsart_ratio_')) {
+  if (data.startsWith('picsart_ratio_') || data.startsWith('happywan_ratio_')) {
     const ratioMap: Record<string, picsart.WanV3AspectRatio> = {
       picsart_ratio_916: '9:16',
       picsart_ratio_169: '16:9',
+    };
+    const happyWanRatioMap: Record<string, picsart.HappyWanAspectRatio> = {
+      happywan_ratio_adaptive: 'adaptive',
+      happywan_ratio_21_9: '21:9',
+      happywan_ratio_16_9: '16:9',
+      happywan_ratio_4_3: '4:3',
+      happywan_ratio_1_1: '1:1',
+      happywan_ratio_3_4: '3:4',
+      happywan_ratio_9_16: '9:16',
     };
     const ratio = ratioMap[data];
     const session = getSession(userId);
@@ -6697,7 +6723,11 @@ bot.on('callback_query', async (ctx) => {
       'happywan',
       'pixverse_v6',
     ];
-    if (!ratio || session.mode !== 'picsart_i2v_wait_ratio' || !ratioModels.includes(session.picsartI2vModel ?? 'grok_imagine')) {
+    const happyWanAspectRatio = session.picsartI2vModel === 'happywan'
+      ? happyWanRatioMap[data] ?? ratio
+      : undefined;
+    const selectedRatio = session.picsartI2vModel === 'happywan' ? happyWanAspectRatio : ratio;
+    if (!selectedRatio || session.mode !== 'picsart_i2v_wait_ratio' || !ratioModels.includes(session.picsartI2vModel ?? 'grok_imagine')) {
       return ctx.reply('⚠️ Pilihan rasio sudah tidak aktif. Mulai lagi dari /menu.');
     }
     const model = session.picsartI2vModel as picsart.PicsartI2vModelKey;
@@ -6705,7 +6735,10 @@ bot.on('callback_query', async (ctx) => {
     const displayLabel = session.picsartI2vDisplayLabel ?? cfg.label;
     setSession(userId, {
       mode: model === 'kling_v4_t2v' || model === 'wan_v3' ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image',
-      picsartI2vRatio: ratio,
+      picsartI2vRatio: model === 'happywan'
+        ? (happyWanAspectRatio === '9:16' || happyWanAspectRatio === '16:9' ? happyWanAspectRatio : undefined)
+        : ratio,
+      picsartI2vHappyWanAspectRatio: model === 'happywan' ? happyWanAspectRatio : undefined,
       picsartI2vImageUrl: undefined,
       picsartI2vFrameMessageIds: undefined,
       picsartI2vVideoFileId: undefined, picsartI2vVideoMode: 'feature',
@@ -6715,7 +6748,7 @@ bot.on('callback_query', async (ctx) => {
     });
     return ctx.editMessageText(
       `🌀 *${displayLabel}*\n\n` +
-      `Parameter: *${ratio} · ${picsartI2vPublicSettings(model, cfg.settingsLabel, session.picsartI2vDuration)}*\n` +
+      `Parameter: *${selectedRatio} · ${picsartI2vPublicSettings(model, cfg.settingsLabel, session.picsartI2vDuration)}*\n` +
       `Harga: *${formatRupiah(await userModelPrice(session.dbUserId!, model, getPicsartI2vPrice(model, session.picsartI2vDuration)))}* per video\n\n` +
       (model === 'kling_v4_frames'
         ? '*Langkah 1:* Kirim *gambar awal (start frame)*, lalu *gambar akhir (end frame)*. Keduanya wajib. Kirim satu per satu, bukan album.'
@@ -6839,6 +6872,7 @@ bot.on('callback_query', async (ctx) => {
         picsartSeedanceImageFileIds: [],
         picsartI2vDuration: undefined,
         picsartI2vRatio: undefined,
+        picsartI2vHappyWanAspectRatio: undefined,
         picsartI2vDisplayLabel: model === 'wan_v3' ? 'Wan 3.0' : undefined,
         picsartI2vImageUrl: undefined,
         picsartI2vImageUrls: undefined,
@@ -6849,13 +6883,17 @@ bot.on('callback_query', async (ctx) => {
         `🌀 *${model === 'wan_v3' ? 'Wan 3.0' : cfg.label}*\n\n` +
         `${picsartI2vPublicSettings(model, cfg.settingsLabel)}\n\n` +
         (isSeedance2I2vModel(model) ? `${SEEDANCE2_AUDIO_HELP}\n${SEEDANCE_IMAGE_LABEL_HELP}\n\n` : '') +
-        (model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_regular' || model === 'kling_v4_frames' ? '*Langkah 1:* Pilih durasi video:' : '*Langkah 1:* Pilih rasio video:'),
+        (model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_regular' || model === 'kling_v4_frames'
+          ? '*Langkah 1:* Pilih durasi video:'
+          : model === 'happywan'
+            ? '*Langkah 1:* Rasio opsional — pilih otomatis atau rasio tetap:'
+            : '*Langkah 1:* Pilih rasio video:'),
         { parse_mode: 'Markdown', ...(model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_regular' || model === 'kling_v4_frames'
           ? Markup.inlineKeyboard([
             picsart.kling4DurationsForModel(model).map(duration => Markup.button.callback(`${duration} detik · ${formatRupiah(getPicsartI2vPrice(model, duration))}`, `picsart_duration_${duration}`)),
             [Markup.button.callback('« Kembali', 'back_main')],
           ])
-          : picsartI2vRatioKeyboard()) }
+          : picsartI2vRatioKeyboard(model)) }
       );
     }
     setSession(userId, {
@@ -8668,15 +8706,20 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
   }
   const cfg = picsart.PICSART_I2V_MODELS[model];
   const ratio = activeDraft.picsartI2vRatio;
+  const happyWanAspectRatio = activeDraft.picsartI2vHappyWanAspectRatio;
   const duration = activeDraft.picsartI2vDuration;
   const kling4 = ['kling_v4', 'kling_v4_t2v', 'kling_v4_omni', 'kling_v4_regular', 'kling_v4_frames'].includes(model);
   if (kling4 && model !== 'kling_v4_omni' && !picsart.kling4DurationsForModel(model).includes(duration as Kling4Duration)) {
     setSession(userId, { mode: 'idle' });
     return ctx.reply('⚠️ Durasi video belum dipilih. Mulai lagi dari /menu.');
   }
-  if ((kling4 || ['wan_v3', 'happywan', 'ltx_pro', 'ltx_fast', 'creatify_boreal'].includes(model)) && !ratio) {
+  if ((kling4 || ['wan_v3', 'ltx_pro', 'ltx_fast', 'creatify_boreal'].includes(model)) && !ratio) {
     setSession(userId, { mode: 'idle' });
     return ctx.reply('⚠️ Rasio video belum dipilih. Mulai lagi dari /menu.');
+  }
+  if (model === 'happywan' && !happyWanAspectRatio) {
+    setSession(userId, { mode: 'idle' });
+    return ctx.reply('⚠️ Pilihan rasio HappyWAN belum dipilih. Mulai lagi dari /menu.');
   }
   if (model === 'wan_v3') {
     try {
@@ -8696,7 +8739,7 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     mode: 'idle', picsartI2vImageUrl: undefined, picsartI2vImageUrls: undefined,
     seedanceAudioDraft: undefined,
     picsartSeedanceImageFileIds: undefined,
-    picsartI2vFrameMessageIds: undefined, picsartI2vRatio: undefined,
+    picsartI2vFrameMessageIds: undefined, picsartI2vRatio: undefined, picsartI2vHappyWanAspectRatio: undefined,
     picsartI2vVideoFileId: undefined, picsartI2vVideoMode: undefined,
     picsartI2vDraftId: undefined, picsartI2vPendingImages: 0,
     picsartI2vDuration: undefined, picsartI2vDisplayLabel: undefined, picsartI2vPriceKey: undefined,
@@ -8706,7 +8749,7 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     { parse_mode: 'Markdown' }
   );
   runPicsartI2v(ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, {
-    model, imageUrls, ratio, duration, displayLabel, priceKey, videoFileId, referType, audioRefs,
+    model, imageUrls, ratio, happyWanAspectRatio, duration, displayLabel, priceKey, videoFileId, referType, audioRefs,
     ...(imageFileIds.length ? { imageFileIds } : {}),
   }).catch(e => console.error(`[${userId}] ${publicLabel} error:`, e.message));
 }
@@ -12253,6 +12296,7 @@ async function runPicsartI2v(
     videoFileId?: string;
     referType?: 'feature' | 'base';
     ratio?: picsart.WanV3AspectRatio;
+    happyWanAspectRatio?: picsart.HappyWanAspectRatio;
     duration?: Kling4Duration;
     displayLabel?: string;
     priceKey?: 'picsart_wan_v3' | 'kling_21_pro';
@@ -12283,9 +12327,11 @@ async function runPicsartI2v(
   const nativeSettings = kling4Native
     ? cfg.settingsLabel.replace(/(?:10\/15|30) detik/, `${opts.duration ?? picsart.kling4DefaultDuration(opts.model)} detik`)
     : cfg.settingsLabel;
-  const settingsLabel = (seedance1080 || opts.model === 'ltx_pro' || opts.model === 'ltx_fast' || opts.model === 'creatify_boreal' || opts.model === 'wan_v3' || opts.model === 'pixverse_v6' || kling4Native) && opts.ratio
-    ? `${opts.ratio} · ${nativeSettings}`
-    : nativeSettings;
+  const settingsLabel = opts.model === 'happywan' && opts.happyWanAspectRatio
+    ? `${opts.happyWanAspectRatio === 'adaptive' ? 'rasio otomatis' : opts.happyWanAspectRatio} · ${nativeSettings}`
+    : (seedance1080 || opts.model === 'ltx_pro' || opts.model === 'ltx_fast' || opts.model === 'creatify_boreal' || opts.model === 'wan_v3' || opts.model === 'pixverse_v6' || kling4Native) && opts.ratio
+      ? `${opts.ratio} · ${nativeSettings}`
+      : nativeSettings;
   const PRICE = await userModelPrice(dbUserId, opts.model,
     kling4Native ? getPicsartI2vPrice(opts.model, opts.duration)
       : opts.priceKey ? MODEL_PRICES[opts.priceKey] : getPicsartI2vPrice(opts.model));
@@ -12373,6 +12419,7 @@ async function runPicsartI2v(
           audios,
           video, referType: opts.referType,
           ratio: opts.ratio,
+          happyWanAspectRatio: opts.happyWanAspectRatio,
           duration: opts.duration,
           onStatus: reportProviderStage,
           onPoll: reportPoll,

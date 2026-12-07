@@ -2504,6 +2504,8 @@ export type PicsartI2vModelKey =
   | 'pixverse_v6';
 
 export type WanV3AspectRatio = '9:16' | '16:9';
+export const HAPPYWAN_ASPECT_RATIOS = ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'] as const;
+export type HappyWanAspectRatio = typeof HAPPYWAN_ASPECT_RATIOS[number];
 export const PICSART_I2V_MAX_IMAGES = 5;
 export const HAPPYWAN_DURATION_SECONDS = 25;
 export const HAPPYWAN_RESOLUTION = '480P';
@@ -2732,7 +2734,7 @@ export function buildPicsartI2vParams(
   model: PicsartI2vModelKey,
   prompt: string,
   imageUrl: string,
-  options?: { ratio?: WanV3AspectRatio; outputName?: string; imageUrls?: string[]; audioUrls?: string[]; duration?: Kling4Duration; videoUrl?: string; referType?: 'feature' | 'base' }
+  options?: { ratio?: WanV3AspectRatio; happyWanAspectRatio?: HappyWanAspectRatio; outputName?: string; imageUrls?: string[]; audioUrls?: string[]; duration?: Kling4Duration; videoUrl?: string; referType?: 'feature' | 'base' }
 ): Record<string, unknown> {
   switch (model) {
     case 'kling_v4_regular':
@@ -2770,7 +2772,7 @@ export function buildPicsartI2vParams(
         taskType: 'auto',
         duration: HAPPYWAN_DURATION_SECONDS,
         resolution: HAPPYWAN_RESOLUTION,
-        aspectRatio: options?.ratio ?? '9:16',
+        aspectRatio: options?.happyWanAspectRatio ?? options?.ratio ?? 'adaptive',
         ...(options?.imageUrls?.length ? { imageUrls: options.imageUrls } : {}),
         generateAudio: true,
         outputFormat: 'mp4',
@@ -3197,7 +3199,7 @@ async function submitPicsartI2v(
   model: PicsartI2vModelKey,
   prompt: string,
   imageUrl: string,
-  options?: { ratio?: WanV3AspectRatio; outputName?: string; imageUrls?: string[]; audioUrls?: string[]; duration?: Kling4Duration; videoUrl?: string; referType?: 'feature' | 'base' }
+  options?: { ratio?: WanV3AspectRatio; happyWanAspectRatio?: HappyWanAspectRatio; outputName?: string; imageUrls?: string[]; audioUrls?: string[]; duration?: Kling4Duration; videoUrl?: string; referType?: 'feature' | 'base' }
 ): Promise<string> {
   const cfg = PICSART_I2V_MODELS[model];
   const access = await getAccessToken(credId);
@@ -3721,6 +3723,7 @@ export async function generatePicsartI2v(input: {
   imageName?: string;
   imageMime?: string;
   ratio?: WanV3AspectRatio;
+  happyWanAspectRatio?: HappyWanAspectRatio;
   duration?: Kling4Duration;
   onStatus?: (stage: 'upload' | 'submit' | 'poll' | 'export') => void;
   onPoll?: (elapsedSec: number) => void;
@@ -3825,18 +3828,19 @@ export async function generatePicsartI2v(input: {
     }
     if (input.model === 'happywan') {
       await quoteHappyWanCredits(credId, buildPicsartI2vParams(input.model, input.prompt, '', {
-        ratio: input.ratio ?? '9:16',
+        ratio: input.ratio,
+        happyWanAspectRatio: input.happyWanAspectRatio,
         imageUrls,
       }));
     }
-    console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=submit images=${imageUrls.length} ratio=${input.ratio ?? '9:16'}`);
+    console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=submit images=${imageUrls.length} ratio=${input.model === 'happywan' ? input.happyWanAspectRatio ?? input.ratio ?? 'adaptive' : input.ratio ?? '9:16'}`);
     input.onStatus?.('submit');
     const id = await submitPicsartI2v(
       credId,
       input.model,
       input.prompt,
       imageUrls[0] ?? '',
-      { ratio: input.ratio, imageUrls, audioUrls, duration: input.duration, videoUrl, referType: input.referType }
+      { ratio: input.ratio, happyWanAspectRatio: input.happyWanAspectRatio, imageUrls, audioUrls, duration: input.duration, videoUrl, referType: input.referType }
     );
     console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=submit-accepted job=${id}`);
     input.onStatus?.('poll');

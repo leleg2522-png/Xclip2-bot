@@ -20,6 +20,7 @@ import {
   HAPPYWAN_RESOLUTION,
   HAPPYWAN_MAX_PROMPT_CHARS,
   HAPPYWAN_MAX_IMAGES,
+  HAPPYWAN_ASPECT_RATIOS,
   SEEDANCE_2_MINI_EDIT_DURATION_SECONDS,
   SEEDANCE_2_MINI_EDIT_MAX_IMAGES,
   SEEDANCE_2_MINI_EDIT_MODEL,
@@ -156,6 +157,18 @@ assert.equal(HAPPYWAN_DURATION_SECONDS, 25);
 assert.equal(HAPPYWAN_RESOLUTION, '480P');
 assert.equal(HAPPYWAN_MAX_PROMPT_CHARS, 20_000);
 assert.equal(HAPPYWAN_MAX_IMAGES, 10);
+assert.deepEqual(HAPPYWAN_ASPECT_RATIOS, ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16']);
+assert.equal(
+  (buildPicsartI2vParams('happywan', prompt, '') as { aspectRatio: string }).aspectRatio,
+  'adaptive',
+  'HappyWAN defaults to provider-controlled aspect ratio'
+);
+for (const aspectRatio of HAPPYWAN_ASPECT_RATIOS) {
+  assert.equal(
+    (buildPicsartI2vParams('happywan', prompt, '', { happyWanAspectRatio: aspectRatio }) as { aspectRatio: string }).aspectRatio,
+    aspectRatio
+  );
+}
 assert.deepEqual(buildPicsartI2vParams('happywan', prompt, '', { ratio: '16:9' }), {
   prompt,
   taskType: 'auto',
@@ -892,6 +905,8 @@ assert.doesNotMatch(multipleI2vImagesHelper, /wan_v3/, 'regular Wan 3.0 is text-
 assert.match(multipleI2vImagesHelper, /happywan/);
 assert.match(botSource, /model === 'happywan' \? picsart\.HAPPYWAN_MAX_IMAGES/);
 assert.match(botSource, /imageUrls\.length > picsart\.HAPPYWAN_MAX_IMAGES/);
+assert.match(botSource, /happywan_ratio_adaptive/);
+assert.match(botSource, /happywan_ratio_21_9/);
 assert.match(botSource, /picsart_i2v_add_photo/);
 assert.match(botSource, /PICSART_I2V_MAX_IMAGES/);
 assert.match(botSource, /mode_oneover_seedance25[\s\S]*oneover_wait_image/);
