@@ -17,3 +17,11 @@ For the video function routes, successful browser polling and a safe balance che
 **Why:** The stored user bearer token expired in roughly one hour. The endpoint continued to return the same account balance when called with `apikey` alone, and HAR polling likewise had no cookie or `Authorization` header.
 
 **How to apply:** Keep provider-account identity only for pool bookkeeping; authenticate video submit/poll requests with the pool account's stable `apikey` plus browser-context headers.
+
+## Current public REST API
+
+OneOver's public developer API uses `https://api.oneover.com/functions/v1/api-v1-video` for submit and GET polling with `request_id`. It requires a Bearer `oo_live_` key with the `video` scope and an `Idempotency-Key` on POSTs. Submit returns `request_id` and `credits_estimate`; polling returns `status`, `video_url`, and `credits_charged`. This is a distinct contract from the legacy Supabase `video-generate` / `video-poll` routes above.
+
+**Why:** OneOver's current developer docs publish the public REST API separately from the legacy app functions used by the bot. Replacing only the base URL would mismatch authentication, submit identifiers, and response fields.
+
+**How to apply:** Treat any move to the public API as a deliberate adapter migration. Map Bearer auth and idempotency, persist `request_id`, handle `processing` / `complete` / `failed`, and preserve the legacy timeout safeguards for already accepted jobs.
