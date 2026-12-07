@@ -3188,6 +3188,7 @@ function picsartI2vPublicSettings(model: picsart.PicsartI2vModelKey, settings: s
 
 function supportsMultiplePicsartI2vImages(model?: picsart.PicsartI2vModelKey): boolean {
   return model === 'kling_v3'
+    || model === 'happywan'
     || model === 'seedance_2_mini'
     || model === 'seedance_2_fast'
     || model === 'seedance_2'
@@ -3196,7 +3197,8 @@ function supportsMultiplePicsartI2vImages(model?: picsart.PicsartI2vModelKey): b
 }
 
 function maxPicsartI2vImages(model?: picsart.PicsartI2vModelKey): number {
-  return model === 'kling_v4' || model === 'kling_v4_omni' ? 8
+  return model === 'happywan' ? picsart.HAPPYWAN_MAX_IMAGES
+    : model === 'kling_v4' || model === 'kling_v4_omni' ? 8
     : model === 'kling_v3' ? KLING_V3_PRO.maxImages : picsart.PICSART_I2V_MAX_IMAGES;
 }
 
@@ -6702,7 +6704,7 @@ bot.on('callback_query', async (ctx) => {
     const cfg = picsart.PICSART_I2V_MODELS[model];
     const displayLabel = session.picsartI2vDisplayLabel ?? cfg.label;
     setSession(userId, {
-      mode: model === 'kling_v4_t2v' || model === 'wan_v3' || model === 'happywan' ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image',
+      mode: model === 'kling_v4_t2v' || model === 'wan_v3' ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image',
       picsartI2vRatio: ratio,
       picsartI2vImageUrl: undefined,
       picsartI2vFrameMessageIds: undefined,
@@ -6726,11 +6728,11 @@ bot.on('callback_query', async (ctx) => {
         : model === 'wan_v3'
         ? `*Langkah terakhir:* Kirim *prompt teks atau file .txt UTF-8* (maksimal ${ONEOVER_WAN3_PROMPT_LIMIT.toLocaleString('id-ID')} karakter) untuk video 30 detik. Wan 3.0 hanya mendukung text-to-video, tanpa foto/video referensi. Hasil 480p akan di-upscale ke 1080p.`
         : model === 'happywan'
-        ? `*Langkah terakhir:* Kirim *prompt teks atau file .txt UTF-8* (maksimal ${picsart.HAPPYWAN_MAX_PROMPT_CHARS.toLocaleString('id-ID')} karakter). HappyWAN T2V menghasilkan 25 detik, 480p native dengan audio; mode ini tidak menerima foto atau video.`
+        ? `*Langkah 1:* Kirim 1–${picsart.HAPPYWAN_MAX_IMAGES} gambar referensi, lalu tekan *Lanjut ke Prompt*. Kamu juga bisa lanjut tanpa gambar untuk T2V.`
         : supportsMultiplePicsartI2vImages(model)
         ? `*Langkah 1:* Kirim *1–${picsart.PICSART_I2V_MAX_IMAGES} foto acuan* untuk video kamu.`
         : '*Langkah 1:* Kirim *foto acuan* untuk video kamu.'),
-      { parse_mode: 'Markdown', ...((model === 'kling_v4' || model === 'kling_v4_omni') ? picsartI2vAddPhotoKeyboard(0, model) : {}) }
+      { parse_mode: 'Markdown', ...((model === 'kling_v4' || model === 'kling_v4_omni' || model === 'happywan') ? picsartI2vAddPhotoKeyboard(0, model) : {}) }
     );
   }
 
@@ -6741,7 +6743,7 @@ bot.on('callback_query', async (ctx) => {
         session.mode !== 'picsart_i2v_wait_image'
         || !session.picsartI2vModel
         || !supportsMultiplePicsartI2vImages(session.picsartI2vModel)
-        || imageCount < 1
+        || (imageCount < 1 && session.picsartI2vModel !== 'happywan')
         || imageCount >= maxPicsartI2vImages(session.picsartI2vModel)
       ) {
       return ctx.answerCbQuery('Sesi sudah berubah, ulangi dari /menu.').catch(() => {});
@@ -6787,16 +6789,20 @@ bot.on('callback_query', async (ctx) => {
         !['picsart_i2v_wait_image', 'picsart_i2v_wait_prompt'].includes(session.mode)
         || !session.picsartI2vModel
         || !supportsMultiplePicsartI2vImages(session.picsartI2vModel)
-        || (imageCount < 1 && !(['kling_v4', 'kling_v4_omni'].includes(session.picsartI2vModel) && session.picsartI2vVideoFileId))
+        || (imageCount < 1
+          && session.picsartI2vModel !== 'happywan'
+          && !(['kling_v4', 'kling_v4_omni'].includes(session.picsartI2vModel) && session.picsartI2vVideoFileId))
       ) {
       return ctx.reply('Kirim minimal 1 foto atau video referensi yang didukung pada sesi yang aktif.');
     }
       const model = session.picsartI2vModel;
       const label = session.picsartI2vDisplayLabel ?? picsart.PICSART_I2V_MODELS[model].label;
     setSession(userId, { mode: 'picsart_i2v_wait_prompt' });
-    const promptMessage = `🌀 *${label}*\n\n✅ ${imageCount} foto acuan${session.picsartI2vVideoFileId ? ' + 1 video referensi' : ''} diterima.\n` +
+    const promptMessage = `🌀 *${label}*\n\n${imageCount > 0
+      ? `✅ ${imageCount} foto acuan diterima.\n`
+      : model === 'happywan' ? '✅ Mode text-to-video tanpa gambar dipilih.\n' : ''}` +
       (isSeedance2I2vModel(model) ? `${seedanceImageLabels(imageCount)}\n${SEEDANCE_IMAGE_LABEL_HELP}\n` : '') +
-      `\n*Langkah terakhir:* Kirim *prompt teks* untuk video kamu (deskripsi adegan).`;
+      `\n*Langkah terakhir:* Kirim *prompt teks${model === 'happywan' ? ' atau file .txt UTF-8' : ''}* untuk video kamu (deskripsi adegan).`;
     return ctx.editMessageText(promptMessage, { parse_mode: 'Markdown' })
       .catch(() => ctx.reply(promptMessage, { parse_mode: 'Markdown' }));
   }
@@ -7912,7 +7918,7 @@ function picsartI2vAddPhotoKeyboard(count: number, model?: picsart.PicsartI2vMod
   }
   return Markup.inlineKeyboard([
     ...(model && isSeedance2I2vModel(model) ? [[Markup.button.callback('Tambah audio (opsional)', 'seedance_reference_audio')]] : []),
-    [Markup.button.callback(model === 'kling_v3' ? '➕ Tambah Frame Akhir' : `➕ Tambah Foto (${count}/${picsart.PICSART_I2V_MAX_IMAGES})`, 'picsart_i2v_add_photo')],
+    [Markup.button.callback(model === 'kling_v3' ? '➕ Tambah Frame Akhir' : `➕ Tambah Foto (${count}/${maxPicsartI2vImages(model)})`, 'picsart_i2v_add_photo')],
     [Markup.button.callback('✅ Lanjut ke Prompt', 'picsart_i2v_photos_done')],
   ]);
 }
@@ -8634,7 +8640,7 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     }
     else if (!prompt) throw Error('Prompt tidak boleh kosong. Kirim deskripsi adegan untuk video kamu.');
   } catch (error: any) { return ctx.reply(error.message); }
-  const imageUrls = model === 'wan_v3' || model === 'happywan' ? [] : activeDraft.picsartI2vImageUrls?.length
+  const imageUrls = model === 'wan_v3' ? [] : activeDraft.picsartI2vImageUrls?.length
     ? activeDraft.picsartI2vImageUrls
     : activeDraft.picsartI2vImageUrl ? [activeDraft.picsartI2vImageUrl] : [];
   const imageFileIds = model && isSeedance2I2vModel(model) ? [...(activeDraft.picsartSeedanceImageFileIds ?? [])] : [];
@@ -8648,6 +8654,7 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
   if (!activeDraft.dbUserId || !model || !isPicsartI2vModelKey(model)
     || (model !== 'kling_v4_t2v' && model !== 'wan_v3' && model !== 'happywan'
       && imageUrls.length === 0 && imageFileIds.length === 0 && !videoFileId)
+    || (model === 'happywan' && imageUrls.length > picsart.HAPPYWAN_MAX_IMAGES)
     || (model === 'kling_v4_t2v' && imageUrls.length > 0)
     || (model === 'kling_v4_regular' && imageUrls.length !== 1)
     || (model === 'kling_v4_frames' && imageUrls.length !== 2)) {
@@ -8667,7 +8674,7 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     setSession(userId, { mode: 'idle' });
     return ctx.reply('⚠️ Durasi video belum dipilih. Mulai lagi dari /menu.');
   }
-  if ((kling4 || ['wan_v3', 'ltx_pro', 'ltx_fast', 'creatify_boreal'].includes(model)) && !ratio) {
+  if ((kling4 || ['wan_v3', 'happywan', 'ltx_pro', 'ltx_fast', 'creatify_boreal'].includes(model)) && !ratio) {
     setSession(userId, { mode: 'idle' });
     return ctx.reply('⚠️ Rasio video belum dipilih. Mulai lagi dari /menu.');
   }
@@ -8802,7 +8809,7 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string) {
   const session = getSession(userId);
 
   if (session.mode === 'picsart_i2v_wait_prompt' && session.picsartI2vModel === 'happywan') {
-    return ctx.reply('HappyWAN T2V hanya menerima prompt teks atau file .txt UTF-8. Mode ini tidak menerima foto atau video.');
+    return ctx.reply('Langkah gambar HappyWAN sudah selesai. Kirim prompt teks atau file .txt; mulai lagi dari /menu jika ingin mengganti gambar.');
   }
 
   if (session.mode === 'lipsync_wait_media') {
@@ -9070,6 +9077,7 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string) {
       || model === 'seedance_2_fast'
       || model === 'seedance_2'
       || model === 'wan_v3'
+      || model === 'happywan'
       || model === 'pixverse_v6'
       || model === 'kling_v4'
       || model === 'kling_v4_omni'
@@ -11029,7 +11037,7 @@ bot.on('document', async (ctx) => {
   const doc = ctx.message.document;
   if (session.mode === 'picsart_i2v_wait_prompt' && session.picsartI2vModel === 'happywan') {
     if (/\.txt$/i.test(doc.file_name ?? '')) return handleHappyWanTxt(ctx);
-    return ctx.reply('HappyWAN T2V hanya menerima prompt teks atau file .txt UTF-8. Mode ini tidak menerima foto atau video.');
+    return ctx.reply('Langkah gambar HappyWAN sudah selesai. Kirim prompt teks atau file .txt; mulai lagi dari /menu jika ingin mengganti gambar.');
   }
   const wanPromptSession = ['picsart_i2v_wait_image', 'picsart_i2v_wait_prompt'].includes(session.mode)
     && session.picsartI2vModel === 'wan_v3';
@@ -12294,7 +12302,7 @@ async function runPicsartI2v(
     stage = 'download';
     const maxImages = opts.model === 'kling_v4_frames' ? 2
       : opts.model === 'kling_v4' || opts.model === 'kling_v4_omni' ? 8
-      : supportsMultiplePicsartI2vImages(opts.model) ? picsart.PICSART_I2V_MAX_IMAGES : 1;
+      : supportsMultiplePicsartI2vImages(opts.model) ? maxPicsartI2vImages(opts.model) : 1;
     if ((opts.model === 'kling_v4' || opts.model === 'kling_v4_omni') && opts.imageUrls.length > maxImages) throw Error('PICSART_KLING4_TOO_MANY_IMAGES');
     if (opts.imageFileIds?.length && (!seedance1080 || opts.imageFileIds.length > maxImages
       || new Set(opts.imageFileIds).size !== opts.imageFileIds.length)) throw Error('SEEDANCE_INVALID_IMAGE_REFERENCES');

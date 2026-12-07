@@ -19,6 +19,7 @@ import {
   HAPPYWAN_DURATION_SECONDS,
   HAPPYWAN_RESOLUTION,
   HAPPYWAN_MAX_PROMPT_CHARS,
+  HAPPYWAN_MAX_IMAGES,
   SEEDANCE_2_MINI_EDIT_DURATION_SECONDS,
   SEEDANCE_2_MINI_EDIT_MAX_IMAGES,
   SEEDANCE_2_MINI_EDIT_MODEL,
@@ -154,12 +155,29 @@ assert.equal(PICSART_I2V_MODELS.happywan.pool, null);
 assert.equal(HAPPYWAN_DURATION_SECONDS, 25);
 assert.equal(HAPPYWAN_RESOLUTION, '480P');
 assert.equal(HAPPYWAN_MAX_PROMPT_CHARS, 20_000);
+assert.equal(HAPPYWAN_MAX_IMAGES, 10);
 assert.deepEqual(buildPicsartI2vParams('happywan', prompt, '', { ratio: '16:9' }), {
   prompt,
   taskType: 'auto',
   duration: 25,
   resolution: '480P',
   aspectRatio: '16:9',
+  generateAudio: true,
+  outputFormat: 'mp4',
+  watermark: false,
+});
+const happywanReferences = Array.from({ length: HAPPYWAN_MAX_IMAGES }, (_, index) =>
+  `https://cdn.example.test/happywan-${index + 1}.jpg`);
+assert.deepEqual(buildPicsartI2vParams('happywan', prompt, '', {
+  ratio: '9:16',
+  imageUrls: happywanReferences,
+}), {
+  prompt,
+  taskType: 'auto',
+  duration: 25,
+  resolution: '480P',
+  aspectRatio: '9:16',
+  imageUrls: happywanReferences,
   generateAudio: true,
   outputFormat: 'mp4',
   watermark: false,
@@ -871,6 +889,9 @@ const multipleI2vImagesHelper = botSource.match(
   /function supportsMultiplePicsartI2vImages\(model\?: picsart\.PicsartI2vModelKey\): boolean \{([\s\S]*?)\n\}/
 )?.[1] ?? '';
 assert.doesNotMatch(multipleI2vImagesHelper, /wan_v3/, 'regular Wan 3.0 is text-to-video only');
+assert.match(multipleI2vImagesHelper, /happywan/);
+assert.match(botSource, /model === 'happywan' \? picsart\.HAPPYWAN_MAX_IMAGES/);
+assert.match(botSource, /imageUrls\.length > picsart\.HAPPYWAN_MAX_IMAGES/);
 assert.match(botSource, /picsart_i2v_add_photo/);
 assert.match(botSource, /PICSART_I2V_MAX_IMAGES/);
 assert.match(botSource, /mode_oneover_seedance25[\s\S]*oneover_wait_image/);

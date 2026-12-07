@@ -22,7 +22,7 @@ function fragment(start: string, end: string) {
   assert.ok(a >= 0 && b > a); return source.slice(a, b);
 }
 
-function harness(model: 'kling_v4' | 'kling_v4_omni') {
+function harness(model: 'kling_v4' | 'kling_v4_omni' | 'happywan') {
   let state: any = { mode: 'picsart_i2v_wait_image', dbUserId: 77,
     picsartI2vModel: model, picsartI2vImageUrls: [], picsartI2vDraftId: 'draft',
     picsartI2vVideoMode: 'feature', picsartI2vDuration: 15, picsartI2vRatio: '9:16' };
@@ -130,6 +130,21 @@ async function main() {
     resume(); await pending;
     assert.equal(cancelled.state().picsartI2vImageUrls.length, 0, 'Ignore stale asynchronous uploads');
   }
+  const happywan = harness('happywan');
+  for (let index = 1; index <= 10; index++) await happywan.photo(`happywan-image-${index}`);
+  assert.equal(happywan.state().picsartI2vImageUrls.length, 10);
+  assert.equal(happywan.state().mode, 'picsart_i2v_wait_prompt', 'Prompt step opens at the ten-image limit');
+  await happywan.photo('happywan-image-11');
+  assert.equal(happywan.state().picsartI2vImageUrls.length, 10, 'The eleventh image is not accepted');
+  await happywan.prompt();
+  assert.equal(happywan.jobs.length, 1);
+  assert.equal(happywan.jobs[0][5].imageUrls.length, 10, 'All references reach the generation job');
+
+  const happywanTextOnly = harness('happywan');
+  await happywanTextOnly.callback('picsart_i2v_photos_done');
+  assert.equal(happywanTextOnly.state().mode, 'picsart_i2v_wait_prompt', 'HappyWAN still supports text-only generation');
+  await happywanTextOnly.prompt();
+  assert.equal(happywanTextOnly.jobs[0][5].imageUrls.length, 0);
   const mp4 = execFileSync('ffmpeg', [
     '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=32x32:r=1', '-t', '31',
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1',
@@ -138,6 +153,6 @@ async function main() {
   for (const bytes of [Buffer.alloc(0), Buffer.from('<html>not video</html>'), Buffer.alloc(KLING4_REFERENCE_VIDEO_MAX_BYTES + 1)]) {
     await assert.rejects(validateKling4ReferenceVideo(bytes));
   }
-  console.log('PASS Kling 4 refs: real photo/video/document routes, 8 images + 1 video, video-only, modes, pending/cancel guards, single claim, actual MP4 validation.');
+  console.log('PASS Picsart refs: Kling 4 photo/video routes and HappyWAN 10-image limit, text-only, prompt handoff, pending/cancel guards, MP4 validation.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

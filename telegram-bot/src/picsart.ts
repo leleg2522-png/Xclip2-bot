@@ -2508,6 +2508,7 @@ export const PICSART_I2V_MAX_IMAGES = 5;
 export const HAPPYWAN_DURATION_SECONDS = 25;
 export const HAPPYWAN_RESOLUTION = '480P';
 export const HAPPYWAN_MAX_PROMPT_CHARS = 20_000;
+export const HAPPYWAN_MAX_IMAGES = 10;
 
 // Seedance 2 Mini Video Edit is intentionally separate from the existing
 // Seedance 2 image-to-video models. Its native job accepts a reference video
@@ -2770,6 +2771,7 @@ export function buildPicsartI2vParams(
         duration: HAPPYWAN_DURATION_SECONDS,
         resolution: HAPPYWAN_RESOLUTION,
         aspectRatio: options?.ratio ?? '9:16',
+        ...(options?.imageUrls?.length ? { imageUrls: options.imageUrls } : {}),
         generateAudio: true,
         outputFormat: 'mp4',
         watermark: false,
@@ -3743,7 +3745,7 @@ export async function generatePicsartI2v(input: {
   const accountPolicy = picsartI2vAccountPolicy(input.model, input.duration);
   return runWithAccount(input.userId, accountPolicy.pool, async (credId) => {
     const isKling4 = input.model === 'kling_v4' || input.model === 'kling_v4_t2v' || input.model === 'kling_v4_omni' || regularKling4;
-    const textOnly = input.model === 'kling_v4_t2v' || input.model === 'happywan';
+    const textOnly = input.model === 'kling_v4_t2v';
     const inputImages = input.images?.length
       ? input.images
       : input.imageBuffer
@@ -3753,19 +3755,25 @@ export async function generatePicsartI2v(input: {
       throw Error('PICSART_KLING4_INVALID_FRAME_COUNT');
     }
     if (referenceKling4 && inputImages.length > KLING4_MAX_REFERENCE_IMAGES) throw Error('PICSART_KLING4_TOO_MANY_IMAGES');
-    const imagesToUpload = regularKling4 || referenceKling4 ? inputImages : (
-      input.model === 'seedance_2_mini'
+    const maxImages = input.model === 'happywan' ? HAPPYWAN_MAX_IMAGES : PICSART_I2V_MAX_IMAGES;
+    const multiImageModel = input.model === 'happywan'
+      || input.model === 'seedance_2_mini'
       || input.model === 'seedance_2_fast'
       || input.model === 'seedance_2'
       || input.model === 'wan_v3'
-      || input.model === 'kling_v4'
-    )
-      ? inputImages.slice(0, PICSART_I2V_MAX_IMAGES)
+      || input.model === 'kling_v4';
+    if (input.model === 'happywan' && inputImages.length > HAPPYWAN_MAX_IMAGES) {
+      throw new Error('PICSART_HAPPYWAN_TOO_MANY_IMAGES');
+    }
+    const imagesToUpload = regularKling4 || referenceKling4 ? inputImages : multiImageModel
+      ? inputImages.slice(0, maxImages)
       : inputImages.slice(0, 1);
     if (textOnly && imagesToUpload.length > 0) {
-      throw new Error(input.model === 'happywan' ? 'PICSART_HAPPYWAN_UNEXPECTED_IMAGE' : 'PICSART_KLING4_UNEXPECTED_IMAGE');
+      throw new Error('PICSART_KLING4_UNEXPECTED_IMAGE');
     }
-    if (!textOnly && imagesToUpload.length === 0 && !input.video) throw new Error('PICSART_NO_REFERENCE_IMAGE');
+    if (!textOnly && input.model !== 'happywan' && imagesToUpload.length === 0 && !input.video) {
+      throw new Error('PICSART_NO_REFERENCE_IMAGE');
+    }
 
     const imageUrls: string[] = [];
     for (const [index, image] of imagesToUpload.entries()) {
@@ -3784,7 +3792,7 @@ export async function generatePicsartI2v(input: {
           ? 'pixverse-reference.jpg'
           : (image.name || `reference-${index + 1}.jpg`),
         input.model === 'pixverse_v6' ? 'image/jpeg' : (image.mime || 'image/jpeg'),
-        { gateway: input.model === 'ltx_pro' || input.model === 'ltx_fast' || input.model === 'creatify_boreal' || isKling4 }
+        { gateway: input.model === 'ltx_pro' || input.model === 'ltx_fast' || input.model === 'creatify_boreal' || input.model === 'happywan' || isKling4 }
       );
       imageUrls.push(imageUrl);
       console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=upload-complete image=${index + 1}/${imagesToUpload.length}`);
@@ -3816,8 +3824,10 @@ export async function generatePicsartI2v(input: {
       if (credits < required) throw Error(ERR_INSUFFICIENT_CREDITS);
     }
     if (input.model === 'happywan') {
-      const params = buildPicsartI2vParams(input.model, input.prompt, '', { ratio: input.ratio ?? '9:16' });
-      await quoteHappyWanCredits(credId, params);
+      await quoteHappyWanCredits(credId, buildPicsartI2vParams(input.model, input.prompt, '', {
+        ratio: input.ratio ?? '9:16',
+        imageUrls,
+      }));
     }
     console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=submit images=${imageUrls.length} ratio=${input.ratio ?? '9:16'}`);
     input.onStatus?.('submit');
