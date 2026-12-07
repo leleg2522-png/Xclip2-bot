@@ -16,6 +16,9 @@ import {
   VEO_31_LITE_RESOLUTION,
   PICSART_I2V_MAX_IMAGES,
   PICSART_I2V_MODELS,
+  HAPPYWAN_DURATION_SECONDS,
+  HAPPYWAN_RESOLUTION,
+  HAPPYWAN_MAX_PROMPT_CHARS,
   SEEDANCE_2_MINI_EDIT_DURATION_SECONDS,
   SEEDANCE_2_MINI_EDIT_MAX_IMAGES,
   SEEDANCE_2_MINI_EDIT_MODEL,
@@ -146,6 +149,21 @@ assert.equal(PICSART_I2V_MODELS.seedance_2_fast.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.seedance_2.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.wan_v2.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.wan_v3.pool, 'p500');
+assert.equal(PICSART_I2V_MODELS.happywan.workflowPath, 'happywan/v1/video');
+assert.equal(PICSART_I2V_MODELS.happywan.pool, null);
+assert.equal(HAPPYWAN_DURATION_SECONDS, 25);
+assert.equal(HAPPYWAN_RESOLUTION, '480P');
+assert.equal(HAPPYWAN_MAX_PROMPT_CHARS, 20_000);
+assert.deepEqual(buildPicsartI2vParams('happywan', prompt, '', { ratio: '16:9' }), {
+  prompt,
+  taskType: 'auto',
+  duration: 25,
+  resolution: '480P',
+  aspectRatio: '16:9',
+  generateAudio: true,
+  outputFormat: 'mp4',
+  watermark: false,
+});
 assert.equal(shouldExportPicsartI2v('grok_imagine'), false);
 assert.equal(SEEDANCE_2_MINI_EDIT_MODEL, 'seedance_2_0_mini');
 assert.equal(SEEDANCE_2_MINI_EDIT_DURATION_SECONDS, 15);
@@ -199,6 +217,7 @@ const expectedModels = [
   'kling_omni',
   'wan_v2',
   'wan_v3',
+  'happywan',
   'pixverse_v6',
 ] as const;
 
@@ -364,6 +383,9 @@ assert.match(botSource, /picsart_ltx_fast:\s*3000/);
 assert.match(botSource, /model === 'ltx_fast'\) return MODEL_PRICES\.picsart_ltx_fast/);
 assert.match(botSource, /model === 'ltx_pro'[\s\S]*mode: 'picsart_i2v_wait_ratio'/);
 assert.match(botSource, /'ltx_pro',\s*'ltx_fast',\s*'creatify_boreal'/);
+assert.match(botSource, /HappyWAN T2V/);
+assert.match(botSource, /mode_pi2v_happywan/);
+assert.match(botSource, /handleHappyWanTxt/);
 assert.match(botSource, /opts\.model === 'ltx_pro' \|\| opts\.model === 'ltx_fast' \|\| opts\.model === 'creatify_boreal'/);
 assert.match(botSource, /picsart_creatify_boreal:\s*2500/);
 assert.match(botSource, /model === 'creatify_boreal'\) return MODEL_PRICES\.picsart_creatify_boreal/);

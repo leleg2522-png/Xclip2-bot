@@ -49,6 +49,7 @@ export function videoFamilyForCallback(data: string): VideoFamilyId | undefined 
   if (['mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast'].includes(data)) return 'ltx';
   const singleModels: Record<string, VideoFamilyId> = {
     mode_pi2v_grok_imagine: 'grok', mode_pi2v_pixverse_v6: 'pixverse',
+    mode_pi2v_happywan: 'wan',
     mode_rw: 'runway', mode_sora: 'sora', mode_har_heygen: 'heygen',
     mode_pi2v_creatify_boreal: 'creatify',
   };

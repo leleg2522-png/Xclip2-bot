@@ -2500,10 +2500,14 @@ export type PicsartI2vModelKey =
   | 'kling_omni'
   | 'wan_v2'
   | 'wan_v3'
+  | 'happywan'
   | 'pixverse_v6';
 
 export type WanV3AspectRatio = '9:16' | '16:9';
 export const PICSART_I2V_MAX_IMAGES = 5;
+export const HAPPYWAN_DURATION_SECONDS = 25;
+export const HAPPYWAN_RESOLUTION = '480P';
+export const HAPPYWAN_MAX_PROMPT_CHARS = 20_000;
 
 // Seedance 2 Mini Video Edit is intentionally separate from the existing
 // Seedance 2 image-to-video models. Its native job accepts a reference video
@@ -2700,6 +2704,13 @@ export const PICSART_I2V_MODELS: Record<PicsartI2vModelKey, PicsartI2vModelConfi
     pool: 'p500',
     pollAttempts: 240,
   },
+  happywan: {
+    label: 'HappyWAN',
+    settingsLabel: '25 detik · 480p native · audio',
+    workflowPath: 'happywan/v1/video',
+    pool: null,
+    pollAttempts: 240,
+  },
   pixverse_v6: {
     label: 'PixVerse v6',
     settingsLabel: '15 detik · 720p native · audio',
@@ -2752,6 +2763,17 @@ export function buildPicsartI2vParams(
         duration: options?.duration,
         outputName: options?.outputName,
       });
+    case 'happywan':
+      return {
+        prompt: prompt.trim(),
+        taskType: 'auto',
+        duration: HAPPYWAN_DURATION_SECONDS,
+        resolution: HAPPYWAN_RESOLUTION,
+        aspectRatio: options?.ratio ?? '9:16',
+        generateAudio: true,
+        outputFormat: 'mp4',
+        watermark: false,
+      };
     case 'ltx_fast':
       return {
         prompt,
@@ -3178,7 +3200,7 @@ async function submitPicsartI2v(
   const cfg = PICSART_I2V_MODELS[model];
   const access = await getAccessToken(credId);
   const isKling4 = model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_omni' || model === 'kling_v4_regular' || model === 'kling_v4_frames';
-  const usesGateway = model === 'ltx_pro' || model === 'ltx_fast' || model === 'creatify_boreal' || model === 'pixverse_v6' || model === 'wan_v3' || model === 'kling_omni' || isKling4;
+  const usesGateway = model === 'ltx_pro' || model === 'ltx_fast' || model === 'creatify_boreal' || model === 'pixverse_v6' || model === 'wan_v3' || model === 'happywan' || model === 'kling_omni' || isKling4;
   const outputNamePrefix = model === 'ltx_fast'
     ? 'ltx-2-5-fast-ai-playground'
     : model === 'ltx_pro'
@@ -3187,6 +3209,8 @@ async function submitPicsartI2v(
     ? 'creatify-boreal-ai-playground'
     : model === 'wan_v3'
     ? 'storyboard-creation-wan-3-0-ai-playground'
+    : model === 'happywan'
+    ? 'happywan-ai-playground'
     : model === 'kling_v4_omni'
     ? 'kling-4-omni-ai-playground'
     : model === 'kling_v4' || model === 'kling_v4_t2v'
@@ -3255,6 +3279,32 @@ export async function quoteKling4Regular(
   if (!ok2xx(result.status) || typeof required !== 'number' || !Number.isFinite(required) || required <= 0) {
     throw Error('PICSART_KLING4_REGULAR_QUOTE_UNAVAILABLE');
   }
+  return required;
+}
+
+async function quoteHappyWanCredits(credId: number, params: Record<string, unknown>): Promise<number> {
+  const access = await getAccessToken(credId);
+  const result = await http.post(
+    `${API_BASE}/gw-v2/workflows/${PICSART_I2V_MODELS.happywan.workflowPath}/options`,
+    { params },
+    {
+      headers: commonHeaders({
+        'content-type': 'application/json',
+        authorization: `Bearer ${access}`,
+        'x-app-authorization': X_APP_AUTHORIZATION,
+        'x-sub-package-id': 'subscription_pro_monthly',
+      }),
+      validateStatus: () => true,
+    },
+  );
+  if (result.status === 401) throw Error('PICSART_SUBMIT_FAILED status 401: HappyWAN options rejected account token');
+  const required = result.data?.response?.credits;
+  if (!ok2xx(result.status) || typeof required !== 'number' || !Number.isFinite(required) || required <= 0) {
+    throw Error(`PICSART_HAPPYWAN_QUOTE_UNAVAILABLE status ${result.status}`);
+  }
+  const { credits } = await getCredits(credId);
+  if (!Number.isFinite(credits)) throw Error('PICSART_CREDITS_UNKNOWN');
+  if (credits < required) throw Error(ERR_INSUFFICIENT_CREDITS);
   return required;
 }
 
@@ -3398,7 +3448,7 @@ async function pollPicsartI2vResult(
   for (let i = 0; i < cfg.pollAttempts; i++) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
     opts?.onTick?.(Date.now() - start);
-    const usesGateway = model === 'ltx_pro' || model === 'ltx_fast' || model === 'creatify_boreal' || model === 'pixverse_v6' || model === 'wan_v3' || model === 'kling_omni' || model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_omni' || model === 'kling_v4_regular' || model === 'kling_v4_frames';
+    const usesGateway = model === 'ltx_pro' || model === 'ltx_fast' || model === 'creatify_boreal' || model === 'pixverse_v6' || model === 'wan_v3' || model === 'happywan' || model === 'kling_omni' || model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_omni' || model === 'kling_v4_regular' || model === 'kling_v4_frames';
     const workflowBase = usesGateway
       ? `${API_BASE}/gw-v2/workflows/${cfg.pollWorkflowPath ?? cfg.workflowPath}`
       : `${API_BASE}/workflows/${cfg.pollWorkflowPath ?? cfg.workflowPath}`;
@@ -3693,7 +3743,7 @@ export async function generatePicsartI2v(input: {
   const accountPolicy = picsartI2vAccountPolicy(input.model, input.duration);
   return runWithAccount(input.userId, accountPolicy.pool, async (credId) => {
     const isKling4 = input.model === 'kling_v4' || input.model === 'kling_v4_t2v' || input.model === 'kling_v4_omni' || regularKling4;
-    const textOnly = input.model === 'kling_v4_t2v';
+    const textOnly = input.model === 'kling_v4_t2v' || input.model === 'happywan';
     const inputImages = input.images?.length
       ? input.images
       : input.imageBuffer
@@ -3712,7 +3762,9 @@ export async function generatePicsartI2v(input: {
     )
       ? inputImages.slice(0, PICSART_I2V_MAX_IMAGES)
       : inputImages.slice(0, 1);
-    if (textOnly && imagesToUpload.length > 0) throw new Error('PICSART_KLING4_UNEXPECTED_IMAGE');
+    if (textOnly && imagesToUpload.length > 0) {
+      throw new Error(input.model === 'happywan' ? 'PICSART_HAPPYWAN_UNEXPECTED_IMAGE' : 'PICSART_KLING4_UNEXPECTED_IMAGE');
+    }
     if (!textOnly && imagesToUpload.length === 0 && !input.video) throw new Error('PICSART_NO_REFERENCE_IMAGE');
 
     const imageUrls: string[] = [];
@@ -3762,6 +3814,10 @@ export async function generatePicsartI2v(input: {
       const { credits } = await getCredits(credId);
       if (!Number.isFinite(credits)) throw Error('PICSART_CREDITS_UNKNOWN');
       if (credits < required) throw Error(ERR_INSUFFICIENT_CREDITS);
+    }
+    if (input.model === 'happywan') {
+      const params = buildPicsartI2vParams(input.model, input.prompt, '', { ratio: input.ratio ?? '9:16' });
+      await quoteHappyWanCredits(credId, params);
     }
     console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=submit images=${imageUrls.length} ratio=${input.ratio ?? '9:16'}`);
     input.onStatus?.('submit');
