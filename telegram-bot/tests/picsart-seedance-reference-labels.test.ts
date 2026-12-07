@@ -108,12 +108,11 @@ async function i2v() {
     for (const pending of [
       { picsartI2vPendingImages: 1 },
       { seedanceAudioDraft: { pending: ['audio'] } },
-      { wanReferencePending: true },
     ]) {
       empty.patch(pending);
       await empty.done();
       assert.equal(empty.state().mode, 'picsart_i2v_wait_image');
-      empty.patch({ picsartI2vPendingImages: 0, seedanceAudioDraft: undefined, wanReferencePending: false });
+      empty.patch({ picsartI2vPendingImages: 0, seedanceAudioDraft: undefined });
     }
     empty.patch({ mode: 'idle' });
     await empty.done();
@@ -127,8 +126,9 @@ async function i2v() {
   const video = harness('wan_v3');
   video.patch({ picsartI2vDisplayLabel: 'Wan 3', picsartI2vVideoFileId: 'video-reference' });
   await video.done();
-  assert.equal(video.state().mode, 'picsart_i2v_wait_prompt');
-  assert.match(video.messages.at(-1)!, /1 video referensi/);
+  assert.equal(video.state().mode, 'picsart_i2v_wait_image');
+  assert.equal(video.jobs.length, 0, 'the retired reference flow must not submit a Wan job');
+  assert.match(video.messages.at(-1)!, /minimal 1 foto/);
 }
 async function primary() {
   const h = harness();

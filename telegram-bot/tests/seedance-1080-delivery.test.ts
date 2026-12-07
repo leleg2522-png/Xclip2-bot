@@ -32,19 +32,17 @@ function harness(options: { upscale?: boolean; failDelivery?: boolean; failUpsca
         return { url: `https://example.test/${input.userId}.mp4` };
       },
     },
-    generateVivareelWan: async (input: any) => {
+    generateOneOverWan3: async (input: any) => {
       events.order.push('generate');
       events.inputs.push(input);
       input.onStatus('poll');
-      if (options.generationFails) throw Error('VIVAREEL_GENERATION_FAILED');
-      return { url: `https://example.test/${input.userId}.mp4` };
+      if (options.generationFails) throw Error('ONEOVER_WAN3_GENERATION_FAILED');
+      return { url: 'https://example.test/1.mp4', credits: 360 };
     },
-    prepareWanDelivery: async () => { events.order.push('crop'); return Buffer.from('cropped'); },
-    publishMedia: async () => { events.order.push('publish'); return 'https://example.test/1.mp4'; },
     console: { log() {}, warn() {}, error() {} },
     MODEL_PRICES: {},
     customerSafeModelLabel: (label: string) => label,
-    getPicsartI2vPrice: (model: string) => model === 'wan_v3' ? 6000 : model === 'seedance_2_mini' ? 3500 : 4000,
+    getPicsartI2vPrice: (model: string) => model === 'wan_v3' ? 4500 : model === 'seedance_2_mini' ? 3500 : 4000,
     userModelPrice: async (_id: number, _model: string, normal: number) => normal,
     beginCharge: async (_: number, price: number) => { events.charges.push(price); return { ok: true }; },
     chargeFailMsg: () => 'Saldo tidak cukup',
@@ -75,7 +73,8 @@ function harness(options: { upscale?: boolean; failDelivery?: boolean; failUpsca
   return {
     events, context,
     run: (model: string, id = 1) => context.runPicsartI2v(id, id, id, 10, 'fixture', {
-      model, ratio: '16:9', imageUrls: ['https://example.test/a.jpg', 'https://example.test/b.jpg'],
+      model, ratio: '16:9',
+      imageUrls: model === 'wan_v3' ? [] : ['https://example.test/a.jpg', 'https://example.test/b.jpg'],
     }),
   };
 }
@@ -122,24 +121,28 @@ async function main() {
   const unrelated = harness();
   await unrelated.run('grok_imagine');
   assert.deepEqual(unrelated.events.order, ['generate', 'deliver']);
-  for (const options of [{}, { failDelivery: true }, { generationFails: true }]) {
+  for (const options of [{}, { upscale: false }, { failDelivery: true }, { generationFails: true }]) {
     const wan = harness(options);
     await wan.run('wan_v3');
-    assert.deepEqual(wan.events.charges, [6000]);
-    assert.deepEqual(wan.events.order, options.generationFails ? ['generate'] : ['generate', 'crop', 'publish', 'upscale', 'deliver']);
-    assert.deepEqual(wan.events.refunds, options.failDelivery || options.generationFails ? wan.events.charges : []);
+    assert.deepEqual(wan.events.charges, [4500]);
+    assert.deepEqual(wan.events.order, options.generationFails ? ['generate'] : ['generate', 'upscale', ...(options.upscale === false ? [] : ['deliver'])]);
+    assert.deepEqual(wan.events.refunds, options.failDelivery || options.generationFails || options.upscale === false ? wan.events.charges : []);
     assert.deepEqual(wan.events.releases, [1]);
     if (!options.generationFails) {
-      assert.equal(wan.events.deliveries.length, 1, 'Wan must not retry delivery through an upscale fallback');
-      assert.equal(wan.events.deliveries[0].url, 'https://example.test/1-1080.mp4');
-      assert.match(wan.events.deliveries[0].caption, /1080p/);
-      assert.doesNotMatch(wan.events.deliveries[0].caption, /720p|480p|native|Renderful|Vivareel/);
+      assert.equal(wan.events.deliveries.length, options.upscale === false ? 0 : 1,
+        'Wan must not retry delivery through a native-resolution fallback');
+      if (wan.events.deliveries.length) {
+        assert.equal(wan.events.deliveries[0].url, 'https://example.test/1-1080.mp4');
+        assert.match(wan.events.deliveries[0].caption, /1080p/);
+        assert.match(wan.events.deliveries[0].caption, /480p source/);
+        assert.doesNotMatch(wan.events.deliveries[0].caption, /Vivareel/);
+      }
     }
   }
   const parallel = harness();
   await Promise.all([parallel.run('seedance_2_mini', 11), parallel.run('seedance_2_fast', 22)]);
   assert.equal(parallel.events.deliveries.find(row => row.chatId === 11)?.url, 'https://example.test/11-1080.mp4');
   assert.equal(parallel.events.deliveries.find(row => row.chatId === 22)?.url, 'https://example.test/22-1080.mp4');
-  console.log('Seedance 2/Mini/Fast automatic 1080p delivery, fallback, prices, refunds and isolation passed.');
+  console.log('Seedance and Wan automatic 1080p delivery, fallback, prices, refunds and isolation passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

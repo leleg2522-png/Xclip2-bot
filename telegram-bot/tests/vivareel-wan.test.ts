@@ -89,73 +89,52 @@ async function main() {
   const missing = new VivareelWanClient('fake-test-key', async () => json({ video_models: [] }), async () => {});
   await assert.rejects(missing.generate({ prompt: 'test' }), /MODEL_UNAVAILABLE/);
 
-  // Execute the actual Telegram orchestration without starting the bot or touching a wallet.
+  // Execute the active Telegram orchestration without starting the bot or touching a wallet.
   const source = readFileSync('src/index.ts', 'utf8');
   const start = source.indexOf('async function runPicsartI2v(');
   const end = source.indexOf('// ─── Background: Picsart Seedance 2.5', start);
   const compiled = ts.transpileModule(source.slice(start, end), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
-  for (const videoReference of [false, true]) {
-  for (const mode of ['success', 'provider-failure', 'crop-failure', 'host-failure', 'upscale-failure',
-    'upscale-native', 'delivery-failure', 'charge-rejected', 'other-model']) {
-    if (videoReference && mode === 'other-model') continue;
+  for (const mode of ['success', 'provider-failure', 'upscale-failure', 'upscale-native',
+    'delivery-failure', 'charge-rejected', 'other-model']) {
     const events: string[] = [], refunds: number[] = [];
     const context: any = {
       console: { log() {}, warn() {}, error() {} },
       Buffer, Date, Error, Math,
-      wanOutputDuration: (seconds: number) => Math.floor(30 - seconds),
-      inspectWanReferenceVideo: async () => 10,
-      retryTelegramFileRead: (fn: any) => fn(),
-      telegramHttp: { get: async () => ({ data: Buffer.from('reference-video') }) },
-      KLING4_REFERENCE_VIDEO_MAX_BYTES: 19 * 1024 * 1024,
       picsart: {
-        PICSART_I2V_MODELS: { wan_v3: { label: 'Wan 3.0 1080p', settingsLabel: '30 detik · 1080p · crop otomatis' },
+        PICSART_I2V_MODELS: { wan_v3: { label: 'Wan 3.0', settingsLabel: '30 detik · 480p source → 1080p' },
           pixverse_v6: { label: 'PixVerse', settingsLabel: '15 detik' } },
         PICSART_I2V_MAX_IMAGES: 5,
         generatePicsartI2v: async () => { events.push('picsart'); return { url: 'https://cdn.example/other.mp4' }; },
         describePicsartPostSubmitCause: () => '',
       },
       customerSafeModelLabel: (x: string) => x, isSeedance2I2vModel: () => false,
-      userModelPrice: async () => 6000, getPicsartI2vPrice: () => 6000,
+      userModelPrice: async () => 4500, getPicsartI2vPrice: () => 4500,
       beginCharge: async () => ({ ok: mode !== 'charge-rejected', reason: 'insufficient' }),
-      chargeFailMsg: () => 'insufficient', supportsMultiplePicsartI2vImages: () => true,
-      downloadBuffer: async () => ({ buf: Buffer.from('reference'), ext: 'jpg', mime: 'image/jpeg' }),
-      generateVivareelWan: async (input: any) => {
-        events.push('vivareel');
-        assert.equal(Boolean(input.video), videoReference);
-        if (videoReference) assert.equal(input.video.buffer.toString(), 'reference-video');
-        if (mode === 'provider-failure') throw Error('VIVAREEL_SUBMIT_AMBIGUOUS');
-        return { url: 'https://cdn.example/native.mp4', credits: 120 };
-      },
-      prepareWanDelivery: async (_url: string, ratio: string, duration: number) => {
-        events.push('crop');
-        assert.equal(ratio, '9:16');
-        assert.equal(duration, videoReference ? 20 : 30);
-        if (mode === 'crop-failure') throw Error('WAN_CROP_VALIDATION_FAILED');
-        return Buffer.from('cropped-output');
-      },
-      publishMedia: async (bytes: Buffer, video: boolean) => {
-        events.push('publish');
-        assert.equal(bytes.toString(), 'cropped-output');
-        assert.equal(video, true);
-        if (mode === 'host-failure') throw Error('HOST_FAILED');
-        return 'https://our-bot.example/cropped.mp4';
+      chargeFailMsg: () => 'insufficient', supportsMultiplePicsartI2vImages: () => false,
+      downloadBuffer: async () => { throw Error('Wan T2V must not download reference media'); },
+      generateOneOverWan3: async (input: any) => {
+        events.push('oneover');
+        assert.equal(input.prompt, 'duel');
+        assert.equal(input.ratio, '9:16');
+        if (mode === 'provider-failure') throw Error('ONEOVER_WAN3_SUBMIT_AMBIGUOUS');
+        return { url: 'https://cdn.example/native.mp4', credits: 360 };
       },
       upscaleGeneratedVideo: async (url: string) => {
         events.push('upscale');
-        assert.equal(url, 'https://our-bot.example/cropped.mp4');
+        assert.equal(url, 'https://cdn.example/native.mp4');
         if (mode === 'upscale-failure') throw Error('RENDERFUL_FAILED');
         return mode === 'upscale-native' ? { url, upscaled: false }
           : { url: 'https://our-bot.example/1080p.mp4', upscaled: true };
       },
       sendResult: async (...args: any[]) => {
         events.push('send');
+        const expectedUrl = mode === 'other-model' ? 'https://cdn.example/other.mp4' : 'https://our-bot.example/1080p.mp4';
+        assert.equal(args[1], expectedUrl);
         if (mode !== 'other-model') {
-          assert.equal(args[1], 'https://our-bot.example/1080p.mp4');
-          assert.equal(args[5], undefined, 'Never send the low-resolution cropped buffer as the final output');
           assert.match(args[2], /1080p/);
-          assert.match(args[2], videoReference ? /20 detik/ : /30 detik/);
+          assert.match(args[2], /30 detik/);
         }
         return mode !== 'delivery-failure';
       },
@@ -170,29 +149,26 @@ async function main() {
     vm.createContext(context);
     vm.runInContext(compiled, withGenerationErrors(context));
     await context.runPicsartI2v(1, 2, 3, 4, 'duel', {
-      model: mode === 'other-model' ? 'pixverse_v6' : 'wan_v3', imageUrls: ['https://example.com/photo.jpg'],
-      ratio: '9:16',
-      ...(videoReference ? { videoFileId: 'reference-video', wanDurationSeconds: 20 } : {}),
+      model: mode === 'other-model' ? 'pixverse_v6' : 'wan_v3',
+      imageUrls: [], ratio: '9:16',
     });
     if (mode === 'charge-rejected') assert.deepEqual(events, []);
     else {
       assert.equal(events.at(-1), 'release');
-      assert.equal(events.filter(e => e === 'vivareel').length, mode === 'other-model' ? 0 : 1);
+      assert.equal(events.filter(e => e === 'oneover').length, mode === 'other-model' ? 0 : 1);
       assert.equal(events.includes('picsart'), mode === 'other-model');
-      const failed = ['provider-failure', 'crop-failure', 'host-failure', 'upscale-failure', 'upscale-native', 'delivery-failure'];
-      assert.deepEqual(refunds, failed.includes(mode) ? [6000] : []);
+      const failed = ['provider-failure', 'upscale-failure', 'upscale-native', 'delivery-failure'];
+      assert.deepEqual(refunds, failed.includes(mode) ? [4500] : []);
       if (failed.includes(mode) && mode !== 'delivery-failure') assert.ok(!events.includes('send'));
-      if (mode === 'success') assert.deepEqual(events,
-        ['vivareel', 'crop', 'publish', 'upscale', 'send', 'usage', 'success', 'release']);
+      if (mode === 'success') assert.deepEqual(events, ['oneover', 'upscale', 'send', 'usage', 'success', 'release']);
       if (mode === 'delivery-failure') assert.equal(events.filter(e => e === 'send').length, 1,
-        'Never fall back to native video after a 1080p delivery failure');
+        'Never fall back to native 480p after a 1080p delivery failure');
     }
   }
-  }
-  assert.match(source, /picsart_wan_v3: 6000/);
+  assert.match(source, /picsart_wan_v3: 4500/);
   assert.match(source, /wanHD && !finalVideo\.upscaled.*WAN_1080_FINISH_FAILED/);
   assert.match(source, /!delivered && finalVideo\.upscaled && !kling4Native && !wanHD/);
-  assert.match(readFileSync('src/picsart.ts', 'utf8'), /input\.model === 'wan_v3'.*WAN_V3_USES_VIVAREEL/);
+  assert.match(readFileSync('src/picsart.ts', 'utf8'), /input\.model === 'wan_v3'.*WAN_V3_USES_ONEOVER/);
   // Confirm the shared sender uses only processed bytes, including its link fallback.
   const senderStart = source.indexOf('async function sendResult(');
   const senderEnd = source.indexOf('\n}', senderStart) + 2;
@@ -233,6 +209,6 @@ async function main() {
     assert.equal(delivered, strategy !== 'failed');
     assert.deepEqual(deliveries, strategy === 'failed' ? [] : [strategy]);
   }
-  console.log('Vivareel Wan tests passed: 480p inputs, ratios, single submit, polling, crop→Renderful 1080p, full refunds, no native fallback, other models.');
+  console.log('Wan routing tests passed: OneOver T2V, mandatory Renderful 1080p, full refunds, no native fallback, other models.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

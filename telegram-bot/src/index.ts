@@ -1,4 +1,4 @@
-import { generateVivareelWan as generateVivareelWanFromPool, wanOutputDuration, WAN_REFERENCE_MAX_BYTES, type WanInput } from './vivareel-wan';
+import { generateOneOverWan3, ONEOVER_WAN3_PROMPT_LIMIT, validateOneOverWan3Prompt } from './oneover-wan3';
 import { VivareelKeyPool } from './vivareel-key-pool';
 import { registerVivareelAdmin } from './vivareel-admin';
 import { generationErrorMessage } from './generation-errors';
@@ -9,7 +9,6 @@ import { FLORA_SEEDANCE2_MAX_IMAGES, validateFloraSeedance2Mentions } from './fl
 import { SEEDANCE_IMAGE_LABEL_HELP, seedanceImageLabels, validateSeedanceImageMentions } from './seedance-reference-labels';
 import { createSeedanceAudioHandler, supportsSeedance2Audio, SEEDANCE2_AUDIO_HELP,
   loadSeedanceReferenceAudios, seedanceAudioMime, type SeedanceAudioDraft } from './seedance-reference-audio';
-import { prepareWanDelivery, inspectWanReferenceVideo } from './vivareel-wan-media';
 import { Telegraf, Markup } from 'telegraf';
 import axios from 'axios';
 import { retiredSeedanceVideoEditGuard } from './retired-seedance-video-edit';
@@ -265,7 +264,6 @@ const freebeatBridge = new FreebeatBridgeQueue(db);
 const chinaKeyPool = new ChinaApiKeyPool(db);
 const alrizKeyPool = new AlrizKeyPool({ query: dbq });
 const vivareelKeyPool = new VivareelKeyPool({ query: dbq });
-const generateVivareelWan = (input: WanInput) => generateVivareelWanFromPool(input, vivareelKeyPool);
 const deapiKeyPool = new DeapiKeyPool({ query: dbq });
 const veniceKeyPool = new VeniceKeyPool({ query: dbq });
 const newtakeAccountPool = new NewtakeAccountPool(db, process.env.SESSION_SECRET);
@@ -397,7 +395,7 @@ const MODEL_PRICES = {
   picsart_seedance_2_fast_edit: 4000, // Seedance 2.0 Fast Video Edit, native 480p
   picsart_seedance_2_video_edit: 4500, // Seedance 2 Video Edit, native 480p
   picsart_seedance_2: 4000, // Seedance 2.0 Mini/Fast/Standard, native 480p
-  picsart_wan_v3: 6000, // Wan 3.0 30s, Vivareel 480p → crop → mandatory Renderful 1080p
+  picsart_wan_v3: 4500, // Wan 3.0 OneOver T2V 480p → mandatory Renderful 1080p; subsidized by user choice
   alriz_seedance_25: 5000, // Historical Alriz tariff; not used for new orders
   picsart_seedance_25: VENICE_SEEDANCE25_PRICE, // Primary Seedance 2.5: Venice 480p → mandatory Renderful 1080p.
   picsart_seedance_25_flash: 6000, // Seedance 2.5 Flash: native 480p → mandatory Renderful 1080p
@@ -2201,10 +2199,6 @@ interface Session {
   picsartI2vImageUrls?: string[];
   picsartSeedanceImageFileIds?: string[];
   picsartI2vVideoFileId?: string;
-  wanReferencePending?: boolean;
-  wanReferenceDuration?: number;
-  wanReferenceMime?: 'video/mp4' | 'video/quicktime';
-  wanDurationSeconds?: number;
   picsartI2vVideoMode?: 'feature' | 'base';
   picsartI2vDraftId?: string;
   picsartI2vPendingImages?: number;
@@ -3106,7 +3100,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     ...Object.entries(CHINA_VIDEO_MODELS).filter(([key]) => !isRetiredVideoCallback(`mode_china_${key}`)).map(([key, config]) => [
       Markup.button.callback(`${config.label} • ${config.duration} detik • ${config.resolution} • ${formatRupiah(config.price)}`, `mode_china_${key}`),
     ]),
-    [Markup.button.callback('🌀 Wan 3.0 • hingga 30 detik • 1080p', 'mode_pi2v_wan_v3')],
+    [Markup.button.callback('🌀 Wan 3.0 T2V • 30 detik • 1080p', 'mode_pi2v_wan_v3')],
     [Markup.button.callback('MiniMax H3 Uncensored • 15 detik • hingga 1K', 'mode_flora_minimax_h3_480')],
     [Markup.button.callback('Wan 3.0 Uncensored • 30 detik • hingga 1K', 'mode_flora_wan_v3_480')],
     [Markup.button.callback('Seedance 2 Uncensored • 15 detik • 1080p', 'mode_flora_seedance_2_480')],
@@ -3195,8 +3189,7 @@ function supportsMultiplePicsartI2vImages(model?: picsart.PicsartI2vModelKey): b
     || model === 'seedance_2_fast'
     || model === 'seedance_2'
     || model === 'kling_v4'
-    || model === 'kling_v4_omni'
-    || model === 'wan_v3';
+    || model === 'kling_v4_omni';
 }
 
 function maxPicsartI2vImages(model?: picsart.PicsartI2vModelKey): number {
@@ -3735,7 +3728,7 @@ function hargaText(
     line('video_kling4_pro', `Kling 4 Pro 720p · Image to Video — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_regular', duration))}`).join(' / ')}`),
     line('video_kling4_frames', `Kling 4 Pro 720p · Start–End Frame — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_frames', duration))}`).join(' / ')}`),
     line('video_kling_omni', `Kling Omni (12 detik · 720p) — ${formatRupiah(MODEL_PRICES.picsart_kling_omni)}`),
-    line('video_wan', `Wan 3.0 (hingga 30 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_wan_v3)}`),
+    line('video_wan', `Wan 3.0 T2V (30 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_wan_v3)}`),
     line('video_pixverse', `PixVerse v6 (15 detik · 720p) — ${formatRupiah(promoPrice('pixverse_v6', MODEL_PRICES.picsart_i2v))}`),
     line('video_kling21', `Kling 2.1 Pro (10 detik) — ${formatRupiah(promoPrice('kling_v21_pro', MODEL_PRICES.kling_21_pro))}`),
     line('video_kling21_p2', `Kling 2.1 P2 (10 detik) — ${formatRupiah(MODEL_PRICES.kling_21_p2)}`),
@@ -6702,12 +6695,11 @@ bot.on('callback_query', async (ctx) => {
     const cfg = picsart.PICSART_I2V_MODELS[model];
     const displayLabel = session.picsartI2vDisplayLabel ?? cfg.label;
     setSession(userId, {
-      mode: model === 'kling_v4_t2v' ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image',
+      mode: model === 'kling_v4_t2v' || model === 'wan_v3' ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image',
       picsartI2vRatio: ratio,
       picsartI2vImageUrl: undefined,
       picsartI2vFrameMessageIds: undefined,
       picsartI2vVideoFileId: undefined, picsartI2vVideoMode: 'feature',
-      wanReferencePending: false, wanReferenceDuration: undefined, wanReferenceMime: undefined, wanDurationSeconds: undefined,
       picsartI2vDraftId: `${userId}:${Date.now()}:${Math.random()}`, picsartI2vPendingImages: 0,
       picsartI2vImageUrls: supportsMultiplePicsartI2vImages(model) ? [] : undefined,
       picsartI2vPriceKey: model === 'wan_v3' ? 'picsart_wan_v3' : undefined,
@@ -6725,11 +6717,11 @@ bot.on('callback_query', async (ctx) => {
         : model === 'kling_v4' || model === 'kling_v4_omni'
         ? '*Langkah 1:* Kirim hingga *8 gambar referensi* dan/atau *1 video MP4*. Batas video bot: *19MB*. Lalu tekan *Lanjut ke Prompt*. Video dapat menjadi referensi gerakan atau bahan edit.'
         : model === 'wan_v3'
-        ? '*Langkah 1:* Kirim *1 video referensi MP4/MOV (1–15 detik, maks. 19MB)* dan/atau *1–5 foto acuan*, lalu tekan *Lanjut ke Prompt*.\n\nTanpa video: hasil 30 detik. Dengan video: durasi hasil = 30 dikurangi durasi referensi, dibulatkan ke bawah. Harga tetap Rp6.000; hasil 1080p dengan crop otomatis.'
+        ? `*Langkah terakhir:* Kirim *prompt teks atau file .txt UTF-8* (maksimal ${ONEOVER_WAN3_PROMPT_LIMIT.toLocaleString('id-ID')} karakter) untuk video 30 detik. Wan 3.0 hanya mendukung text-to-video, tanpa foto/video referensi. Hasil 480p akan di-upscale ke 1080p.`
         : supportsMultiplePicsartI2vImages(model)
         ? `*Langkah 1:* Kirim *1–${picsart.PICSART_I2V_MAX_IMAGES} foto acuan* untuk video kamu.`
         : '*Langkah 1:* Kirim *foto acuan* untuk video kamu.'),
-      { parse_mode: 'Markdown', ...((model === 'kling_v4' || model === 'kling_v4_omni' || model === 'wan_v3') ? picsartI2vAddPhotoKeyboard(0, model) : {}) }
+      { parse_mode: 'Markdown', ...((model === 'kling_v4' || model === 'kling_v4_omni') ? picsartI2vAddPhotoKeyboard(0, model) : {}) }
     );
   }
 
@@ -6779,7 +6771,6 @@ bot.on('callback_query', async (ctx) => {
     const session = getSession(userId);
     if (session.seedanceAudioDraft?.pending.length) return ctx.reply('Audio masih diperiksa. Tunggu semua diterima.');
     if (session.picsartI2vPendingImages) return ctx.reply('Tunggu semua gambar selesai diterima.');
-    if (session.wanReferencePending) return ctx.reply('Tunggu video selesai diperiksa.');
     const imageCount = session.picsartI2vModel && isSeedance2I2vModel(session.picsartI2vModel)
       ? (session.picsartSeedanceImageFileIds?.length ?? 0)
       : (session.picsartI2vImageUrls?.length ?? 0);
@@ -6787,18 +6778,16 @@ bot.on('callback_query', async (ctx) => {
         !['picsart_i2v_wait_image', 'picsart_i2v_wait_prompt'].includes(session.mode)
         || !session.picsartI2vModel
         || !supportsMultiplePicsartI2vImages(session.picsartI2vModel)
-        || (imageCount < 1 && !(['kling_v4', 'kling_v4_omni', 'wan_v3'].includes(session.picsartI2vModel) && session.picsartI2vVideoFileId))
+        || (imageCount < 1 && !(['kling_v4', 'kling_v4_omni'].includes(session.picsartI2vModel) && session.picsartI2vVideoFileId))
       ) {
       return ctx.reply('Kirim minimal 1 foto atau video referensi yang didukung pada sesi yang aktif.');
     }
       const model = session.picsartI2vModel;
       const label = session.picsartI2vDisplayLabel ?? picsart.PICSART_I2V_MODELS[model].label;
-    const wanSettings = model === 'wan_v3'
-      ? `\nHasil ${session.wanDurationSeconds ?? 30} detik · 1080p · harga tetap Rp6.000.\n` : '';
     setSession(userId, { mode: 'picsart_i2v_wait_prompt' });
     const promptMessage = `🌀 *${label}*\n\n✅ ${imageCount} foto acuan${session.picsartI2vVideoFileId ? ' + 1 video referensi' : ''} diterima.\n` +
       (isSeedance2I2vModel(model) ? `${seedanceImageLabels(imageCount)}\n${SEEDANCE_IMAGE_LABEL_HELP}\n` : '') +
-      `${wanSettings}\n*Langkah terakhir:* Kirim *prompt teks* untuk video kamu (deskripsi adegan).`;
+      `\n*Langkah terakhir:* Kirim *prompt teks* untuk video kamu (deskripsi adegan).`;
     return ctx.editMessageText(promptMessage, { parse_mode: 'Markdown' })
       .catch(() => ctx.reply(promptMessage, { parse_mode: 'Markdown' }));
   }
@@ -6838,8 +6827,7 @@ bot.on('callback_query', async (ctx) => {
         picsartI2vImageUrl: undefined,
         picsartI2vImageUrls: undefined,
         picsartI2vPriceKey: undefined,
-        picsartI2vVideoFileId: undefined, wanReferencePending: false,
-        wanReferenceDuration: undefined, wanReferenceMime: undefined, wanDurationSeconds: undefined,
+        picsartI2vVideoFileId: undefined,
       });
       return ctx.editMessageText(
         `🌀 *${model === 'wan_v3' ? 'Wan 3.0' : cfg.label}*\n\n` +
@@ -7905,12 +7893,6 @@ function imgAddPhotoKeyboard() {
 }
 
 function picsartI2vAddPhotoKeyboard(count: number, model?: picsart.PicsartI2vModelKey) {
-  if (model === 'wan_v3') {
-    return Markup.inlineKeyboard([
-      [Markup.button.callback('✅ Lanjut ke Prompt', 'picsart_i2v_photos_done')],
-      [Markup.button.callback('« Batalkan', 'back_main')],
-    ]);
-  }
   if (model === 'kling_v4' || model === 'kling_v4_omni') {
     return Markup.inlineKeyboard([
       [Markup.button.callback('Video: Referensi Gerakan', 'picsart_kling4_video_feature')],
@@ -7923,46 +7905,6 @@ function picsartI2vAddPhotoKeyboard(count: number, model?: picsart.PicsartI2vMod
     [Markup.button.callback(model === 'kling_v3' ? '➕ Tambah Frame Akhir' : `➕ Tambah Foto (${count}/${picsart.PICSART_I2V_MAX_IMAGES})`, 'picsart_i2v_add_photo')],
     [Markup.button.callback('✅ Lanjut ke Prompt', 'picsart_i2v_photos_done')],
   ]);
-}
-
-async function handleWanReferenceVideo(ctx: any, file: { file_id: string; file_size?: number; mime_type?: string; file_name?: string }) {
-  const userId = ctx.from.id;
-  const draft = getSession(userId);
-  if (draft.mode !== 'picsart_i2v_wait_image' || draft.picsartI2vModel !== 'wan_v3') return;
-  if (draft.wanReferencePending) return ctx.reply('Video sebelumnya masih diperiksa. Tunggu sebentar.');
-  if (draft.picsartI2vVideoFileId) return ctx.reply('Maksimal 1 video referensi. Untuk mengganti, mulai ulang dari /menu.');
-  if (file.file_size && file.file_size > WAN_REFERENCE_MAX_BYTES) return ctx.reply('Video referensi maksimal 19MB. Kompres dulu.');
-  const validType = ['video/mp4', 'video/quicktime'].includes(file.mime_type ?? '')
-    || ((!file.mime_type || file.mime_type === 'application/octet-stream') && /\.(mp4|mov)$/i.test(file.file_name ?? ''));
-  if (!validType) return ctx.reply('Gunakan video MP4/MOV, durasi 1–15 detik, maksimal 19MB.');
-  const draftId = draft.picsartI2vDraftId;
-  if (!draftId) return ctx.reply('Sesi tidak aktif. Mulai lagi dari /menu.');
-  setSession(userId, { wanReferencePending: true });
-  try {
-    const link = await retryTelegramFileRead<{ href: string }>(() => ctx.telegram.getFileLink(file.file_id));
-    const response = await retryTelegramFileRead(() => telegramHttp.get(link.href, {
-      responseType: 'arraybuffer', timeout: 60000, maxContentLength: WAN_REFERENCE_MAX_BYTES,
-    }));
-    const referenceDuration = await inspectWanReferenceVideo(Buffer.from(response.data));
-    const outputDuration = wanOutputDuration(referenceDuration);
-    const current = getSession(userId);
-    if (current.mode !== 'picsart_i2v_wait_image' || current.picsartI2vModel !== 'wan_v3'
-      || current.picsartI2vDraftId !== draftId) return;
-    setSession(userId, { picsartI2vVideoFileId: file.file_id, wanReferenceDuration: referenceDuration,
-      wanReferenceMime: file.mime_type === 'video/quicktime' || /\.mov$/i.test(file.file_name ?? '') ? 'video/quicktime' : 'video/mp4',
-      wanDurationSeconds: outputDuration, wanReferencePending: false });
-    return ctx.reply(`✅ Video referensi ${referenceDuration.toFixed(2)} detik diterima.\n` +
-      `Hasil: ${outputDuration} detik · 1080p · harga tetap Rp6.000.\n` +
-      'Boleh tambah hingga 5 foto acuan, atau tekan Lanjut ke Prompt. Dalam prompt, sebut Video 1 untuk referensi video.',
-      picsartI2vAddPhotoKeyboard(current.picsartI2vImageUrls?.length ?? 0, 'wan_v3'));
-  } catch {
-    const current = getSession(userId);
-    if (current.mode === 'picsart_i2v_wait_image' && current.picsartI2vDraftId === draftId) {
-      return ctx.reply('Video tidak valid atau tidak bisa dibaca. Kirim MP4/MOV 1–15 detik, maksimal 19MB. Saldo belum dipotong.');
-    }
-  } finally {
-    if (getSession(userId).picsartI2vDraftId === draftId) setSession(userId, { wanReferencePending: false });
-  }
 }
 
 async function handleKling4ReferenceVideo(ctx: any, file: { file_id: string; file_size?: number; mime_type?: string; file_name?: string }) {
@@ -7984,7 +7926,7 @@ async function handleKling4ReferencePhoto(ctx: any, fileId: string) {
   const draft = getSession(userId);
   const draftId = draft.picsartI2vDraftId;
   if (draft.mode !== 'picsart_i2v_wait_image'
-    || !['kling_v4', 'kling_v4_omni', 'wan_v3'].includes(draft.picsartI2vModel ?? '')) return;
+    || !['kling_v4', 'kling_v4_omni'].includes(draft.picsartI2vModel ?? '')) return;
   const maxImages = maxPicsartI2vImages(draft.picsartI2vModel);
   if ((draft.picsartI2vImageUrls?.length ?? 0) + (draft.picsartI2vPendingImages ?? 0) >= maxImages) {
     return ctx.reply(`Maksimal ${maxImages} gambar referensi. Tunggu upload selesai atau lanjut ke prompt.`);
@@ -8669,16 +8611,17 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
   if (activeDraft.mode !== 'picsart_i2v_wait_prompt' || (expectedDraft && activeDraft !== expectedDraft)) return;
   if (activeDraft.seedanceAudioDraft?.pending.length) return ctx.reply('Audio masih diperiksa. Tunggu semua diterima.');
   const audioRefs = isSeedance2I2vModel(activeDraft.picsartI2vModel!) ? activeDraft.seedanceAudioDraft?.refs ?? [] : [];
-  if (activeDraft.wanReferencePending || (activeDraft.picsartI2vModel === 'wan_v3' && activeDraft.picsartI2vPendingImages)) {
+  if (activeDraft.picsartI2vModel === 'wan_v3' && activeDraft.picsartI2vPendingImages) {
     return ctx.reply('Tunggu semua referensi selesai diperiksa.');
   }
   const model = activeDraft.picsartI2vModel;
   let prompt = rawPrompt.trim();
   try {
     if (model === 'kling_v4_regular' || model === 'kling_v4_frames') prompt = validateKling4ProPrompt(rawPrompt);
+    else if (model === 'wan_v3') prompt = validateOneOverWan3Prompt(rawPrompt);
     else if (!prompt) throw Error('Prompt tidak boleh kosong. Kirim deskripsi adegan untuk video kamu.');
   } catch (error: any) { return ctx.reply(error.message); }
-  const imageUrls = activeDraft.picsartI2vImageUrls?.length
+  const imageUrls = model === 'wan_v3' ? [] : activeDraft.picsartI2vImageUrls?.length
     ? activeDraft.picsartI2vImageUrls
     : activeDraft.picsartI2vImageUrl ? [activeDraft.picsartI2vImageUrl] : [];
   const imageFileIds = model && isSeedance2I2vModel(model) ? [...(activeDraft.picsartSeedanceImageFileIds ?? [])] : [];
@@ -8686,18 +8629,12 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     try { validateSeedanceImageMentions(prompt, imageFileIds.length || imageUrls.length); }
     catch (error: any) { return ctx.reply(error.message); }
   }
-  const referenceModel = model === 'kling_v4' || model === 'kling_v4_omni' || model === 'wan_v3';
+  const referenceModel = model === 'kling_v4' || model === 'kling_v4_omni';
   const videoFileId = referenceModel ? activeDraft.picsartI2vVideoFileId : undefined;
   const referType = referenceModel ? activeDraft.picsartI2vVideoMode ?? 'feature' : undefined;
-  const wanDurationSeconds = model === 'wan_v3' ? activeDraft.wanDurationSeconds ?? 30 : undefined;
-  const wanReferenceMime = model === 'wan_v3' ? activeDraft.wanReferenceMime : undefined;
-  if (model === 'wan_v3' && videoFileId
-    && (activeDraft.wanReferenceDuration === undefined
-      || wanDurationSeconds !== wanOutputDuration(activeDraft.wanReferenceDuration))) {
-    return ctx.reply('Video belum diperiksa. Mulai ulang dari /menu.');
-  }
   if (!activeDraft.dbUserId || !model || !isPicsartI2vModelKey(model)
-    || (model !== 'kling_v4_t2v' && imageUrls.length === 0 && imageFileIds.length === 0 && !videoFileId)
+    || (model !== 'kling_v4_t2v' && model !== 'wan_v3'
+      && imageUrls.length === 0 && imageFileIds.length === 0 && !videoFileId)
     || (model === 'kling_v4_t2v' && imageUrls.length > 0)
     || (model === 'kling_v4_regular' && imageUrls.length !== 1)
     || (model === 'kling_v4_frames' && imageUrls.length !== 2)) {
@@ -8732,16 +8669,15 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     picsartSeedanceImageFileIds: undefined,
     picsartI2vFrameMessageIds: undefined, picsartI2vRatio: undefined,
     picsartI2vVideoFileId: undefined, picsartI2vVideoMode: undefined,
-    wanReferencePending: false, wanReferenceDuration: undefined, wanReferenceMime: undefined, wanDurationSeconds: undefined,
     picsartI2vDraftId: undefined, picsartI2vPendingImages: 0,
     picsartI2vDuration: undefined, picsartI2vDisplayLabel: undefined, picsartI2vPriceKey: undefined,
   });
   const statusMsg = await ctx.reply(
-    `⏳ Memproses ${publicLabel}${model === 'wan_v3' ? ` (${wanDurationSeconds} detik · 1080p)` : ''}...\nHasil dikirim otomatis (${kling4 ? 'biasanya 5–30 menit' : 'biasanya 3–10 menit'}).`,
+    `⏳ Memproses ${publicLabel}${model === 'wan_v3' ? ' (30 detik · 1080p)' : ''}...\nHasil dikirim otomatis (${kling4 ? 'biasanya 5–30 menit' : 'biasanya 3–10 menit'}).`,
     { parse_mode: 'Markdown' }
   );
   runPicsartI2v(ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, {
-    model, imageUrls, ratio, duration, displayLabel, priceKey, videoFileId, referType, wanDurationSeconds, wanReferenceMime, audioRefs,
+    model, imageUrls, ratio, duration, displayLabel, priceKey, videoFileId, referType, audioRefs,
     ...(imageFileIds.length ? { imageFileIds } : {}),
   }).catch(e => console.error(`[${userId}] ${publicLabel} error:`, e.message));
 }
@@ -8770,6 +8706,39 @@ async function handleKling4ProTxt(ctx: any) {
   let prompt: string;
   try { prompt = decodeKling4ProTxt(bytes); }
   catch (error: any) { return ctx.reply(error.message); }
+  return submitPicsartI2vPrompt(ctx, prompt, draft);
+}
+
+async function handleOneOverWan3Txt(ctx: any) {
+  const userId = ctx.from.id;
+  const draft = getSession(userId);
+  if (draft.mode !== 'picsart_i2v_wait_prompt' || draft.picsartI2vModel !== 'wan_v3') return;
+  const maxChars = ONEOVER_WAN3_PROMPT_LIMIT;
+  try {
+    validateSeedance25TxtDocument(ctx.message.document, maxChars);
+  } catch (error: any) {
+    return ctx.reply(error.message);
+  }
+  let bytes: Buffer;
+  try {
+    const link = await ctx.telegram.getFileLink(ctx.message.document.file_id);
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer',
+      timeout: 30_000,
+      maxContentLength: maxChars * 4 + 3,
+    });
+    bytes = Buffer.from(response.data);
+  } catch {
+    if (getSession(userId) === draft) return ctx.reply('File .txt tidak bisa dibaca atau terlalu besar. Maksimal 15.000 karakter UTF-8.');
+    return;
+  }
+  if (getSession(userId) !== draft) return;
+  let prompt: string;
+  try {
+    prompt = decodeSeedance25Txt(bytes, maxChars);
+  } catch (error: any) {
+    return ctx.reply(error.message);
+  }
   return submitPicsartI2vPrompt(ctx, prompt, draft);
 }
 
@@ -9051,12 +9020,12 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string) {
     const publicSettingsLabel = picsartI2vPublicSettings(model, settingsLabel, session.picsartI2vDuration);
     if (supportsMultiplePicsartI2vImages(model)) {
       const maxImages = maxPicsartI2vImages(model);
-      const referenceModel = model === 'kling_v4' || model === 'kling_v4_omni' || model === 'wan_v3';
+      const referenceModel = model === 'kling_v4' || model === 'kling_v4_omni';
       const received = session.picsartI2vFrameMessageIds ?? [];
       const messageId = ctx.message?.message_id;
       if (referenceModel && messageId && received.includes(messageId)) return;
       if (referenceModel && (session.picsartI2vImageUrls?.length ?? 0) >= maxImages) {
-        return ctx.reply(`Maksimal ${maxImages} gambar referensi. Kamu masih bisa menambah 1 video atau lanjut ke prompt.`, picsartI2vAddPhotoKeyboard(maxImages, model));
+          return ctx.reply(`Maksimal ${maxImages} gambar referensi. Lanjut ke prompt untuk meneruskan.`, picsartI2vAddPhotoKeyboard(maxImages, model));
       }
       const imageUrls = [...(session.picsartI2vImageUrls ?? []), fileUrl]
         .slice(0, maxImages);
@@ -9080,7 +9049,7 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string) {
       return ctx.reply(
         (model === 'kling_v3'
           ? `✅ Frame awal untuk *${displayLabel}* diterima!\n\nKirim frame akhir (opsional) atau lanjut ke prompt.`
-          : `✅ Foto acuan ke-${imageUrls.length} untuk *${displayLabel}* diterima!\n\nKirim foto berikutnya (maksimal ${maxImages})${model === 'wan_v3' ? ', tambah 1 video MP4/MOV (1–15 detik, maks. 19MB),' : ''} atau lanjut ke prompt.`),
+          : `✅ Foto acuan ke-${imageUrls.length} untuk *${displayLabel}* diterima!\n\nKirim foto berikutnya (maksimal ${maxImages}) atau lanjut ke prompt.`),
         { parse_mode: 'Markdown', ...picsartI2vAddPhotoKeyboard(imageUrls.length, model) }
       );
     }
@@ -9370,6 +9339,9 @@ bot.on('photo', async (ctx) => {
   const draft = getSession(ctx.from.id);
   const photo = ctx.message.photo[ctx.message.photo.length - 1];
   if (draft.mode === 'genjutsu') return genjutsuFlow.image(ctx, photo);
+  if (['picsart_i2v_wait_image', 'picsart_i2v_wait_prompt'].includes(draft.mode) && draft.picsartI2vModel === 'wan_v3') {
+    return ctx.reply('Wan 3.0 T2V tidak menerima foto referensi. Kirim prompt teks atau file .txt, atau /menu untuk batal.');
+  }
   if (draft.mode === 'seedance25_flash_wait_media') {
     return handleSeedance25FlashImage(ctx, photo.file_id, photo.file_size);
   }
@@ -9385,7 +9357,7 @@ bot.on('photo', async (ctx) => {
     if (photo.file_size && photo.file_size > SEEDANCE25_MAX_MEDIA_BYTES) return ctx.reply('Maksimal 19MB per file referensi.');
     return handleImageInput(ctx, '', photo.file_id);
   }
-  if (draft.mode === 'picsart_i2v_wait_image' && ['kling_v4', 'kling_v4_omni', 'wan_v3'].includes(draft.picsartI2vModel ?? '')) {
+  if (draft.mode === 'picsart_i2v_wait_image' && ['kling_v4', 'kling_v4_omni'].includes(draft.picsartI2vModel ?? '')) {
     return handleKling4ReferencePhoto(ctx, photo.file_id);
   }
   const fileLink = await ctx.telegram.getFileLink(photo.file_id);
@@ -9409,8 +9381,8 @@ bot.on('video', async (ctx) => {
   if (session.mode === 'genjutsu') return genjutsuFlow.video(ctx, vid);
   const MAX_VIDEO_BYTES = 19 * 1024 * 1024; // 19MB — Telegram bot API limit is 20MB
   if (session.mode === 'seedance25_flash_wait_media') return handleSeedance25FlashMedia(ctx, 'video', vid);
-  if (session.mode === 'picsart_i2v_wait_image' && session.picsartI2vModel === 'wan_v3') {
-    return handleWanReferenceVideo(ctx, vid);
+  if (['picsart_i2v_wait_image', 'picsart_i2v_wait_prompt'].includes(session.mode) && session.picsartI2vModel === 'wan_v3') {
+    return ctx.reply('Wan 3.0 T2V tidak menerima video referensi. Kirim prompt teks atau file .txt, atau /menu untuk batal.');
   }
 
   if (session.mode === 'flora_seedance_2_480_wait_image' || session.mode === 'flora_seedance_2_480_wait_prompt') {
@@ -10881,7 +10853,7 @@ bot.on('text', async (ctx) => {
       session.picsartI2vModel === 'kling_v4_frames'
         ? `Kirim ${(session.picsartI2vImageUrls?.length ?? 0) === 0 ? 'gambar awal (start frame)' : 'gambar akhir (end frame)'} terlebih dahulu, atau /menu untuk batal.`
         : session.picsartI2vModel === 'wan_v3'
-        ? '📸 Kirim 1–5 foto dan/atau 1 video MP4/MOV (1–15 detik, maks. 19MB), lalu tekan Lanjut ke Prompt. /menu untuk batal.'
+        ? 'Wan 3.0 hanya mendukung text-to-video. Mulai ulang dari /menu lalu kirim prompt teks atau file .txt tanpa referensi media.'
         : '📸 Mode ini butuh *foto acuan*. Kirim foto, atau /menu untuk batal.',
       { parse_mode: 'Markdown' }
     );
@@ -10996,6 +10968,14 @@ bot.on('document', async (ctx) => {
   const userId = ctx.from.id;
   const session = getSession(userId);
   const doc = ctx.message.document;
+  const wanPromptSession = ['picsart_i2v_wait_image', 'picsart_i2v_wait_prompt'].includes(session.mode)
+    && session.picsartI2vModel === 'wan_v3';
+  if (wanPromptSession && session.mode === 'picsart_i2v_wait_prompt' && /\.txt$/i.test(doc.file_name ?? '')) {
+    return handleOneOverWan3Txt(ctx);
+  }
+  if (wanPromptSession) {
+    return ctx.reply('Wan 3.0 T2V hanya menerima prompt teks atau file .txt UTF-8, tanpa foto/video referensi.');
+  }
   if (session.mode === 'genjutsu') {
     if (doc.mime_type?.startsWith('video/') || /\.(mp4|mov|webm)$/i.test(doc.file_name ?? '')) {
       return genjutsuFlow.video(ctx, doc);
@@ -11017,11 +10997,6 @@ bot.on('document', async (ctx) => {
     }
     return ctx.reply('Kirim gambar, video, atau audio referensi yang didukung.');
   }
-  if (session.mode === 'picsart_i2v_wait_image' && session.picsartI2vModel === 'wan_v3'
-    && (doc.mime_type?.startsWith('video/') || /\.(mp4|mov)$/i.test(doc.file_name ?? ''))) {
-    return handleWanReferenceVideo(ctx, doc);
-  }
-
   if ((session.mode === 'flora_seedance_2_480_wait_image' || session.mode === 'flora_seedance_2_480_wait_prompt')
     && (doc.mime_type?.startsWith('video/') || /\.mp4$/i.test(doc.file_name ?? ''))) {
     return handleFloraSeedance2VideoInput(ctx, doc);
@@ -11042,7 +11017,7 @@ bot.on('document', async (ctx) => {
 
   if (session.mode === 'picsart_i2v_wait_image' && ['kling_v4', 'kling_v4_omni'].includes(session.picsartI2vModel ?? '')
     && (doc.mime_type?.startsWith('video/') || /\.mp4$/i.test(doc.file_name ?? ''))) return handleKling4ReferenceVideo(ctx, doc);
-  if (session.mode === 'picsart_i2v_wait_image' && ['kling_v4', 'kling_v4_omni', 'wan_v3'].includes(session.picsartI2vModel ?? '')
+  if (session.mode === 'picsart_i2v_wait_image' && ['kling_v4', 'kling_v4_omni'].includes(session.picsartI2vModel ?? '')
     && doc.mime_type?.startsWith('image/')) return handleKling4ReferencePhoto(ctx, doc.file_id);
 
   if (session.mode === 'seedance25_flash_wait_prompt' && session.seedance25FlashProvider === 'p3_i2v') {
@@ -12208,8 +12183,6 @@ async function runPicsartI2v(
     referType?: 'feature' | 'base';
     ratio?: picsart.WanV3AspectRatio;
     duration?: Kling4Duration;
-    wanDurationSeconds?: number;
-    wanReferenceMime?: 'video/mp4' | 'video/quicktime';
     displayLabel?: string;
     priceKey?: 'picsart_wan_v3' | 'kling_21_pro';
   }
@@ -12225,7 +12198,6 @@ async function runPicsartI2v(
   const kling4Native = opts.model === 'kling_v4' || opts.model === 'kling_v4_t2v' || opts.model === 'kling_v4_omni' || opts.model === 'kling_v4_regular' || opts.model === 'kling_v4_frames';
   const nativeSettings = kling4Native
     ? cfg.settingsLabel.replace(/(?:10\/15|30) detik/, `${opts.duration ?? picsart.kling4DefaultDuration(opts.model)} detik`)
-    : wanHD ? cfg.settingsLabel.replace('30 detik', `${opts.wanDurationSeconds ?? 30} detik`)
     : cfg.settingsLabel;
   const settingsLabel = (seedance1080 || opts.model === 'ltx_pro' || opts.model === 'ltx_fast' || opts.model === 'creatify_boreal' || opts.model === 'wan_v3' || opts.model === 'pixverse_v6' || kling4Native) && opts.ratio
     ? `${opts.ratio} · ${nativeSettings}`
@@ -12270,62 +12242,64 @@ async function runPicsartI2v(
     let lastEdit = 0;
     let video: { buffer: Buffer; name: string; mime: string } | undefined;
     if (opts.videoFileId) {
-      if (opts.model !== 'kling_v4' && opts.model !== 'kling_v4_omni' && !wanHD) throw Error('PICSART_KLING4_UNEXPECTED_VIDEO');
+      if (opts.model !== 'kling_v4' && opts.model !== 'kling_v4_omni') throw Error('PICSART_I2V_UNEXPECTED_VIDEO');
       const link = await retryTelegramFileRead(() => bot.telegram.getFileLink(opts.videoFileId!));
       const response = await retryTelegramFileRead(() => telegramHttp.get(link.href, {
         responseType: 'arraybuffer', timeout: 60000, maxContentLength: KLING4_REFERENCE_VIDEO_MAX_BYTES,
       }));
-      const mime = wanHD ? opts.wanReferenceMime ?? 'video/mp4' : 'video/mp4';
-      video = { buffer: Buffer.from(response.data), name: mime === 'video/quicktime' ? 'reference.mov' : 'reference.mp4', mime };
-      if (wanHD && wanOutputDuration(await inspectWanReferenceVideo(video.buffer)) !== opts.wanDurationSeconds) {
-        throw Error('WAN_REFERENCE_DURATION_CHANGED');
-      }
+      video = { buffer: Buffer.from(response.data), name: 'reference.mp4', mime: 'video/mp4' };
     }
     const audios = opts.audioRefs?.length ? await loadSeedanceReferenceAudios(opts.audioRefs, downloadTelegramFileBuffer) : [];
-    const result = await (opts.model === 'wan_v3' ? generateVivareelWan : picsart.generatePicsartI2v)({
-      userId: dbUserId,
-      model: opts.model,
-      prompt,
-      images,
-      audios,
-      video, referType: opts.referType,
-      ratio: opts.ratio,
-      duration: opts.duration,
-      onStatus: (providerStage) => {
-        const text = providerStage === 'upload'
-          ? `⏳ ${label}: mengunggah referensi ke server... (1/3)`
-          : providerStage === 'submit'
-            ? `⏳ ${label}: mengirim perintah ke server... (2/3)`
-            : `⏳ ${label}: video sedang dibuat... (3/3)\n⏱️ Biasanya ${kling4Native ? '5–30' : '3–10'} menit. Jangan tutup chat ini.`;
-        stage = providerStage;
-        console.log(`[picsart-i2v] user=${userId} model=${opts.model} label="${label}" stage=${providerStage}`);
-        lastEdit = Date.now();
-        bot.telegram.editMessageText(chatId, statusMsgId, undefined, text).catch(() => {});
-      },
-      onPoll: (elapsedSec: number) => {
-        if (Date.now() - lastEdit < 30_000) return;
-        lastEdit = Date.now();
-        const mins = Math.floor(elapsedSec / 60);
-        const secs = elapsedSec % 60;
-        const elapsed = mins > 0 ? `${mins} menit ${secs} detik` : `${secs} detik`;
-        bot.telegram.editMessageText(
-          chatId,
-          statusMsgId,
-          undefined,
-          `⏳ ${label}: video sedang dibuat... (3/3)\n⏱️ Sudah berjalan ${elapsed}. Video akan dikirim otomatis.`
-        ).catch(() => {});
-      },
-    });
+    const reportProviderStage = (providerStage: 'upload' | 'submit' | 'poll' | 'export') => {
+      const text = providerStage === 'upload'
+        ? `⏳ ${label}: mengunggah referensi ke server... (1/3)`
+        : providerStage === 'submit'
+          ? `⏳ ${label}: mengirim perintah ke server... (2/3)`
+          : `⏳ ${label}: video sedang dibuat... (3/3)\n⏱️ Biasanya ${kling4Native ? '5–30' : '3–10'} menit. Jangan tutup chat ini.`;
+      stage = providerStage;
+      console.log(`[picsart-i2v] user=${userId} model=${opts.model} label="${label}" stage=${providerStage}`);
+      lastEdit = Date.now();
+      bot.telegram.editMessageText(chatId, statusMsgId, undefined, text).catch(() => {});
+    };
+    const reportPoll = (elapsedSec: number) => {
+      if (Date.now() - lastEdit < 30_000) return;
+      lastEdit = Date.now();
+      const mins = Math.floor(elapsedSec / 60);
+      const secs = elapsedSec % 60;
+      const elapsed = mins > 0 ? `${mins} menit ${secs} detik` : `${secs} detik`;
+      bot.telegram.editMessageText(
+        chatId,
+        statusMsgId,
+        undefined,
+        `⏳ ${label}: video sedang dibuat... (3/3)\n⏱️ Sudah berjalan ${elapsed}. Video akan dikirim otomatis.`
+      ).catch(() => {});
+    };
+    const result = opts.model === 'wan_v3'
+      ? await generateOneOverWan3({
+          prompt,
+          ratio: opts.ratio === '16:9' ? '16:9' : '9:16',
+          onStatus: providerStage => reportProviderStage(providerStage),
+          onPoll: reportPoll,
+        })
+      : await picsart.generatePicsartI2v({
+          userId: dbUserId,
+          model: opts.model,
+          prompt,
+          images,
+          audios,
+          video, referType: opts.referType,
+          ratio: opts.ratio,
+          duration: opts.duration,
+          onStatus: reportProviderStage,
+          onPoll: reportPoll,
+        });
 
     stage = 'finishing';
-    // Wan requires both logo cropping and actual Renderful 1080p finishing.
+    // OneOver Wan outputs clean 480p; keep the mandatory Renderful 1080p finish.
     let upscaleSource = result.url;
     if (wanHD) {
       await bot.telegram.editMessageText(chatId, statusMsgId, undefined,
-        `⏳ ${label}: menyiapkan hasil 1080p dengan crop otomatis...`).catch(() => {});
-      const cropped = await prepareWanDelivery(result.url, opts.ratio ?? '9:16', opts.wanDurationSeconds ?? 30);
-      // Renderful must receive our cropped bytes, never the branded provider source.
-      upscaleSource = await publishMedia(cropped, true, undefined, true);
+        `⏳ ${label}: menyiapkan hasil 1080p...`).catch(() => {});
     }
     // Every Kling 4 route delivers the provider's native video directly.
     const finalVideo = (seedance1080 || wanHD)

@@ -2694,8 +2694,8 @@ export const PICSART_I2V_MODELS: Record<PicsartI2vModelKey, PicsartI2vModelConfi
     pollAttempts: 180,
   },
   wan_v3: {
-    label: 'Wan 3.0 1080p',
-    settingsLabel: '30 detik · 1080p · crop otomatis',
+    label: 'Wan 3.0',
+    settingsLabel: '30 detik · 480p source → 1080p',
     workflowPath: 'wan/v3/video',
     pool: 'p500',
     pollAttempts: 240,
@@ -3673,8 +3673,8 @@ export async function generatePicsartI2v(input: {
   onStatus?: (stage: 'upload' | 'submit' | 'poll' | 'export') => void;
   onPoll?: (elapsedSec: number) => void;
 }): Promise<{ url: string; credits?: number }> {
-  // The public Wan route now uses Vivareel; fail closed for stale callers.
-  if (input.model === 'wan_v3') throw Error('WAN_V3_USES_VIVAREEL');
+  // The public Wan route uses the separate OneOver REST adapter; fail closed here.
+  if (input.model === 'wan_v3') throw Error('WAN_V3_USES_ONEOVER');
   const cfg = PICSART_I2V_MODELS[input.model];
   if (input.audios?.length && !['seedance_2', 'seedance_2_fast', 'seedance_2_mini'].includes(input.model)) {
     throw Error('SEEDANCE2_AUDIO_UNSUPPORTED_MODEL');

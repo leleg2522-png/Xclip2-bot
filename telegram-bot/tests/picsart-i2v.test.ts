@@ -689,8 +689,8 @@ assert.deepEqual(wan, {
 });
 
 const wan3Portrait = buildPicsartI2vParams('wan_v3', prompt, imageUrl, { ratio: '9:16' });
-assert.equal(PICSART_I2V_MODELS.wan_v3.settingsLabel, '30 detik · 1080p · crop otomatis');
-assert.equal(PICSART_I2V_MODELS.wan_v3.label, 'Wan 3.0 1080p');
+assert.equal(PICSART_I2V_MODELS.wan_v3.settingsLabel, '30 detik · 480p source → 1080p');
+assert.equal(PICSART_I2V_MODELS.wan_v3.label, 'Wan 3.0');
 assert.doesNotMatch(JSON.stringify(wan3Portrait), /prime/i);
 assert.deepEqual(wan3Portrait, {
   model: 'wan3.0-video',
@@ -779,7 +779,7 @@ assert.match(botSource, /mode_pi2v_wan_v3/);
 assert.match(botSource, /mode_pi2v_pixverse_v6/);
 assert.match(botSource, /mode_pi2v_kling_omni/);
 assert.match(botSource, /picsart_kling_omni: 3500/);
-assert.match(botSource, /picsart_wan_v3: 6000/);
+assert.match(botSource, /picsart_wan_v3: 4500/);
 assert.match(botSource, /picsart_seedance_2_mini: 3500/);
 assert.match(botSource, /picsart_seedance_2: 4000/);
 assert.match(botSource, /gemini_omni: 2500/);
@@ -812,7 +812,7 @@ assert.match(botSource, /go12_res_4k/);
 assert.match(botSource, /gomniResolution/);
 assert.match(botSource, /GEMINI_OMNI_12_MAX_IMAGES/);
 assert.doesNotMatch(botSource, /menyiapkan video akhir \$\{opts\.exportResolution\}/);
-assert.match(botSource, /Wan 3\.0 • hingga 30 detik • 1080p/);
+assert.match(botSource, /Wan 3\.0 T2V • 30 detik • 1080p/);
 assert.match(botSource, /Seedance 2\.0 Mini 1080p/);
 assert.match(botSource, /Seedance 2 Mini Video Edit 480p/);
 assert.match(botSource, /mode_seedance_mini_edit/);
@@ -845,11 +845,10 @@ assert.match(botSource, /Seedance 2\.0 1080p/);
 assert.match(botSource, /picsart_ratio_916/);
 assert.match(botSource, /picsart_ratio_169/);
 assert.match(botSource, /supportsMultiplePicsartI2vImages/);
-assert.match(
-  botSource,
-  /function supportsMultiplePicsartI2vImages[\s\S]*model === 'wan_v3'/,
-  'Wan 3.0 must accept up to five reference images'
-);
+const multipleI2vImagesHelper = botSource.match(
+  /function supportsMultiplePicsartI2vImages\(model\?: picsart\.PicsartI2vModelKey\): boolean \{([\s\S]*?)\n\}/
+)?.[1] ?? '';
+assert.doesNotMatch(multipleI2vImagesHelper, /wan_v3/, 'regular Wan 3.0 is text-to-video only');
 assert.match(botSource, /picsart_i2v_add_photo/);
 assert.match(botSource, /PICSART_I2V_MAX_IMAGES/);
 assert.match(botSource, /mode_oneover_seedance25[\s\S]*oneover_wait_image/);
