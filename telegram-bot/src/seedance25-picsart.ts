@@ -4,6 +4,7 @@ export const SEEDANCE25_RATIOS = ['16:9', '9:16'] as const;
 export const SEEDANCE25_MAX_IMAGES = 30;
 export const SEEDANCE25_MAX_VIDEOS = 10;
 export const SEEDANCE25_MAX_AUDIOS = 10;
+export const ONEOVER_SEEDANCE25_MAX_IMAGES = 10;
 export const SEEDANCE25_MAX_PROMPT_CHARS = 20000;
 export const SEEDANCE25_MAX_MEDIA_BYTES = 19 * 1024 * 1024;
 export const SEEDANCE25_MAX_TOTAL_BYTES = 100 * 1024 * 1024;
@@ -42,10 +43,11 @@ export function validateSeedance25Request(
     || !Number.isInteger(videoCount) || videoCount < 0 || videoCount > SEEDANCE25_MAX_VIDEOS
     || !Number.isInteger(audioCount) || audioCount < 0 || audioCount > SEEDANCE25_MAX_AUDIOS
     || (settings.provider === 'venice' && audioCount > 0 && imageCount + videoCount === 0)
-    || (settings.provider === 'oneover' && (imageCount > 1 || videoCount > 0 || audioCount > 0))
+    || (settings.provider === 'oneover'
+      && (imageCount > ONEOVER_SEEDANCE25_MAX_IMAGES || videoCount > 0 || audioCount > 0))
     || (settings.mode === 't2v' ? imageCount + videoCount + audioCount !== 0
       : settings.provider === 'oneover'
-        ? imageCount !== 1 || videoCount !== 0 || audioCount !== 0
+        ? imageCount < 1 || imageCount > ONEOVER_SEEDANCE25_MAX_IMAGES || videoCount !== 0 || audioCount !== 0
         : imageCount + videoCount + audioCount < 1)) {
     throw Error('SEEDANCE25_INVALID_SETTINGS');
   }

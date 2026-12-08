@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { OneOverWan3KeyPool } from './oneover-wan3-key-pool';
+import { ONEOVER_SEEDANCE25_MAX_IMAGES } from './seedance25-picsart';
 
 const ONEOVER_REST_BASE = 'https://api.oneover.com/functions/v1';
 export const ONEOVER_SEEDANCE25_MODEL = 'seedance-2.5';
@@ -19,7 +20,7 @@ export interface OneOverSeedance25Input {
   prompt: string;
   ratio: OneOverSeedance25Ratio;
   audio: boolean;
-  referenceImage?: OneOverSeedance25Image;
+  referenceImages?: OneOverSeedance25Image[];
   onStatus?: (stage: 'submit' | 'poll') => void;
   onPoll?: (elapsedSeconds: number) => void;
   onAccepted?: (result: { requestId: string; creditsEstimate?: number }) => Promise<void> | void;
@@ -41,20 +42,21 @@ export class OneOverSeedance25Error extends Error {
 
 export function buildOneOverSeedance25Payload(input: OneOverSeedance25Input) {
   const prompt = input.prompt.trim();
+  const referenceImages = input.referenceImages ?? [];
   if (!prompt || prompt.length > ONEOVER_SEEDANCE25_PROMPT_LIMIT) {
     throw new OneOverSeedance25Error('ONEOVER_SEEDANCE25_PROMPT_INVALID');
   }
   if (!['9:16', '16:9'].includes(input.ratio) || typeof input.audio !== 'boolean') {
     throw new OneOverSeedance25Error('ONEOVER_SEEDANCE25_SETTINGS_INVALID');
   }
-  if (input.referenceImage && (
-    !Buffer.isBuffer(input.referenceImage.buffer)
-    || !input.referenceImage.buffer.length
-    || !['image/jpeg', 'image/png', 'image/webp'].includes(input.referenceImage.mime)
-  )) {
+  if (referenceImages.length > ONEOVER_SEEDANCE25_MAX_IMAGES
+    || referenceImages.some(image => !Buffer.isBuffer(image.buffer)
+      || !image.buffer.length
+      || !['image/jpeg', 'image/png', 'image/webp'].includes(image.mime))) {
     throw new OneOverSeedance25Error('ONEOVER_SEEDANCE25_REFERENCE_INVALID');
   }
 
+  const [primaryImage, ...additionalImages] = referenceImages;
   return {
     model: ONEOVER_SEEDANCE25_MODEL,
     prompt,
@@ -62,8 +64,13 @@ export function buildOneOverSeedance25Payload(input: OneOverSeedance25Input) {
     resolution: ONEOVER_SEEDANCE25_RESOLUTION,
     aspect_ratio: input.ratio,
     generate_audio: input.audio,
-    omni_task: input.referenceImage ? 'reference_to_video' as const : 'text_to_video' as const,
-    ...(input.referenceImage ? { reference_image: input.referenceImage.buffer.toString('base64') } : {}),
+    omni_task: referenceImages.length ? 'reference_to_video' as const : 'text_to_video' as const,
+    ...(primaryImage ? {
+      reference_image: primaryImage.buffer.toString('base64'),
+      ...(additionalImages.length
+        ? { reference_images: additionalImages.map(image => image.buffer.toString('base64')) }
+        : {}),
+    } : {}),
   };
 }
 

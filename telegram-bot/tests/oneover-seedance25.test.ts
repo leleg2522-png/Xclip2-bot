@@ -10,7 +10,10 @@ import {
   ONEOVER_SEEDANCE25_RESOLUTION,
 } from '../src/oneover-seedance25';
 import { executeOneOverSeedance25Order } from '../src/oneover-seedance25-order';
-import { validateSeedance25Request } from '../src/seedance25-picsart';
+import {
+  ONEOVER_SEEDANCE25_MAX_IMAGES,
+  validateSeedance25Request,
+} from '../src/seedance25-picsart';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const requestId = '1f77bc68-48d4-4ec4-8f0b-18f8b59b81a1';
@@ -31,17 +34,34 @@ async function contracts() {
   const bytes = Buffer.from('single-reference');
   const i2v = buildOneOverSeedance25Payload({
     prompt: 'character walking', ratio: '9:16', audio: false,
-    referenceImage: { buffer: bytes, mime: 'image/png' },
+    referenceImages: [{ buffer: bytes, mime: 'image/png' }],
   });
   assert.equal(i2v.omni_task, 'reference_to_video');
   assert.equal(i2v.reference_image, bytes.toString('base64'));
+  assert.equal('reference_images' in i2v, false);
   assert.equal(i2v.generate_audio, false);
+  const tenImages = Array.from({ length: ONEOVER_SEEDANCE25_MAX_IMAGES }, (_, index) => ({
+    buffer: Buffer.from(`reference-${index + 1}`), mime: 'image/jpeg',
+  }));
+  const multiRef = buildOneOverSeedance25Payload({
+    prompt: 'use all references', ratio: '16:9', audio: true, referenceImages: tenImages,
+  });
+  assert.equal(multiRef.reference_image, tenImages[0].buffer.toString('base64'));
+  assert.deepEqual(
+    multiRef.reference_images,
+    tenImages.slice(1).map(image => image.buffer.toString('base64')),
+  );
+  assert.equal(multiRef.reference_images.length, 9);
+  assert.throws(() => buildOneOverSeedance25Payload({
+    prompt: 'too many', ratio: '9:16', audio: false,
+    referenceImages: [...tenImages, { buffer: bytes, mime: 'image/jpeg' }],
+  }), /ONEOVER_SEEDANCE25_REFERENCE_INVALID/);
   assert.throws(() => buildOneOverSeedance25Payload({
     prompt: 'x'.repeat(15_001), ratio: '9:16', audio: true,
   }), /ONEOVER_SEEDANCE25_PROMPT_INVALID/);
   assert.throws(() => buildOneOverSeedance25Payload({
     prompt: 'test', ratio: '9:16', audio: true,
-    referenceImage: { buffer: bytes, mime: 'image/gif' },
+    referenceImages: [{ buffer: bytes, mime: 'image/gif' }],
   }), /ONEOVER_SEEDANCE25_REFERENCE_INVALID/);
 
   const settings = {
@@ -50,11 +70,17 @@ async function contracts() {
   };
   validateSeedance25Request(settings, 'text', 0, 0, 0);
   validateSeedance25Request({ ...settings, mode: 'reference' }, 'text', 1, 0, 0);
+  validateSeedance25Request(
+    { ...settings, mode: 'reference' }, 'text', ONEOVER_SEEDANCE25_MAX_IMAGES, 0, 0,
+  );
   for (const counts of [[2, 0, 0], [1, 1, 0], [1, 0, 1], [0, 0, 0]] as const) {
     assert.throws(() => validateSeedance25Request(
       { ...settings, mode: 'reference' }, 'text', counts[0], counts[1], counts[2],
     ), /SEEDANCE25_INVALID_SETTINGS/);
   }
+  assert.throws(() => validateSeedance25Request(
+    { ...settings, mode: 'reference' }, 'text', ONEOVER_SEEDANCE25_MAX_IMAGES + 1, 0, 0,
+  ), /SEEDANCE25_INVALID_SETTINGS/);
   assert.throws(() => validateSeedance25Request(settings, 'text', 1, 0, 0), /SEEDANCE25_INVALID_SETTINGS/);
 }
 
@@ -74,7 +100,9 @@ async function clientSafety() {
   }, async () => {});
   const result = await client.generate({
     prompt: 'one photo reference', ratio: '9:16', audio: true,
-    referenceImage: { buffer: Buffer.from('image-bytes'), mime: 'image/jpeg' },
+    referenceImages: Array.from({ length: ONEOVER_SEEDANCE25_MAX_IMAGES }, (_, index) => ({
+      buffer: Buffer.from(`image-bytes-${index + 1}`), mime: 'image/jpeg',
+    })),
     onStatus: status => statuses.push(status),
   });
   assert.deepEqual(result, {
@@ -91,7 +119,9 @@ async function clientSafety() {
   assert.equal(payload.duration, 30);
   assert.equal(payload.resolution, '480p');
   assert.equal(payload.omni_task, 'reference_to_video');
-  assert.equal(payload.reference_image, Buffer.from('image-bytes').toString('base64'));
+  assert.equal(payload.reference_image, Buffer.from('image-bytes-1').toString('base64'));
+  assert.equal(payload.reference_images.length, ONEOVER_SEEDANCE25_MAX_IMAGES - 1);
+  assert.equal(payload.reference_images[8], Buffer.from('image-bytes-10').toString('base64'));
   assert.equal(new URL(calls.find(call => call.init?.method !== 'POST')!.url).searchParams.get('request_id'), requestId);
 
   let submitCalls = 0;
