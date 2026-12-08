@@ -13,6 +13,7 @@ import { isRetiredVideoCallback, retiredVideoModelsGuard } from '../src/retired-
 import { MODEL_CONTROL_ITEMS } from '../src/model-availability';
 import { seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText } from '../src/seedance25-weekend-promo';
 import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
+import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
 assert(source.indexOf('bot.use(retiredVideoModelsGuard(') < source.indexOf('bot.start('));
@@ -22,6 +23,7 @@ const disabledPrices = new Set<string>();
 const prices = vm.createContext({
   SEEDANCE12,
   SEEDANCE25_EDAN_480,
+  ONEOVER_SEEDANCE25_MAX_IMAGES,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   picsart: { kling4DurationsForModel },
   CHINA_VIDEO_MODELS, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, GENJUTSU_PRICES,
@@ -44,6 +46,7 @@ const tariff = vm.runInContext('hargaText()', prices);
 assert.match(tariff, /Seedance 2\.5 Biasa Teks\/TXT \/ 1–10 foto \(30s, 480p, audio\) — Rp15000/);
 assert.match(tariff, /Seedance 2\.5 · 12 detik \(480p, 1–10 gambar\) — Rp4499/);
 assert.match(tariff, /Seedance 2\.5 P3 Hemat \(maks\. 10 gambar, 30 detik, hasil 1080p\) — Rp1000/);
+assert.match(tariff, /Seedance 2\.5 Teks \/ hingga 10 foto \(30s, 1080p\)/);
 assert.doesNotMatch(tariff, /Wan v2|Wan 3\.0 \(30 detik · 480p\)|Seedance 2\.0 \(15 detik · 480p\)|HappyHorse/i);
 assert.match(tariff, /Wan 3\.0 T2V \(30 detik · 1080p\)/);
 assert.match(tariff, /Seedance 2 Uncensored/);

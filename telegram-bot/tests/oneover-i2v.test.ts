@@ -45,7 +45,7 @@ assert.match(bot, /alriz_seedance_25: 5000/);
 assert.match(bot, /picsart_seedance_25: VENICE_SEEDANCE25_PRICE/);
 assert.doesNotMatch(bot, /picsart_seedance_25_720/);
 assert.match(bot, /picsart_wan_v3: 4500/);
-assert.match(bot, /Seedance 2\.5 • Teks \/ 1 Foto Referensi/);
+assert.match(bot, /Seedance 2\.5 • Teks \/ hingga \$\{ONEOVER_SEEDANCE25_MAX_IMAGES\} Foto Referensi/);
 assert.doesNotMatch(bot, /Seedance 2\.5 • Teks \/ Gambar \/ Video \/ Audio/);
 assert.doesNotMatch(bot, /Markup\.button\.callback\('720p', 'seedance25_res_720'\)/);
 assert.doesNotMatch(bot, /Provider: \*Freebeat Bridge\*/);

@@ -73,7 +73,7 @@ async function contracts() {
   validateSeedance25Request(
     { ...settings, mode: 'reference' }, 'text', ONEOVER_SEEDANCE25_MAX_IMAGES, 0, 0,
   );
-  for (const counts of [[2, 0, 0], [1, 1, 0], [1, 0, 1], [0, 0, 0]] as const) {
+  for (const counts of [[1, 1, 0], [1, 0, 1], [0, 0, 0]] as const) {
     assert.throws(() => validateSeedance25Request(
       { ...settings, mode: 'reference' }, 'text', counts[0], counts[1], counts[2],
     ), /SEEDANCE25_INVALID_SETTINGS/);

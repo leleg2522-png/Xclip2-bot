@@ -39,7 +39,7 @@
 - [ChinaAPI video and billing](chinaapi-video-billing.md) — live catalog beats SEO; unlimited key quota is not wallet balance; Wan 3.0 pricing and request fields depend on resolution.
 - [Vinc browser API](vinc-browser-api.md) — completed Seedance 2.5 T2V evidence; sanitized HAR lacks login, and catalog I2V entries do not prove a working upload/generate flow.
 - [NovAI Seedance API](novai-seedance-api.md) — main-domain API works; Seedance 2.5 is listed, but trial video submit returned 403 despite advertised trial support.
-- [Seedance 2.5 primary route](seedance25-primary-route.md) — OneOver 30s/480p → mandatory Renderful 1080p, fixed Rp20k, T2V or one reference image; keep P2/P3/Flash separate.
+- [Seedance 2.5 primary route](seedance25-primary-route.md) — OneOver 30s/480p → mandatory Renderful 1080p, fixed Rp20k, T2V or up to 10 image references; keep P2/P3/Flash separate.
 - [Venice API access](venice-api-access.md) — inference balances use api_keys/rate_limits; billing 401 and queue 402 do not prove an invalid key or zero funds.
 - [Seedance Uncensored customer labels](seedance-uncensored-labels.md) — do not show Seedance 2.5 Uncensored's native source resolution in customer-facing bot copy; advertise the 1K delivered result.
 - [Aiveed API](aiveed-api.md) — image test succeeded; Banana 2.1 requested 1K delivered 768px; honor polling rate limits without resubmitting.

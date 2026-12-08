@@ -15,6 +15,7 @@ import { filterModelRows, modelControlKeyForCallback } from '../src/model-availa
 import { SEEDANCE12 } from '../src/seedance12';
 import { SML_P4 } from '../src/sml-seedance25';
 import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
+import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
@@ -29,6 +30,7 @@ const context = vm.createContext({
   SEEDANCE12,
   SML_P4,
   SEEDANCE25_EDAN_480,
+  ONEOVER_SEEDANCE25_MAX_IMAGES,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
   filterModelRows, modelControlKeyForCallback,
@@ -68,6 +70,8 @@ assert.equal(vm.runInContext("isGenerationEntryCallback('mode_seedance12')", con
 assert.equal(videoFamilyForCallback('mode_seedance12'), 'seedance');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance12').text,
   /12 detik · 480p · 1–10 gambar · Rp4\.499/);
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_oneover_seedance25').text,
+  /Seedance 2\.5.*hingga 10 Foto Referensi/);
 disabledModelKeys.add('video_seedance25_12');
 assert(!JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)))
   .flat().some((b: any) => b.callback_data === 'mode_seedance12'));

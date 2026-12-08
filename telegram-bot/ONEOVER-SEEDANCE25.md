@@ -7,9 +7,14 @@ Flash, Genjutsu, Uncensored, and the legacy OneOver I2V product remain separate.
   read-only model catalog.
 - Provider generation: 30 seconds at 480p, 16:9 or 9:16, with output audio
   selectable on or off.
-- Inputs: text-to-video, or text plus exactly one character/style reference
-  image. The public model catalog permits more references, but this bot product
-  intentionally accepts only one. Video and audio references stay disabled.
+- Inputs: text-to-video, or text plus 1–10 character/style reference images.
+  Each image is limited to 19MB and the combined image total to 100MB. Video and
+  audio references stay disabled.
+- Multi-image API payload: the bot sends the first image as `reference_image`
+  and any remaining images as `reference_images`. The account model catalog
+  advertises up to 30 references, but the public video OpenAPI schema only
+  documents `reference_image`; the additional-image field has not been
+  live-verified. Confirm it with an approved provider test before releasing.
 - Delivery: every generated video must pass through the existing Renderful
   1080p finishing step. Never deliver native 480p as a fallback. Generation,
   finishing, and delivery failures refund the full customer charge.

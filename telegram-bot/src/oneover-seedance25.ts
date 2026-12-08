@@ -57,6 +57,9 @@ export function buildOneOverSeedance25Payload(input: OneOverSeedance25Input) {
   }
 
   const [primaryImage, ...additionalImages] = referenceImages;
+  // The account catalog allows multiple references. The video OpenAPI schema
+  // only documents reference_image; reference_images follows OneOver's
+  // additional-reference naming convention and still needs a live verification.
   return {
     model: ONEOVER_SEEDANCE25_MODEL,
     prompt,

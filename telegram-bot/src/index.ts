@@ -2236,6 +2236,7 @@ interface Session {
   // Seedance 2.5 media wizard stores Telegram file IDs, not bot-token download URLs.
   oneoverImageUrl?: string;
   seedance25ImageFileIds?: string[];
+  seedance25ImageFileSizes?: number[];
   seedance25Videos?: Seedance25Media[];
   seedance25Audios?: Seedance25Media[];
   seedance25PendingUploads?: number;
@@ -3077,7 +3078,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('🌊 Seedance 2.0 Mini 1080p', 'mode_pi2v_seedance_2_mini')],
     [Markup.button.callback('🌊 Seedance 2.0 Fast 1080p', 'mode_pi2v_seedance_2_fast')],
     [Markup.button.callback('🌊 Seedance 2.0 1080p', 'mode_pi2v_seedance_2')],
-    [Markup.button.callback('🌊 Seedance 2.5 • Teks / 1 Foto Referensi', 'mode_oneover_seedance25')],
+    [Markup.button.callback(`🌊 Seedance 2.5 • Teks / hingga ${ONEOVER_SEEDANCE25_MAX_IMAGES} Foto Referensi`, 'mode_oneover_seedance25')],
     [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
@@ -6460,6 +6461,7 @@ bot.on('callback_query', async (ctx) => {
       mode: 'idle',
       oneoverImageUrl: undefined,
       seedance25ImageFileIds: [],
+      seedance25ImageFileSizes: [],
       seedance25Videos: [],
       seedance25Audios: [],
       seedance25PendingUploads: 0,
@@ -6490,6 +6492,7 @@ bot.on('callback_query', async (ctx) => {
       seedance25P3Duration: p3I2v ? 30 : undefined,
       oneoverImageUrl: undefined,
       seedance25ImageFileIds: undefined,
+      seedance25ImageFileSizes: undefined,
       seedance25Videos: undefined,
       seedance25Audios: undefined,
       seedance25PendingUploads: 0,
@@ -6645,6 +6648,7 @@ bot.on('callback_query', async (ctx) => {
       seedance25Step: textOnly ? 'prompt' : 'media',
       oneoverImageUrl: undefined,
       seedance25ImageFileIds: [],
+      seedance25ImageFileSizes: [],
       seedance25Videos: [],
       seedance25Audios: [],
       seedance25PendingUploads: 0,
@@ -6652,7 +6656,7 @@ bot.on('callback_query', async (ctx) => {
       seedance25VideoMime: undefined,
     });
     const instructions = settings.provider === 'oneover'
-      ? `Kirim 1–${ONEOVER_SEEDANCE25_MAX_IMAGES} foto JPG, PNG, atau WebP sebagai referensi karakter/gaya. Maksimal 19MB per foto. Video dan audio referensi tidak didukung.`
+      ? `Kirim 1–${ONEOVER_SEEDANCE25_MAX_IMAGES} foto JPG, PNG, atau WebP sebagai referensi karakter/gaya. Maksimal 19MB per foto dan 100MB total. Video dan audio referensi tidak didukung.`
       : settings.provider === 'venice'
       ? 'Kirim hingga 30 gambar, 10 video, dan 10 audio. Audio wajib disertai gambar/video. Video/audio 2–30 detik per file, total masing-masing 30 detik. Maksimal 19MB per file (audio 15MB), 100MB gabungan. Gambar minimal sisi pendek 300px, rasio >0,4 dan <2,5; bukan pengunci frame awal/akhir. Referensi yang menampilkan orang tidak didukung.'
       : 'Kirim hingga 30 gambar, 10 video, dan 10 audio (boleh dicampur atau audio saja). Total video maksimal 30 detik, total audio maksimal 30 detik; 19MB per file dan 100MB gabungan. Gambar menjadi referensi, bukan pengunci frame awal/akhir.';
@@ -8302,7 +8306,8 @@ async function submitSeedance25Prompt(ctx: any, rawPrompt: string, expectedSetti
   // so concurrent documents/messages cannot create duplicate paid jobs.
   setSession(userId, {
     mode: 'idle', seedance25Step: undefined, oneoverImageUrl: undefined,
-    seedance25ImageFileIds: undefined, seedance25Videos: undefined, seedance25Audios: undefined,
+    seedance25ImageFileIds: undefined, seedance25ImageFileSizes: undefined,
+    seedance25Videos: undefined, seedance25Audios: undefined,
     seedance25PendingUploads: 0, seedance25VideoFileId: undefined,
     seedance25VideoMime: undefined, seedance25Ratio: undefined, seedance25Settings: undefined,
   });
@@ -8891,7 +8896,7 @@ async function handleHappyWanTxt(ctx: any) {
   return submitPicsartI2vPrompt(ctx, prompt, draft);
 }
 
-async function handleImageInput(ctx: any, fileUrl: string, fileId?: string) {
+async function handleImageInput(ctx: any, fileUrl: string, fileId?: string, fileSize?: number) {
   const userId = ctx.from.id;
   const session = getSession(userId);
 
@@ -9232,10 +9237,18 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string) {
     }
     const imageFileIds = [...(session.seedance25ImageFileIds ?? []), fileId]
       .slice(0, max);
+    const imageFileSizes = session.seedance25ImageFileSizes ?? [];
+    const totalImageBytes = imageFileSizes.reduce((sum, size) => sum + size, 0) + (fileSize ?? 0);
+    if (session.seedance25Settings.provider === 'oneover' && totalImageBytes > SEEDANCE25_MAX_TOTAL_BYTES) {
+      return ctx.reply('Total ukuran foto referensi Seedance 2.5 maksimal 100MB.', keyboard);
+    }
     const reachedLimit = imageFileIds.length >= max;
     setSession(userId, {
       oneoverImageUrl: imageFileIds[0],
       seedance25ImageFileIds: imageFileIds,
+      seedance25ImageFileSizes: session.seedance25Settings.provider === 'oneover'
+        ? [...imageFileSizes, fileSize ?? 0]
+        : undefined,
       mode: 'oneover_wait_image',
     });
     if (reachedLimit) {
@@ -9518,7 +9531,7 @@ bot.on('photo', async (ctx) => {
   }
   if (draft.mode === 'oneover_wait_image') {
     if (photo.file_size && photo.file_size > SEEDANCE25_MAX_MEDIA_BYTES) return ctx.reply('Maksimal 19MB per file referensi.');
-    return handleImageInput(ctx, '', photo.file_id);
+    return handleImageInput(ctx, '', photo.file_id, photo.file_size);
   }
   if (draft.mode === 'picsart_i2v_wait_image' && ['kling_v4', 'kling_v4_omni'].includes(draft.picsartI2vModel ?? '')) {
     return handleKling4ReferencePhoto(ctx, photo.file_id);
@@ -11065,7 +11078,7 @@ bot.on('text', async (ctx) => {
   if (session.mode === 'oneover_wait_image') {
     return ctx.reply(
       session.seedance25Settings?.provider === 'oneover'
-        ? `📸 Kirim 1–${ONEOVER_SEEDANCE25_MAX_IMAGES} foto referensi (maksimal 19MB per foto), lalu tekan lanjut. Video dan audio referensi tidak didukung.`
+        ? `📸 Kirim 1–${ONEOVER_SEEDANCE25_MAX_IMAGES} foto referensi (maksimal 19MB per foto, 100MB total), lalu tekan lanjut. Video dan audio referensi tidak didukung.`
         : '📎 Kirim foto sesuai mode: frame awal 1, awal+akhir 2, referensi 1–3. Lalu tekan lanjut.',
       { parse_mode: 'Markdown', ...seedance25InputKeyboard(session.seedance25Settings?.provider) }
     );
@@ -11209,7 +11222,7 @@ bot.on('document', async (ctx) => {
     if (doc.mime_type?.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(doc.file_name ?? '')) return handleSeedance25Reference(ctx, 'audio', doc);
     if (!doc.mime_type?.startsWith('image/')) return ctx.reply('Kirim gambar JPG/PNG, video MP4, atau audio MP3/M4A/WAV/OGG.');
     if (doc.file_size && doc.file_size > SEEDANCE25_MAX_MEDIA_BYTES) return ctx.reply('Maksimal 19MB per file referensi.');
-    return handleImageInput(ctx, '', doc.file_id);
+    return handleImageInput(ctx, '', doc.file_id, doc.file_size);
   }
   if (doc.mime_type?.startsWith('image/')) {
     if (['picsart_i2v_wait_image', 'picsart_i2v_wait_prompt'].includes(session.mode) && isSeedance2I2vModel(session.picsartI2vModel!)) {
