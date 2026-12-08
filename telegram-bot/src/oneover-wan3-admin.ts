@@ -36,7 +36,7 @@ export function registerOneOverWan3Admin(
     if (!await allowed(ctx)) return;
     try {
       const rows = await pool.list(), available = await pool.availableCount();
-      return ctx.reply(`Pool OneOver Wan 3.0 · ${available} key siap\n\n` +
+      return ctx.reply(`Pool OneOver video · ${available} key siap\n\n` +
         (rows.map(row => `ID ${row.id} · ${row.enabled ? 'aktif' : 'nonaktif'} · ${row.status}`).join('\n')
           || 'Belum ada key.') +
         '\n\nMaksimal 50 key ditampilkan; nilai key tidak pernah ditampilkan.\n' +

@@ -1,4 +1,8 @@
-# Primary Seedance 2.5: Venice → Renderful
+# Legacy Seedance 2.5 route: Venice → Renderful
+
+This document describes the previous primary provider. The current primary menu
+uses OneOver; see `ONEOVER-SEEDANCE25.md`. Venice remains in source only for
+legacy compatibility and is no longer selected by the primary menu.
 
 Only the primary `Seedance 2.5` Telegram product selects Venice. P2, P3 R2V,
 Flash, Genjutsu and the other Seedance families stay separate. P3 I2V now uses

@@ -19,10 +19,10 @@ text-to-video route only: no image or video references are accepted.
 ## Configuration
 
 Keys are stored encrypted in the Railway `oneover_wan3_key_pool` table using
-the bot's existing Railway `SESSION_SECRET`, scoped separately for OneOver
-Wan 3.0. The pool table is created by the bot's additive startup setup. Replit's
-secret is not copied into Railway and must not be used to encrypt production
-credentials.
+the bot's existing Railway `SESSION_SECRET`. The same pool now serves regular
+Wan 3.0 and the primary Seedance 2.5 route; see `ONEOVER-SEEDANCE25.md` for
+model-specific behavior. Replit's secret is not copied into Railway and must
+not be used to encrypt production credentials.
 
 After an approved Railway release, add keys using the admin bot in private chat:
 

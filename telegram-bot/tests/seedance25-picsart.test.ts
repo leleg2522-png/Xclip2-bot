@@ -310,7 +310,7 @@ async function main() {
   const wizard = fragment(source, "if (data === 'mode_oneover_seedance25')", "if (data.startsWith('picsart_duration_'))");
   const p3Wizard = fragment(source, "if (data === 'mode_seedance25_flash' || data === 'mode_seedance25_flash_edanbot'",
     "if (data.startsWith('seedance25_mode_'))");
-  assert.match(wizard, /provider: 'venice'/);
+  assert.match(wizard, /provider: 'oneover'/);
   assert.match(wizard, /hasil 1080p/);
   assert.match(p3Wizard, /hasil 1080p/);
   assert.doesNotMatch(p3Wizard, /Picsart|Renderful|Edanbot|Posbot|Alriz|upscale/);
@@ -322,6 +322,6 @@ async function main() {
   await checkMultiReferenceUploads();
   await checkAcceptedJobBinding();
   assert.match(source, /picsart_seedance_25:\s*VENICE_SEEDANCE25_PRICE,/);
-  console.log('PASS legacy Picsart/P2/P3 inputs, finishing, price overrides, refunds, isolation and no accepted-job replay; primary wizard uses Venice.');
+  console.log('PASS legacy Picsart/P2/P3 inputs, finishing, price overrides, refunds, isolation and no accepted-job replay; primary wizard uses OneOver.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
