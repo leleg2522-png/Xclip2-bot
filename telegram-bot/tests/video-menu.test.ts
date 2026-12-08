@@ -19,6 +19,8 @@ import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
+assert.match(source, /picsart_happywan:\s*5000/);
+assert.match(source, /if \(model === 'happywan'\) return MODEL_PRICES\.picsart_happywan/);
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true);
 const functionNames = ['isKlingMotionControlAvailable', 'videoModelRows', 'mainMenuKeyboard',
   'generationDraftKindForStart', 'generationDraftKindForContinuation', 'isGenerationEntryCallback'];

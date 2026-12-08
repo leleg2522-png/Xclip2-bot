@@ -393,6 +393,7 @@ const MODEL_PRICES = {
   audio: 3000,         // Semua model audio generation/transcription
   bytedance_upscale: 500, // ByteDance Upscaler 1K (Renderful AI)
   picsart_i2v: 3000,   // New I2V models captured from AI Playground HAR
+  picsart_happywan: 5000, // HappyWAN 25s, 480p; supports T2V or up to 10 image references.
   picsart_creatify_boreal: 2500, // Creatify Boreal 20s, native 1080p
   picsart_ltx_pro: 2500, // LTX 2.5 Pro 10s, native 1080p
   picsart_ltx_fast: 3000, // LTX 2.5 Fast 20s, native 1080p
@@ -436,6 +437,7 @@ function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration?: Kling4
   if (model === 'ltx_fast') return MODEL_PRICES.picsart_ltx_fast;
   if (model === 'creatify_boreal') return MODEL_PRICES.picsart_creatify_boreal;
   if (model === 'wan_v3') return MODEL_PRICES.picsart_wan_v3;
+  if (model === 'happywan') return MODEL_PRICES.picsart_happywan;
   if (model === 'kling_omni') return MODEL_PRICES.picsart_kling_omni;
   if (model === 'seedance_2_mini') return MODEL_PRICES.picsart_seedance_2_mini;
   if (model === 'seedance_2_fast' || model === 'seedance_2') {
