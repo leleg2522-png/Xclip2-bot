@@ -14,7 +14,9 @@ const imagePath = path.resolve(
   process.env.HAPPYWAN_TEST_IMAGE
     ?? 'attached_assets/photo_2026-12-04_03-36-12_1796752756650.jpg',
 );
-const dir = path.join(root, 'generated-artifacts/happywan-character-once');
+const testRunId = process.env.HAPPYWAN_TEST_RUN_ID ?? 'happywan-character-once';
+if (!/^[a-z0-9-]{1,48}$/.test(testRunId)) throw Error('QA_INVALID_TEST_RUN_ID');
+const dir = path.join(root, 'generated-artifacts', testRunId);
 fs.mkdirSync(dir, { recursive: true });
 const outputPath = path.join(dir, 'happywan-character-test.mp4');
 const statePath = path.join(dir, 'state.json');
@@ -72,7 +74,7 @@ picsart.initPicsart({
 });
 
 http.interceptors.response.use(response => {
-  if (/\/happywan\/v1\/video\/options(?:\?|$)/.test(response.config.url ?? '')) {
+  if (/\/v1\/models\/options(?:\?|$)/.test(response.config.url ?? '')) {
     const credits = response.data?.response?.credits;
     if (typeof credits === 'number' && Number.isFinite(credits)) {
       observedQuote = credits;
