@@ -86,6 +86,7 @@ http.interceptors.response.use(response => {
 
 const prompt =
   'Create one continuous cinematic fantasy video using the exact character in the reference image. Keep the same character design throughout: long black hair, dark blindfold, black outfit with crimson fabric and gold ornaments, same visible face and body proportions. Do not redesign, replace, or change her identity, hairstyle, blindfold, clothing, or accessories. Animate her gliding forward through the sky with hair and fabric moving naturally, while preserving the original character. Keep the flying pose and composition recognizable; smooth tracking camera, detailed fantasy city and clouds, no additional characters, no text, no logos.';
+const expectedQuoteCredits = 50;
 const maxQuoteCredits = 90;
 
 function safeCode(error) {
@@ -121,6 +122,10 @@ async function main() {
       try {
         const balance = await getCredits(row.id);
         if (!Number.isFinite(balance.credits) || balance.credits <= 0) continue;
+        if (balance.credits < expectedQuoteCredits) {
+          console.log('ACCOUNT_BALANCE_BELOW_LAST_HAR_QUOTE');
+          continue;
+        }
         const imageUrl = await uploadFile(
           row.id, image, 'happywan-character-reference.jpg', 'image/jpeg', { gateway: true },
         );
