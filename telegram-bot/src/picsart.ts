@@ -2710,7 +2710,7 @@ export const PICSART_I2V_MODELS: Record<PicsartI2vModelKey, PicsartI2vModelConfi
   happywan: {
     label: 'HappyWAN',
     settingsLabel: '25 detik · 480p native · audio',
-    workflowPath: 'happywan/v1/video',
+    workflowPath: 'v1/models',
     pool: null,
     pollAttempts: 240,
   },
@@ -2728,6 +2728,45 @@ export function picsartI2vAccountPolicy(
   _duration?: Kling4Duration,
 ): { pool: PicsartPool | null } {
   return { pool: null };
+}
+
+export function buildHappyWanModelV1OptionsRequest(params: Record<string, unknown>): Record<string, unknown> {
+  return {
+    params: {
+      model: 'happywan',
+      params,
+    },
+  };
+}
+
+export function buildHappyWanModelV1SubmitRequest(
+  params: Record<string, unknown>,
+  outputName = 'happywan-ai-playground.mp4',
+): Record<string, unknown> {
+  const prompt = typeof params.prompt === 'string' ? params.prompt : '';
+  return {
+    params: {
+      model: 'happywan',
+      params,
+      options: {
+        inputs_transformation: { downscale_oversized_images: true },
+        drive: {
+          name: outputName,
+          attributes: {
+            model: 'happywan',
+            aiSDKPayload: JSON.stringify(params),
+            appId: 'com.picsart.ai-playground',
+            appType: 'miniapp',
+          },
+          folder: { path: 'AI Playground' },
+        },
+      },
+    },
+    notification: {
+      enabled: true,
+      templateVariables: { prompt },
+    },
+  };
 }
 
 export function buildPicsartI2vParams(
@@ -3225,18 +3264,21 @@ async function submitPicsartI2v(
   const workflowBase = usesGateway
     ? `${API_BASE}/gw-v2/workflows/${cfg.workflowPath}`
     : `${API_BASE}/workflows/${cfg.workflowPath}`;
+  const outputName = `${outputNamePrefix}-${Date.now()}.mp4`;
+  const modelParams = buildPicsartI2vParams(
+    model,
+    prompt,
+    imageUrl,
+    usesGateway
+      ? { ...options, outputName }
+      : options,
+  );
+  const requestBody = model === 'happywan'
+    ? buildHappyWanModelV1SubmitRequest(modelParams, outputName)
+    : { params: modelParams };
   const r = await http.post(
     `${workflowBase}/submit`,
-    {
-      params: buildPicsartI2vParams(
-        model,
-        prompt,
-        imageUrl,
-        usesGateway
-          ? { ...options, outputName: `${outputNamePrefix}-${Date.now()}.mp4` }
-          : options
-      ),
-    },
+    requestBody,
     {
       headers: commonHeaders({
         'content-type': 'application/json',
@@ -3290,7 +3332,7 @@ async function quoteHappyWanCredits(credId: number, params: Record<string, unkno
   const access = await getAccessToken(credId);
   const result = await http.post(
     `${API_BASE}/gw-v2/workflows/${PICSART_I2V_MODELS.happywan.workflowPath}/options`,
-    { params },
+    buildHappyWanModelV1OptionsRequest(params),
     {
       headers: commonHeaders({
         'content-type': 'application/json',

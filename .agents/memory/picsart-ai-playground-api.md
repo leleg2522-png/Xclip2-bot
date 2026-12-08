@@ -91,6 +91,14 @@ Host: `https://api.picsart.com`, uploads on `https://upload.picsart.com`, result
 ## Happy Horse 1.1 (implemented in bot)
 - POST `/workflows/happyhorse/v1.1/reference-to-video/submit` `{params:{prompt, media:[{type:"reference_image",url}], resolution:"1080P", ratio, duration, watermark:false}}` — image REQUIRED. Result `/{id}/result` → `response.result.url`. HAR: 15s 1080P = 60 credits (~4 cr/s).
 
+## HappyWAN (captured AI Playground HAR)
+- Options: POST `/gw-v2/workflows/v1/models/options` with `{params:{model:"happywan",params:{prompt,taskType:"auto",duration,resolution,aspectRatio,generateAudio,outputFormat,watermark,imageUrls?}}}`.
+- Submit uses the same outer model/params envelope at `/gw-v2/workflows/v1/models/submit`, plus `options.inputs_transformation.downscale_oversized_images:true`, Drive metadata (`model:"happywan"`, `aiSDKPayload` mirroring the inner params, Playground app identifiers and folder), and `notification:{enabled:true,templateVariables:{prompt}}`.
+- Poll `/gw-v2/workflows/v1/models/{id}/result`; a captured image-reference job completed with `response.result.url` and reported usage credits.
+- `imageUrls` is the reference-image field; the uploaded HAR showed one image. This is an AI Playground gateway contract, distinct from the public API Platform's REST contract.
+  **Why:** The earlier route-specific implementation could accept a submit while differing from the browser's current model-v1 gateway contract.
+  **How to apply:** Match options, submit, polling, wrapper metadata, and mirrored Drive payload to the captured HAR. Keep the app's 10-image limit if requested, even though the API catalog may allow more.
+
 ## Runway Gen-4.5 (implemented in bot)
 - POST `/workflows/runway-gen4-5-image-to-video/submit` `{params:{promptText, promptImage:[{uri,position:"first"}], ratio, duration}}` — image REQUIRED; **ratio is PIXEL format**: 9:16→`"720:1280"`, 16:9→`"1280:720"`, 1:1→`"960:960"` (NOT "9:16"). Result `/{id}/result` → `response.result.url`. HAR: 10s = 10 credits (cheapest per-second model).
 

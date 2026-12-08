@@ -21,6 +21,8 @@ import {
   HAPPYWAN_MAX_PROMPT_CHARS,
   HAPPYWAN_MAX_IMAGES,
   HAPPYWAN_ASPECT_RATIOS,
+  buildHappyWanModelV1OptionsRequest,
+  buildHappyWanModelV1SubmitRequest,
   SEEDANCE_2_MINI_EDIT_DURATION_SECONDS,
   SEEDANCE_2_MINI_EDIT_MAX_IMAGES,
   SEEDANCE_2_MINI_EDIT_MODEL,
@@ -151,7 +153,7 @@ assert.equal(PICSART_I2V_MODELS.seedance_2_fast.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.seedance_2.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.wan_v2.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.wan_v3.pool, 'p500');
-assert.equal(PICSART_I2V_MODELS.happywan.workflowPath, 'happywan/v1/video');
+assert.equal(PICSART_I2V_MODELS.happywan.workflowPath, 'v1/models');
 assert.equal(PICSART_I2V_MODELS.happywan.pool, null);
 assert.equal(HAPPYWAN_DURATION_SECONDS, 25);
 assert.equal(HAPPYWAN_RESOLUTION, '480P');
@@ -194,6 +196,39 @@ assert.deepEqual(buildPicsartI2vParams('happywan', prompt, '', {
   generateAudio: true,
   outputFormat: 'mp4',
   watermark: false,
+});
+const happywanParams = buildPicsartI2vParams('happywan', prompt, '', {
+  happyWanAspectRatio: '16:9',
+  imageUrls: [imageUrl],
+});
+assert.deepEqual(buildHappyWanModelV1OptionsRequest(happywanParams), {
+  params: {
+    model: 'happywan',
+    params: happywanParams,
+  },
+});
+assert.deepEqual(buildHappyWanModelV1SubmitRequest(happywanParams, 'happywan-test.mp4'), {
+  params: {
+    model: 'happywan',
+    params: happywanParams,
+    options: {
+      inputs_transformation: { downscale_oversized_images: true },
+      drive: {
+        name: 'happywan-test.mp4',
+        attributes: {
+          model: 'happywan',
+          aiSDKPayload: JSON.stringify(happywanParams),
+          appId: 'com.picsart.ai-playground',
+          appType: 'miniapp',
+        },
+        folder: { path: 'AI Playground' },
+      },
+    },
+  },
+  notification: {
+    enabled: true,
+    templateVariables: { prompt },
+  },
 });
 assert.equal(shouldExportPicsartI2v('grok_imagine'), false);
 assert.equal(SEEDANCE_2_MINI_EDIT_MODEL, 'seedance_2_0_mini');
