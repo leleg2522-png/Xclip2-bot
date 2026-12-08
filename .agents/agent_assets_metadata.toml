@@ -2056,3 +2056,17 @@ mtime_ms = 1796698526575
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/4cf3b07e-c938-4d93-a424-fe6dee9b42c7/7161d942-1e7d-4eda-a39d-5de9e2ae82dc"
 storage_version_token = "1796698588473065"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "ghU6MIuoy50ElBwEC3F0u"
+uri = "file://generated-artifacts/happywan-character-once/happywan-character-test.mp4"
+type = "video"
+title = "Hasil tes HappyWAN — karakter"
+description = "Satu video tes 25 detik dari gambar referensi. Menggunakan 50 kredit Picsart; tidak memotong saldo bot."
+logical_id = "93915cbe-de4c-4843-ba3f-255cb52f8a01"
+content_hash = "sha256:a485402c53854ff5868d4210a42508647c5de0bef949ed94b71b1b037167673d"
+size = 11341133
+mtime_ms = 1796754508223
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/93915cbe-de4c-4843-ba3f-255cb52f8a01/2a724765-ff53-4718-9632-e6f4e0545d2b"
+storage_version_token = "1796754570018768"
+content_type = "video/mp4"

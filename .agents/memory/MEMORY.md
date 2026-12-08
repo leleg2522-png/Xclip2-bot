@@ -34,6 +34,7 @@
 - [Renderful ByteDance Upscaler](renderful-bytedance-upscaler.md) — public 1K/Rp500 tool uses a Railway DB key pool; rotate only before submit and refund every failed delivery.
 - [Picsart Decodo ISP egress](picsart-vps-egress-proxy.md) — ISP stays primary; user wants automatic direct failover during outages and automatic ISP recovery, not disabling it.
 - [Picsart AI Clipper](picsart-ai-clipper.md) — bot credentials live-verified for clip analysis via ISP proxy; completion has no rendered MP4, so export needs a separate solution.
+- [HappyWAN character reference](happywan-character-reference.md) — image conditioning retains broad design but does not lock exact character identity or details.
 - [Heygen and Banana 2.1](picsart-heygen-banana.md) — Xclip Motion: Wan 480p → mandatory Renderful 1080p, 15s reference cap; Heygen and Banana remain independent.
 - [Flowy API](flowy-api.md) — Studio's public catalog includes H3 Max/Turbo I2V; docs and curated REST models are narrower. Verify quotes and limits before migrating.
 - [ChinaAPI video and billing](chinaapi-video-billing.md) — live catalog beats SEO; unlimited key quota is not wallet balance; Wan 3.0 pricing and request fields depend on resolution.
