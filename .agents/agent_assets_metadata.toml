@@ -2042,3 +2042,17 @@ mtime_ms = 1796655185842
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/5958a57a-1f1b-4e2e-b555-2bbebb0d4447/03371860-a24e-4e41-bc1c-cebc9ee3bde1"
 storage_version_token = "1796655203149537"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "flp9cc74CLkix0qzzDYuK"
+uri = "file://generated-artifacts/oneover-seedance25-live-test-1080p.mp4"
+type = "video"
+title = "Hasil tes Seedance 2.5 OneOver — 1080p"
+description = "Video 30 detik dari satu foto perahu: OneOver 480p, lalu Renderful 1080p. OneOver mencatat biaya 810 kredit."
+logical_id = "4cf3b07e-c938-4d93-a424-fe6dee9b42c7"
+content_hash = "sha256:dc966e63cffa215c745f50f4ede8050bce801717dce708278791022c875f6c4f"
+size = 27693647
+mtime_ms = 1796698526575
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/4cf3b07e-c938-4d93-a424-fe6dee9b42c7/7161d942-1e7d-4eda-a39d-5de9e2ae82dc"
+storage_version_token = "1796698588473065"
+content_type = "video/mp4"
