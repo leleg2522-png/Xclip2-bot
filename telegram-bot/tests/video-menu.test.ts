@@ -15,6 +15,7 @@ import { filterModelRows, modelControlKeyForCallback } from '../src/model-availa
 import { SEEDANCE12 } from '../src/seedance12';
 import { SML_P4 } from '../src/sml-seedance25';
 import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
+import { HAPPYWAN_EDAN_45 } from '../src/happywan-edan-45';
 import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
@@ -32,6 +33,7 @@ const context = vm.createContext({
   SEEDANCE12,
   SML_P4,
   SEEDANCE25_EDAN_480,
+  HAPPYWAN_EDAN_45,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
@@ -43,7 +45,7 @@ const context = vm.createContext({
     seedance25_12: SEEDANCE12.price,
     seedance25_p4: SML_P4.price,
     seedance25_p2: 20000, picsart_seedance_25_flash: 6000,
-     seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, posbot_seedance25: 20000,
+     seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 15000, posbot_seedance25: 20000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
@@ -122,6 +124,11 @@ assert(!modelRows.flat().some((b: any) => b.callback_data === 'mode_seedance25_f
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjutsu').text, /15s Rp4\.500 · 30s Rp8\.000/);
   assert.equal(videoFamilyForCallback('mode_pi2v_happywan'), 'wan');
   assert.equal(modelControlKeyForCallback('mode_pi2v_happywan'), 'video_happywan');
+  assert.equal(videoFamilyForCallback('mode_happywan_45s'), 'wan');
+  assert.equal(modelControlKeyForCallback('mode_happywan_45s'), 'video_happywan_45s');
+  assert.equal(vm.runInContext("generationDraftKindForStart('mode_happywan_45s')", context), 'happywan_45s');
+  assert.equal(vm.runInContext("generationDraftKindForContinuation('happywan_45s_ratio_9_16')", context), 'happywan_45s');
+  assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_happywan_45s').text, /HappyWAN 45s.*45 detik.*480p.*Rp15\.000/);
 const main = JSON.parse(JSON.stringify(vm.runInContext('mainMenuKeyboard().reply_markup.inline_keyboard', context)));
 const expected = [
   'mode_seedance12',
@@ -130,7 +137,7 @@ const expected = [
   'mode_bvideo_vela', 'mode_bvideo_muse', 'mode_bvideo_deapi_ltx', 'mode_bvideo_deapi_h3',
   'menu_kling_list', 'mode_har_heygen',
   'mode_pi2v_seedance_2_mini', 'mode_pi2v_seedance_2_fast', 'mode_pi2v_seedance_2',
-  'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance25_p2', 'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan',
+  'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance25_p2', 'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan', 'mode_happywan_45s',
   'mode_pi2v_creatify_boreal', 'mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast', 'mode_pi2v_pixverse_v6',
   'mode_pi2v_kling_v3_turbo', 'mode_pi2v_kling_v26_pro', 'mode_pi2v_kling_v3',
   'mode_pi2v_kling_v4', 'mode_pi2v_kling_v4_t2v', 'mode_pi2v_kling_v4_regular',
@@ -179,7 +186,7 @@ for (const family of VIDEO_FAMILIES) {
   assert.equal(vm.runInContext(`isGenerationEntryCallback(${JSON.stringify(callback)})`, context), false);
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
-assert.deepEqual(counts, { kling: 11, seedance: 15, magi: 1, genjutsu: 1, veo: 3, wan: 3, minimax: 4, xclip: 1,
+assert.deepEqual(counts, { kling: 11, seedance: 15, magi: 1, genjutsu: 1, veo: 3, wan: 4, minimax: 4, xclip: 1,
   gemini: 3, ltx: 3, grok: 1, pixverse: 1, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);
