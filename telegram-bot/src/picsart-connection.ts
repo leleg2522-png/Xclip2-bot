@@ -12,6 +12,19 @@ const NETWORK_CODES = new Set([
   'EAI_AGAIN', 'ENOTFOUND', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH',
 ]);
 
+function isProxyUnavailable(response: AxiosResponse | undefined): boolean {
+  if (!response || response.status !== 503) return false;
+  const headers = (response.headers ?? {}) as Record<string, unknown>;
+  const hasCfRay = Object.keys(headers).some(key => key.toLowerCase() === 'cf-ray' && Boolean(headers[key]));
+  if (hasCfRay) return false;
+  const body = Buffer.isBuffer(response.data)
+    ? response.data.toString('utf8', 0, 512)
+    : typeof response.data === 'string'
+      ? response.data
+      : '';
+  return /no server is available to handle this request/i.test(body);
+}
+
 /** Switch transport only; never rerun generation orchestration or accepted jobs. */
 export function createPicsartConnection(options: {
   mode: PicsartConnectionMode;
@@ -171,15 +184,26 @@ export function createPicsartConnection(options: {
   }
 
   client.interceptors.response.use(
-    async response => (await handleFailure(response.config as RouteConfig, response.status === 407, false, 'PROXY_AUTH_407')) ?? response,
+    async response => {
+      if (response.status === 407) {
+        return (await handleFailure(response.config as RouteConfig, true, false, 'PROXY_AUTH_407')) ?? response;
+      }
+      if (isProxyUnavailable(response)) {
+        return (await handleFailure(response.config as RouteConfig, false, true, 'PROXY_503')) ?? response;
+      }
+      return response;
+    },
     async error => {
       const code = error?.code ?? error?.cause?.code;
-      const replay = await handleFailure(
-        error?.config,
-        error?.response?.status === 407,
-        NETWORK_CODES.has(code),
-        error?.response?.status === 407 ? 'PROXY_AUTH_407' : NETWORK_CODES.has(code) ? code : 'NETWORK_FAILURE',
-      );
+      const proxy407 = error?.response?.status === 407;
+      const proxy503 = isProxyUnavailable(error?.response);
+      const networkFailure = NETWORK_CODES.has(code) || proxy503;
+      const reason = proxy407
+        ? 'PROXY_AUTH_407'
+        : proxy503
+          ? 'PROXY_503'
+          : NETWORK_CODES.has(code) ? code : 'NETWORK_FAILURE';
+      const replay = await handleFailure(error?.config, proxy407, networkFailure, reason);
       return replay ?? Promise.reject(error);
     },
   );

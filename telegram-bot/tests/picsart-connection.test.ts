@@ -27,7 +27,7 @@ function startup(env: Record<string, string> = {}) {
   return { agents, config: configs[0], logs };
 }
 
-function harness(failure: '407' | 'reset' | 'timeout' | 'rejected407' | '403' | '500' = '407') {
+function harness(failure: '407' | 'reset' | 'timeout' | 'rejected407' | 'proxy503' | 'rejectedProxy503' | 'cf503' | '403' | '500' = '407') {
   const agent = {}, reads: Array<{ route: string; url: string; data: any }> = [], logs: string[] = [];
   let clock = 0, probes = 0, recovered = false, directFails = false;
   const adapter: AxiosAdapter = async config => {
@@ -38,6 +38,26 @@ function harness(failure: '407' | 'reset' | 'timeout' | 'rejected407' | '403' | 
     if (route === 'isp' && !recovered) {
       if (failure === 'reset' || failure === 'timeout') {
         throw new AxiosError('network failure', failure === 'reset' ? 'ECONNRESET' : 'ETIMEDOUT', config);
+      }
+      if (failure === 'proxy503' || failure === 'rejectedProxy503') {
+        const response = {
+          status: 503,
+          statusText: 'Service Unavailable',
+          data: '<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n\n',
+          headers: { 'content-type': 'text/html' },
+          config,
+        };
+        if (failure === 'rejectedProxy503') throw new AxiosError('proxy 503', 'ERR_BAD_RESPONSE', config, undefined, response);
+        return response;
+      }
+      if (failure === 'cf503') {
+        return {
+          status: 503,
+          statusText: 'Service Unavailable',
+          data: '<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n\n',
+          headers: { 'content-type': 'text/html', 'cf-ray': 'abc123-SIN' },
+          config,
+        };
       }
       const response = { status: failure === '403' ? 403 : failure === '500' ? 500 : 407,
         statusText: 'fixture', data: {}, headers: {}, config };
@@ -106,7 +126,7 @@ async function main() {
   assert.throws(() => startup(), /DECODO_PROXY_CONFIG_MISSING/);
   assert.throws(() => startup({ PICSART_PROXY_MODE: 'invalid' }), /PICSART_PROXY_MODE_INVALID/);
 
-  for (const failure of ['407', 'reset', 'timeout', 'rejected407'] as const) {
+  for (const failure of ['407', 'reset', 'timeout', 'rejected407', 'proxy503', 'rejectedProxy503'] as const) {
     const h = harness(failure);
     const result = await h.client.get('https://api.picsart.com/guard/credits');
     assert.equal(result.status, 200);
@@ -124,13 +144,24 @@ async function main() {
     assert.ok(h.reads.slice(-5).every(read => read.route === 'isp'));
     assert.ok(h.logs.some(text => text.includes('switching back')));
   }
-  // Destination errors do not cause network switching or replay.
-  for (const failure of ['403', '500'] as const) {
+  // Destination errors (including Cloudflare-backed 503s) do not cause network switching or replay.
+  for (const failure of ['403', '500', 'cf503'] as const) {
     const h = harness(failure);
-    assert.equal((await h.client.get('https://api.picsart.com/')).status, Number(failure));
+    assert.equal((await h.client.get('https://api.picsart.com/')).status, failure === 'cf503' ? 503 : Number(failure));
     assert.deepEqual(h.reads.map(read => read.route), ['isp']);
     assert.equal(h.logs.length, 0);
   }
+  // Proxy HAProxy 503 replays free /oauth2/refresh, but NEVER replays a paid /submit.
+  const refresh503 = harness('proxy503');
+  const refreshed = await refresh503.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' });
+  assert.equal(refreshed.status, 200);
+  assert.deepEqual(refresh503.reads.map(read => read.route), ['isp', 'direct']);
+  const submit503 = harness('proxy503');
+  const submitResp = await submit503.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: {} });
+  assert.equal(submitResp.status, 503);
+  assert.equal(submit503.reads.length, 1, 'Never replay paid /submit on proxy 503');
+  await submit503.client.get('https://api.picsart.com/guard/credits');
+  assert.equal(submit503.reads.at(-1)!.route, 'direct', 'Subsequent calls use the switched route');
   // Explicit proxy rejection is safe to replay: it never reached the provider.
   const rejected = harness('407');
   await rejected.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: { prompt: 'test' } });

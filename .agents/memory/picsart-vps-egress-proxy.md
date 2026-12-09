@@ -82,3 +82,9 @@ not establish a provider outage or prove the production ISP password is wrong.
 credentials. Distinguish basic IP-check success from authenticated Picsart
 generation. Keep ISP first, datacenter second, direct last; do not overwrite
 ISP credentials with the new datacenter credentials.
+
+**Rule:** Treat proxy-originated HAProxy 503 responses (`No server is available to handle this request`, without a Cloudflare `cf-ray` header) as proxy transport failures that rotate endpoints, while still refusing to replay paid `/submit` requests.
+
+**Why:** Individual Decodo ISP ports can return HAProxy HTML 503 after ~20s instead of a socket error or 407, leaving the bot stuck on one dead port even while other ISP ports are healthy.
+
+**How to apply:** Only classify 503 as a proxy failure when `cf-ray` is absent and the HAProxy body matches; leave Cloudflare-backed 503s untouched as upstream errors, and keep `mayReplay` restricted to safe free requests (`/oauth2/refresh`, `/options`, `GET`).
