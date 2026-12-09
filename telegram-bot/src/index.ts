@@ -138,6 +138,17 @@ import {
 } from './happywan-edan-45-bot';
 import { HAPPYWAN_EDAN_45, generateHappyWanEdan45 } from './happywan-edan-45';
 import {
+  createMageHappyWanBot,
+  type MageHappyWanMode,
+  type MageHappyWanDraft,
+  type MageHappyWanJob,
+} from './mage-happywan-bot';
+import {
+  MAGE_HAPPYWAN_45,
+  MageHappyWanClient,
+  generateMageHappyWan45,
+} from './mage-happywan';
+import {
   generatePosbotSeedance25,
   POSBOT_SEEDANCE25_PRICE,
   POSBOT_SEEDANCE25_MAX_MEDIA_BYTES,
@@ -402,6 +413,7 @@ const MODEL_PRICES = {
   picsart_i2v: 3000,   // New I2V models captured from AI Playground HAR
   picsart_happywan: 5000, // HappyWAN 25s, 480p; supports T2V or up to 10 image references.
   happywan_45s: 15000, // HappyWAN 45s, native 480p; supports T2V or up to 10 image references.
+  mage_happywan_45s: 20000, // HappyWAN 45s P2 (Mage.space), native 480p; supports T2V or up to 10 image references.
   picsart_creatify_boreal: 2500, // Creatify Boreal 20s, native 1080p
   picsart_ltx_pro: 2500, // LTX 2.5 Pro 10s, native 1080p
   picsart_ltx_fast: 3000, // LTX 2.5 Fast 20s, native 1080p
@@ -1954,6 +1966,7 @@ type Mode =
   | PosbotSeedance25BotMode
   | Seedance25Edan480Mode
   | HappyWan45Mode
+  | MageHappyWanMode
   | 'idle'
   | 'kling_wait_image'
   | 'kling_wait_video'
@@ -2069,6 +2082,7 @@ type GenerationDraftKind =
   | 'seedance25_flash'
   | 'seedance25_edan_480'
   | 'happywan_45s'
+  | 'mage_happywan_45s'
   | 'runway'
   | 'sora'
   | 'veofast'
@@ -2109,6 +2123,7 @@ interface Session {
   posbotSeedance25Draft?: PosbotSeedance25Draft;
   seedance25Edan480Draft?: Seedance25Edan480Draft;
   happyWan45Draft?: HappyWan45Draft;
+  mageHappyWanDraft?: MageHappyWanDraft;
   chinaVideoModel?: ChinaVideoModelKey;
   chinaVideoRatio?: ChinaVideoRatio;
   chinaVideoImageUrl?: string;
@@ -2363,6 +2378,7 @@ function setSession(userId: number, data: Partial<Session>) {
     ...(data.mode && !data.mode.startsWith('s25p4_') ? { smlP4Draft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('seedance25_edan_480_') ? { seedance25Edan480Draft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('happywan_45s_') ? { happyWan45Draft: undefined } : {}),
+    ...(data.mode && !data.mode.startsWith('mage_hw45_') ? { mageHappyWanDraft: undefined } : {}),
   });
 }
 
@@ -2376,6 +2392,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
   's25p4_ratio', 's25p4_images', 's25p4_prompt',
   'seedance25_edan_480_wait_image', 'seedance25_edan_480_wait_prompt',
   'happywan_45s_wait_ratio', 'happywan_45s_wait_image',
+  'mage_hw45_wait_ratio', 'mage_hw45_wait_image',
   'posbot_s25_wait_ratio', 'posbot_s25_wait_media', 'posbot_s25_wait_prompt',
   'china_video_wait_ratio', 'china_video_wait_image', 'china_video_wait_prompt',
   'kling_wait_image', 'kling_wait_video', 'kling_wait_prompt',
@@ -2446,6 +2463,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_seedance25_p4: 'seedance25_p4',
     mode_seedance25_edan_480: 'seedance25_edan_480',
     mode_happywan_45s: 'happywan_45s',
+    mode_mage_happywan_45s: 'mage_happywan_45s',
     mode_posbot_s25_i2v: 'seedance25_flash',
     mode_posbot_s25_r2v: 'posbot_seedance25',
     mode_seedance_mini_edit: 'picsart_i2v',
@@ -2479,6 +2497,7 @@ function generationDraftKindForContinuation(data: string): GenerationDraftKind |
   if (data.startsWith('s25p2_')) return 'seedance25_p2';
   if (data.startsWith('s25p4_')) return 'seedance25_p4';
   if (data.startsWith('happywan_45s_ratio_')) return 'happywan_45s';
+  if (data.startsWith('mage_hw45_ratio_')) return 'mage_happywan_45s';
   if (data.startsWith('pb25_')) return 'posbot_seedance25';
   if (data.startsWith('china_ratio_')) return 'china_video';
   if (data.startsWith('har_ratio_')) return 'har_models';
@@ -3132,6 +3151,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('🌀 Wan 3.0 T2V • 30 detik • 1080p', 'mode_pi2v_wan_v3')],
     [Markup.button.callback(`🌀 HappyWAN T2V · 25 detik · 480p · ${formatRupiah(getPicsartI2vPrice('happywan'))}`, 'mode_pi2v_happywan')],
     [Markup.button.callback(`🌀 ${HAPPYWAN_EDAN_45.label} · 45 detik · 480p · ${formatRupiah(MODEL_PRICES.happywan_45s)}`, 'mode_happywan_45s')],
+    [Markup.button.callback(`🌀 ${MAGE_HAPPYWAN_45.label} · 45 detik · 480p · ${formatRupiah(MODEL_PRICES.mage_happywan_45s)}`, 'mode_mage_happywan_45s')],
     [Markup.button.callback('MiniMax H3 Uncensored • 15 detik • hingga 1K', 'mode_flora_minimax_h3_480')],
     [Markup.button.callback('Wan 3.0 Uncensored • 30 detik • hingga 1K', 'mode_flora_wan_v3_480')],
     [Markup.button.callback('Seedance 2 Uncensored • 15 detik • 1080p', 'mode_flora_seedance_2_480')],
@@ -3779,6 +3799,7 @@ function hargaText(
     line('video_kling_omni', `Kling Omni (12 detik · 720p) — ${formatRupiah(MODEL_PRICES.picsart_kling_omni)}`),
     line('video_wan', `Wan 3.0 T2V (30 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_wan_v3)}`),
     line('video_happywan_45s', `${HAPPYWAN_EDAN_45.label} (teks / maks. 10 gambar, 45 detik, 480p asli) — ${formatRupiah(MODEL_PRICES.happywan_45s)}`),
+    line('video_mage_happywan_45s', `${MAGE_HAPPYWAN_45.label} (teks / maks. 10 gambar, 45 detik, 480p asli) — ${formatRupiah(MODEL_PRICES.mage_happywan_45s)}`),
     line('video_pixverse', `PixVerse v6 (15 detik · 720p) — ${formatRupiah(promoPrice('pixverse_v6', MODEL_PRICES.picsart_i2v))}`),
     line('video_kling21', `Kling 2.1 Pro (10 detik) — ${formatRupiah(promoPrice('kling_v21_pro', MODEL_PRICES.kling_21_pro))}`),
     line('video_kling21_p2', `Kling 2.1 P2 (10 detik) — ${formatRupiah(MODEL_PRICES.kling_21_p2)}`),
@@ -4524,6 +4545,18 @@ const happyWan45Bot = createHappyWan45Bot({
   run: runHappyWanEdan45,
   failed: () => console.error('[happywan-45s] operation interrupted'),
 });
+const mageHappyWanBot = createMageHappyWanBot({
+  getSession,
+  setSession,
+  available: async () => mageP2Ready && await mageKeyPool.availableCount() > 0,
+  price: () => MODEL_PRICES.mage_happywan_45s,
+  cooldownMs: getCooldownRemainingMs,
+  formatCooldown,
+  download: downloadMageP2Image,
+  inspect: inspectSmlP4Image,
+  run: runMageHappyWan45,
+  failed: () => console.error('[mage-happywan-45s] operation interrupted'),
+});
 bot.use(async (ctx, next) => {
   if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('seedance25_edan_480_')
     || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
@@ -4535,6 +4568,12 @@ bot.use(async (ctx, next) => {
     || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
   if (!await requireLogin(ctx)) return;
   return happyWan45Bot.message(ctx);
+});
+bot.use(async (ctx, next) => {
+  if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('mage_hw45_')
+    || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
+  if (!await requireLogin(ctx)) return;
+  return mageHappyWanBot.message(ctx);
 });
 bot.use(async (ctx, next) => {
   if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('s25p4_')
@@ -5807,6 +5846,9 @@ bot.on('callback_query', async (ctx) => {
   }
   if (data === 'mode_happywan_45s' || data.startsWith('happywan_45s_ratio_')) {
     return happyWan45Bot.callback(ctx, data);
+  }
+  if (data === 'mode_mage_happywan_45s' || data.startsWith('mage_hw45_ratio_')) {
+    return mageHappyWanBot.callback(ctx, data);
   }
 
   if ((data.startsWith('mode_posbot_s25_') && data !== 'mode_posbot_s25_i2v') || data.startsWith('pb25_')) {
@@ -12156,6 +12198,92 @@ async function runHappyWanEdan45(job: HappyWan45Job) {
     console.error(`[happywan-45s] user=${job.userId} stage=${stage} error=${message}`);
     await notifyGenerationFailure(job.chatId, job.statusMsgId, error, stage);
   } finally {
+    if (refund) {
+      await addSaldo(job.dbUserId, price).catch(() => {});
+      await bot.telegram.sendMessage(
+        job.chatId, `↩️ Saldo ${formatRupiah(price)} dikembalikan (video tidak berhasil dikirim).`,
+      ).catch(() => {});
+    }
+    releaseGenerating(job.dbUserId);
+  }
+}
+
+async function runMageHappyWan45(job: MageHappyWanJob) {
+  const price = MODEL_PRICES.mage_happywan_45s;
+  const charge = await beginCharge(job.dbUserId, price);
+  if (!charge.ok) {
+    await bot.telegram.editMessageText(
+      job.chatId, job.statusMsgId, undefined, chargeFailMsg(charge.reason, price),
+    ).catch(() => {});
+    return;
+  }
+
+  let refund = true;
+  let stage = 'download';
+  let publishedUrl: string | undefined;
+  try {
+    if (job.imageFileIds.length > MAGE_HAPPYWAN_45.maxImages
+      || new Set(job.imageFileIds).size !== job.imageFileIds.length) {
+      throw Error('MAGE_HAPPYWAN_IMAGE_COUNT_INVALID');
+    }
+    const images: { bytes: Buffer; mime: 'image/jpeg' | 'image/png' }[] = [];
+    let totalBytes = 0;
+    if (job.imageFileIds.length > 0) {
+      await bot.telegram.editMessageText(
+        job.chatId, job.statusMsgId, undefined,
+        `${MAGE_HAPPYWAN_45.label}: menyiapkan ${job.imageFileIds.length} gambar...`,
+      ).catch(() => {});
+      for (const fileId of job.imageFileIds) {
+        const bytes = await downloadMageP2Image(fileId, MAGE_HAPPYWAN_45.maxImageBytes);
+        totalBytes += bytes.length;
+        if (totalBytes > MAGE_HAPPYWAN_45.maxTotalBytes) throw Error('MAGE_HAPPYWAN_TOTAL_IMAGE_SIZE');
+        await inspectSmlP4Image(bytes);
+        const detected = detectMime(bytes);
+        if (detected.mime !== 'image/jpeg' && detected.mime !== 'image/png') {
+          throw Error('MAGE_HAPPYWAN_IMAGE_INVALID');
+        }
+        images.push({ bytes, mime: detected.mime });
+      }
+    }
+
+    const result = await generateMageHappyWan45(job.prompt, job.aspectRatio, images, {
+      pool: mageKeyPool,
+      clientFor: key => new MageHappyWanClient(key),
+      onStatus: current => {
+        stage = current;
+        const status = current === 'upload' ? `mengunggah ${job.imageFileIds.length} gambar referensi...`
+          : current === 'submit' ? 'mengirim permintaan...'
+          : current === 'download' ? 'mengunduh hasil video...'
+          : 'video 45 detik sedang dibuat (sekitar 8–15 menit). Hasil akan dikirim otomatis.';
+        void bot.telegram.editMessageText(
+          job.chatId, job.statusMsgId, undefined, `${MAGE_HAPPYWAN_45.label}: ${status}`,
+        ).catch(() => {});
+      },
+    });
+
+    stage = 'publish';
+    publishedUrl = await publishMedia(result.bytes, true, undefined, true);
+    stage = 'delivery';
+    const refLabel = job.imageFileIds.length > 0 ? `${job.imageFileIds.length} gambar` : 'teks saja';
+    const delivered = await sendResult(
+      job.chatId,
+      publishedUrl,
+      `${MAGE_HAPPYWAN_45.label} · ${refLabel} · ${job.aspectRatio} · 45 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
+      true,
+    );
+    if (!delivered) throw Error('MAGE_HAPPYWAN_DELIVERY_FAILED');
+    refund = false;
+    markGenSuccess(job.userId);
+    await incrementKlingUsage(job.dbUserId);
+    await bot.telegram.deleteMessage(job.chatId, job.statusMsgId).catch(() => {});
+  } catch (error: any) {
+    const message = describeError(error);
+    console.error(`[mage-happywan-45s] user=${job.userId} stage=${stage} error=${message}`);
+    await notifyGenerationFailure(job.chatId, job.statusMsgId, error, stage);
+  } finally {
+    if (publishedUrl && refund) {
+      await removePublishedMedia(publishedUrl).catch(() => {});
+    }
     if (refund) {
       await addSaldo(job.dbUserId, price).catch(() => {});
       await bot.telegram.sendMessage(
