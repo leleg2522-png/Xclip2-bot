@@ -117,6 +117,17 @@ function queueRouteTests() {
   assert.doesNotMatch(code, /beginCharge|addSaldo|MageHappyWanClient|mageKeyPool|publishMedia|sendResult/,
     'HappyWAN P2 must use Newtake job settlement instead of the old Mage runner');
   assert.match(source, /mage_happywan_45s:\s*12000/);
+
+  const workerStart = source.indexOf('const newtakeVideoWorker =');
+  const workerEnd = source.indexOf('const octopusxWorker =', workerStart);
+  const delivery = source.slice(workerStart, workerEnd);
+  assert.match(delivery, /prepareNewtakeDelivery\(native\.buf, input\)/,
+    'Validate Newtake native video before finishing');
+  assert.match(delivery, /upscaleGeneratedVideo\(/);
+  assert.match(delivery, /if \(!finished\.upscaled\) throw Error\('HAPPYWAN_1K_FINISH_FAILED'\)/,
+    'Never deliver the native 480p fallback when 1K finishing fails');
+  assert.match(delivery, /input\.model === 'happywan' \? '1K'/);
+  assert.match(delivery, /removePublishedMedia\(hostedLargeResult\)/);
 }
 
 (async () => {

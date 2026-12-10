@@ -3008,11 +3008,13 @@ async function upscaleGeneratedVideo(
   sourceUrl: string,
   userId: number,
   chatId: number,
-  statusMsgId: number,
+  statusMsgId: number | undefined,
   statusText = '⏳ Video sedang diproses. Hasil akan dikirim otomatis.',
   diagnostic?: (error: unknown) => void,
 ): Promise<{ url: string; upscaled: boolean }> {
-  await bot.telegram.editMessageText(chatId, statusMsgId, undefined, statusText).catch(() => {});
+  if (statusMsgId !== undefined) {
+    await bot.telegram.editMessageText(chatId, statusMsgId, undefined, statusText).catch(() => {});
+  }
   return generateRenderful1080(sourceUrl, {
     key: getNextRenderfulPoolKey,
     disable: markRenderfulPoolKeyDead,
@@ -4010,23 +4012,55 @@ const newtakeVideoWorker = newtakeVideoStore ? new NewtakeVideoWorker({
   store: newtakeVideoStore, accounts: newtakeAccountPool, api: new NewtakeVideoApi(),
   deliver: async (job, url) => {
     const input = newtakeVideoStore!.decodeInput(job);
-    const output = await downloadBuffer(url);
-    const bytes = await prepareNewtakeDelivery(output.buf, input);
     const config = newtakeModel(input.model);
-    const caption = `${config.label} · ${config.duration} detik · ${config.resolution} · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
-    // One send strategy per delivery attempt. Never fall through to a second send after a timeout.
-    if (bytes.length <= 48 * 1024 * 1024) {
-      await retryTelegramRateLimit(() => bot.telegram.sendVideo(Number(job.chat_id),
-        { source: bytes, filename: input.model === 'magi' ? 'magi-2.mp4'
-          : input.model === 'standard' ? 'seedance-2.5.mp4'
-          : input.model === 'happywan' ? 'happywan-45s.mp4' : 'seedance-flash.mp4' },
-        { caption, supports_streaming: true }));
-    } else {
-      const link = await publishMedia(bytes, true);
-      await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(job.chat_id),
-        `Video selesai. Segera simpan karena tautan berlaku sementara:\n${link}\n\n${caption}`));
+    const chatId = Number(job.chat_id);
+    let bytes: Buffer;
+    let hostedLargeResult: string | undefined;
+    let finishingStatusId: number | undefined;
+    let keepHostedResult = false;
+    try {
+      if (input.model === 'happywan') {
+        const native = await downloadBuffer(url);
+        await prepareNewtakeDelivery(native.buf, input);
+        const status = await retryTelegramRateLimit(() => bot.telegram.sendMessage(
+          chatId, `${config.label}: menyiapkan hasil 1K...`,
+        )).catch(() => undefined);
+        finishingStatusId = status?.message_id;
+        const finished = await upscaleGeneratedVideo(
+          url, job.user_id, chatId, finishingStatusId,
+          `${config.label}: menyiapkan hasil 1K...`,
+        );
+        if (!finished.upscaled) throw Error('HAPPYWAN_1K_FINISH_FAILED');
+        hostedLargeResult = finished.url;
+        bytes = (await downloadBuffer(finished.url)).buf;
+      } else {
+        const output = await downloadBuffer(url);
+        bytes = await prepareNewtakeDelivery(output.buf, input);
+      }
+      const resolution = input.model === 'happywan' ? '1K' : config.resolution;
+      const caption = `${config.label} · ${config.duration} detik · ${resolution} · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
+      // One send strategy per delivery attempt. Never fall through to a second send after a timeout.
+      if (bytes.length <= 48 * 1024 * 1024) {
+        await retryTelegramRateLimit(() => bot.telegram.sendVideo(chatId,
+          { source: bytes, filename: input.model === 'magi' ? 'magi-2.mp4'
+            : input.model === 'standard' ? 'seedance-2.5.mp4'
+            : input.model === 'happywan' ? 'happywan-45s-1k.mp4' : 'seedance-flash.mp4' },
+          { caption, supports_streaming: true }));
+      } else {
+        const link = hostedLargeResult ?? await publishMedia(bytes, true);
+        await retryTelegramRateLimit(() => bot.telegram.sendMessage(chatId,
+          `Video selesai. Segera simpan karena tautan berlaku sementara:\n${link}\n\n${caption}`));
+        keepHostedResult = hostedLargeResult !== undefined;
+      }
+      return true;
+    } finally {
+      if (finishingStatusId !== undefined) {
+        await bot.telegram.deleteMessage(chatId, finishingStatusId).catch(() => {});
+      }
+      if (hostedLargeResult && !keepHostedResult) {
+        await removePublishedMedia(hostedLargeResult).catch(() => {});
+      }
     }
-    return true;
   },
   refunded: async job => {
     await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(job.chat_id),
