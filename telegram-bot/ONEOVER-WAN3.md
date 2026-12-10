@@ -1,7 +1,11 @@
-# Wan 3.0 regular on OneOver
+# Retired regular Wan 3.0 route on OneOver
 
-The regular Wan 3.0 menu option uses OneOver's public REST API. It is a
-text-to-video route only: no image or video references are accepted.
+The regular Wan 3.0 customer route has moved to Newtake. See `NEWTAKE-WAN3.md`
+for the active provider, queue, price, and delivery requirements.
+
+This document is retained only as historical context for the former OneOver
+route. Its OneOver key pool is still used by the separate OneOver Seedance 2.5
+product; do not remove that pool as part of the Wan 3.0 migration.
 
 ## Generation and delivery
 

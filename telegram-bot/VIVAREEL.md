@@ -1,7 +1,7 @@
 # Legacy Vivareel Wan 3.0
 
 Regular Wan generation no longer uses Vivareel. The active customer route uses
-OneOver; see `ONEOVER-WAN3.md`. Do not configure Vivareel for the regular Wan
+Newtake; see `NEWTAKE-WAN3.md`. Do not configure Vivareel for the regular Wan
 menu entry.
 
 The old Vivareel client, crop helpers, and account-pool administration remain
