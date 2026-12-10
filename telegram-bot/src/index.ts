@@ -8662,12 +8662,12 @@ async function handleSeedance25FlashMedia(
     return ctx.reply('Pilih Seedance 2.5 Flash atau P3 dari /menu untuk menambahkan referensi.');
   }
   if (draft.seedance25FlashProvider === 'p3_i2v' && kind === 'audio') {
-    return ctx.reply('Seedance 2.5 P3 I2V di Newtake hanya menerima foto; referensi audio tidak didukung.',
+    return ctx.reply('Seedance 2.5 P3 I2V hanya menerima foto; referensi audio tidak didukung.',
       seedance25P3I2vInputKeyboard(draft.seedance25Ratio));
   }
   if (draft.seedance25FlashProvider === 'p3_i2v' && kind === 'video') {
     return ctx.reply(
-      'Seedance 2.5 P3 I2V di Newtake tidak menerima video referensi. Kirim foto acuan.',
+      'Seedance 2.5 P3 I2V tidak menerima video referensi. Kirim foto acuan.',
       seedance25P3I2vInputKeyboard(draft.seedance25Ratio),
     );
   }
@@ -13477,7 +13477,7 @@ async function runSeedance25P3I2v(
     || !await newtakeAccountPool.hasPower(config.maxPower).catch(() => false)) {
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
-      'Seedance 2.5 P3 I2V Newtake sementara tidak tersedia. Saldo belum dipotong.'
+      'Seedance 2.5 P3 I2V sementara tidak tersedia. Saldo belum dipotong.'
     ).catch(() => {});
     return;
   }

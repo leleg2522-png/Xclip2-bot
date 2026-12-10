@@ -104,7 +104,10 @@ async function main() {
   const routeText = declaration!.getText(ast);
   assert.equal(declaration!.parameters.length, 7, 'P3 accepts image references only and has fixed duration');
   assert.doesNotMatch(routeText, /API_FINDER|generateApiFinder|beginCharge|audioFiles|publishMedia/);
-  assert.match(source, /P3 I2V di Newtake hanya menerima foto/);
+  assert.match(source, /P3 I2V hanya menerima foto; referensi audio tidak didukung/);
+  assert.match(source, /P3 I2V tidak menerima video referensi/);
+  assert.match(source, /P3 I2V sementara tidak tersedia/);
+  assert.doesNotMatch(source, /P3 I2V (?:di Newtake|Newtake sementara)/);
   assert.match(source, /input\.model === 'p3_i2v'\)\s*\{\s*const native = await downloadBuffer\(url\);\s*await prepareNewtakeDelivery\(native\.buf, input\);[\s\S]*upscaleGeneratedVideo/);
   assert.match(source, /SEEDANCE25_P3_I2V_FINISH_FAILED/);
   assert.match(source, /seedance25_p3_i2v: 20000/);
