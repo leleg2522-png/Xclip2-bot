@@ -7,7 +7,7 @@ export const NEWTAKE_MODELS = {
     provider: 'star-video2.5', model: 'star-video2.5-flash', resolution: '480p', maxPrompt: 30_000, audio: true, duration: 30 },
   magi: { label: 'MAGI-2', price: 4_000, maxPower: 360,
     provider: 'SandAI', model: 'magi-2', resolution: '1080p', maxPrompt: 15_000, audio: false, duration: 15 },
-  happywan: { label: 'HappyWAN 45s P2', price: 12_000, maxPower: 2_100,
+  happywan: { label: 'HappyWAN 45s P2', price: 12_000, maxPower: 405,
     provider: 'HappyWan', model: 'happywan', resolution: '480p', maxPrompt: 20_000,
     audio: true, duration: 45, maxImages: 10, maxImageBytes: 10 * 1024 * 1024,
     aspectRatios: ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'] as const },

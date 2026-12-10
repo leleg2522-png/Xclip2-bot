@@ -5,7 +5,7 @@ description: User-selected backend and package settings for the HappyWAN 45s P2 
 
 Use Newtake's base `happywan` model (not `happywan-prime`) for the HappyWAN 45s P2 product. Keep it separate from the regular Edanbot HappyWAN 45s package.
 
-The user set the P2 customer price to Rp12,000 and wants the delivered result mandatorily finished to 1K with Renderful. Preserve 45-second source generation, up to 10 image references, and six supported aspect ratios. The observed Newtake quote was 405 power across all six ratios; quote again at runtime before any paid submit.
+The user set the P2 customer price to Rp12,000 and wants the delivered result mandatorily finished to 1K with Renderful. Preserve 45-second source generation, up to 10 image references, and six supported aspect ratios. The verified quote was 405 power across all six ratios; use 405 as the reservation/cap and quote again at runtime before any paid submit.
 
 If mandatory Renderful finishing fails, refund the full customer charge and do not send the native 480p source as fallback.
 

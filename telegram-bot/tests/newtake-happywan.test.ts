@@ -20,7 +20,7 @@ async function newtakeContractTests() {
   assert.equal(config.model, 'happywan');
   assert.equal(config.duration, 45);
   assert.equal(config.resolution, '480p');
-  assert.equal(config.maxPower, 2_100);
+  assert.equal(config.maxPower, 405);
   assert.equal(config.maxImages, 10);
 
   const input = { model: 'happywan' as const, duration: 45 as const,
@@ -113,6 +113,8 @@ function queueRouteTests() {
   const code = declaration.getText(ast);
   assert.match(code, /newtakeVideoStore\.create/);
   assert.match(code, /newtakeVideoWorker\.tick/);
+  assert.match(code, /HappyWAN 45s P2 sedang tidak tersedia\. Saldo belum dipotong/);
+  assert.doesNotMatch(code, /HappyWAN Newtake sedang tidak tersedia/);
   assert.match(code, /model: 'happywan', duration: 45/);
   assert.doesNotMatch(code, /beginCharge|addSaldo|MageHappyWanClient|mageKeyPool|publishMedia|sendResult/,
     'HappyWAN P2 must use Newtake job settlement instead of the old Mage runner');

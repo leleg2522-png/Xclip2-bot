@@ -12351,7 +12351,7 @@ async function runMageHappyWan45(job: MageHappyWanJob) {
   if (!newtakeVideoReady || !newtakeVideoStore || !newtakeVideoWorker
     || !await newtakeAccountPool.hasPower(config.maxPower).catch(() => false)) {
     await bot.telegram.editMessageText(
-      job.chatId, job.statusMsgId, undefined, 'HappyWAN Newtake sedang tidak tersedia. Saldo belum dipotong.',
+      job.chatId, job.statusMsgId, undefined, 'HappyWAN 45s P2 sedang tidak tersedia. Saldo belum dipotong.',
     ).catch(() => {});
     return;
   }
