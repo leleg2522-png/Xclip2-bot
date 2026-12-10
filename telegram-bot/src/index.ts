@@ -108,6 +108,9 @@ import { SEEDANCE25_P2 } from './seedance25-edan';
 import { MageSeedance25 } from './mage-seedance25';
 import { MageP2Orders } from './mage-p2-orders';
 import { MageP2Runner } from './mage-p2-runner';
+import { MageImageApi, mageImageModel, type MageImageProduct } from './mage-image';
+import { MageImageOrders } from './mage-image-orders';
+import { MageImageRunner } from './mage-image-runner';
 import { SML_P4, SmlSeedance25 } from './sml-seedance25';
 import { SmlP4Orders } from './sml-p4-orders';
 import { SmlP4Runner } from './sml-p4-runner';
@@ -392,6 +395,8 @@ const MODEL_PRICES = {
   heygen: 2500,
   xclip_motion: 3500,
   banana21: 600,
+  mage_banana3_8k: 800,
+  mage_seedream55_4k: 500,
   runway: 1500,        // Runway Gen-4.5 (image-to-video)
   veo_fast: 1500,      // Veo 3.1 Fast Full HD (SnapGen)
   veo_lite: 1500,      // Veo 3.1 Lite Full HD (SnapGen, with audio)
@@ -2197,8 +2202,8 @@ interface Session {
   gomniImageUrls?: string[];
   gomniVideoUrl?: string;
   // Image generation wizard state (Picsart: Nano Banana Pro / 2 / 2 Lite)
-  imgModel?: 'nano-banana-pro' | 'nano-banana-2' | 'nano-banana-2-lite';
-  imgPriceKey?: 'nb_pro' | 'nb_2' | 'nb_2lite';
+  imgModel?: 'nano-banana-pro' | 'nano-banana-2' | 'nano-banana-2-lite' | 'nano-banana-v3' | 'seedream-5.5';
+  imgPriceKey?: 'nb_pro' | 'nb_2' | 'nb_2lite' | 'mage_banana3_8k' | 'mage_seedream55_4k';
   imgRatio?: string;
   imgInputMode?: 'i2i' | 't2i';
   imgImageUrls?: string[];
@@ -2476,6 +2481,8 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_gomni12: 'gomni',
     mode_nbpro: 'image',
     mode_nb2: 'image',
+    mode_mage_banana3: 'image',
+    mode_mage_seedream55: 'image',
     mode_nb2lite: 'image',
     mode_seedream: 'seedream',
     mode_gptimg: 'gptimg',
@@ -3206,6 +3213,8 @@ function mainMenuKeyboard() {
     [Markup.button.callback('🤖 GPT Image 2.5 Flare', 'mode_gpt25_flare')],
     [Markup.button.callback('🍌 Nano Banana Pro', 'mode_nbpro')],
     [Markup.button.callback('🍌 Nano Banana 2', 'mode_nb2')],
+    [Markup.button.callback('🍌 Nano Banana 3 8K', 'mode_mage_banana3')],
+    [Markup.button.callback('🌸 Seedream 5.5 4K', 'mode_mage_seedream55')],
     [Markup.button.callback('🍌 Nano Banana 2.1', 'menu_banana21')],
     [Markup.button.callback('🍌 Nano Banana 2 Lite', 'mode_nb2lite')],
   ], key => modelAvailability.isEnabled(key));
@@ -3612,17 +3621,17 @@ function chatEndKeyboard() {
 // Shared wizard untuk 3 model. Model tersimpan di session. User pilih rasio lalu
 // input mode: prompt saja (t2i) atau foto + prompt (i2i).
 
-function imgRatioKeyboard() {
+function imgRatioKeyboard(mage = false) {
   return Markup.inlineKeyboard([
     [
       Markup.button.callback('⬛ 1:1', 'img_ratio_11'),
       Markup.button.callback('🖥️ 16:9', 'img_ratio_169'),
       Markup.button.callback('📱 9:16', 'img_ratio_916'),
     ],
-    [
+    ...(!mage ? [[
       Markup.button.callback('🖼️ 4:3', 'img_ratio_43'),
       Markup.button.callback('🖼️ 3:4', 'img_ratio_34'),
-    ],
+    ]] : []),
     [Markup.button.callback('« Kembali', 'back_main')],
   ]);
 }
@@ -3734,13 +3743,20 @@ function audioVoiceKeyboard(modelIndex: number, model: FloraAudioModel) {
 
 // Peta callback model → { model API, price key, label + emoji }
 const IMG_MODELS: Record<string, {
-  model: 'nano-banana-pro' | 'nano-banana-2' | 'nano-banana-2-lite';
-  priceKey: 'nb_pro' | 'nb_2' | 'nb_2lite';
+  model: 'nano-banana-pro' | 'nano-banana-2' | 'nano-banana-2-lite' | 'nano-banana-v3' | 'seedream-5.5';
+  priceKey: 'nb_pro' | 'nb_2' | 'nb_2lite' | 'mage_banana3_8k' | 'mage_seedream55_4k';
   label: string;
+  backend?: 'mage';
+  maxImages?: number;
+  resolution?: '8K' | '4K';
 }> = {
   mode_nbpro: { model: 'nano-banana-pro', priceKey: 'nb_pro', label: '🍌 Nano Banana Pro' },
   mode_nb2: { model: 'nano-banana-2', priceKey: 'nb_2', label: '🍌 Nano Banana 2' },
   mode_nb2lite: { model: 'nano-banana-2-lite', priceKey: 'nb_2lite', label: '🍌 Nano Banana 2 Lite' },
+  mode_mage_banana3: { model: 'nano-banana-v3', priceKey: 'mage_banana3_8k',
+    label: '🍌 Nano Banana 3 8K', backend: 'mage', maxImages: 14, resolution: '8K' },
+  mode_mage_seedream55: { model: 'seedream-5.5', priceKey: 'mage_seedream55_4k',
+    label: '🌸 Seedream 5.5 4K', backend: 'mage', maxImages: 10, resolution: '4K' },
 };
 
 const IMG_RATIO_MAP: Record<string, string> = {
@@ -3827,6 +3843,8 @@ function hargaText(
   ].filter(Boolean);
   const imageLines = [
     line('image_seedream', `Seedream 2.7 4K — ${formatRupiah(MODEL_PRICES.seedream)} 🔥PROMO`),
+    line('image_mage_banana3_8k', `Nano Banana 3 8K — ${formatRupiah(MODEL_PRICES.mage_banana3_8k)}`),
+    line('image_mage_seedream55_4k', `Seedream 5.5 4K — ${formatRupiah(MODEL_PRICES.mage_seedream55_4k)}`),
     line('image_gpt2', `GPT Image 2 — ${formatRupiah(MODEL_PRICES.gpt_image)} 🔥PROMO`),
     line('image_gpt25_sunburst', `GPT Image 2.5 Sunburst — ${formatRupiah(MODEL_PRICES.gpt_image_25)}`),
     line('image_gpt25_flare', `GPT Image 2.5 Flare — ${formatRupiah(MODEL_PRICES.gpt_image_25)}`),
@@ -4630,6 +4648,7 @@ const mageP2Orders = new MageP2Orders(db);
 const mageKeyPool = new MageKeyPool(db, process.env.SESSION_SECRET);
 registerMageAdmin(bot, mageKeyPool, requireAdmin);
 let mageP2Ready = false;
+let mageImageReady = false;
 async function downloadMageP2Image(fileId: string, maxBytes = SEEDANCE25_P2.maxBytes): Promise<Buffer> {
   const url = await retryTelegramFileRead(() => bot.telegram.getFileLink(fileId));
   const response = await telegramHttp.get(url.href, {
@@ -4685,6 +4704,51 @@ const mageP2Runner = new MageP2Runner({
     await incrementKlingUsage(job.dbUserId);
   },
   log: code => console.error(`[mage-p2] ${code}`),
+});
+
+const mageImageOrders = new MageImageOrders(db);
+const mageImageRunner = new MageImageRunner({
+  orders: mageImageOrders,
+  pool: mageKeyPool,
+  clientFor: key => new MageImageApi(key),
+  charge: (job, price, debit) => beginCharge(job.dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER, debit),
+  release: releaseGenerating,
+  downloadInput: async url => (await downloadBuffer(url)).buf,
+  inspectInput: async bytes => {
+    const metadata = await sharp(bytes, { limitInputPixels: 40_000_000 }).metadata();
+    if (!['jpeg', 'png'].includes(metadata.format ?? '')) throw Error('INVALID_IMAGE');
+    return metadata.format === 'png' ? 'image/png' : 'image/jpeg';
+  },
+  inspectOutput: async (bytes, model, ratio) => {
+    const metadata = await sharp(bytes, { limitInputPixels: 120_000_000 }).metadata();
+    if (!['jpeg', 'png', 'webp'].includes(metadata.format ?? '')) throw Error('MAGE_IMAGE_OUTPUT_FORMAT_INVALID');
+    const width = metadata.width ?? 0, height = metadata.height ?? 0;
+    const minLongEdge = model === 'banana3_8k' ? 7_680 : 3_840;
+    const [ratioW, ratioH] = ratio.split(':').map(Number);
+    const expectedRatio = ratioW / ratioH, actualRatio = width / height;
+    if (Math.max(width, height) < minLongEdge || width < 1 || height < 1
+      || Math.abs(actualRatio - expectedRatio) / expectedRatio > 0.05) {
+      throw Error(model === 'banana3_8k' ? 'MAGE_BANANA3_8K_OUTPUT_INVALID' : 'MAGE_SEEDREAM55_4K_OUTPUT_INVALID');
+    }
+  },
+  deliver: async (job, bytes) => {
+    const model = mageImageModel(job.model);
+    return sendImageResult(job.chatId, '', `${model.label} · ${model.resolution} · ${job.ratio}\n\n/menu untuk buat lagi`,
+      model.resolution, bytes);
+  },
+  status: async (job, text) => {
+    await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined, text).catch(() => {});
+  },
+  refunded: async (chatId, price) => {
+    await bot.telegram.sendMessage(chatId, `Saldo ${formatRupiah(price)} dikembalikan karena gambar Mage tidak berhasil dikirim.`)
+      .catch(() => {});
+  },
+  success: async job => {
+    markGenSuccess(job.userId);
+    await bot.telegram.deleteMessage(job.chatId, job.statusMsgId).catch(() => {});
+    await incrementKlingUsage(job.dbUserId);
+  },
+  log: message => console.error(`[mage-image] ${message}`),
 });
 
 const seedance25P2Bot = createSeedance25P2Bot({
@@ -7903,8 +7967,18 @@ bot.on('callback_query', async (ctx) => {
   }
 
   // ── Nano Banana image wizard (Picsart, text-to-image or image-to-image) ──
-  if (data === 'mode_nbpro' || data === 'mode_nb2' || data === 'mode_nb2lite') {
+  if (data === 'mode_nbpro' || data === 'mode_nb2' || data === 'mode_nb2lite'
+    || data === 'mode_mage_banana3' || data === 'mode_mage_seedream55') {
     const cfg = IMG_MODELS[data];
+    if (cfg.backend === 'mage') {
+      try {
+        if (!mageImageReady || await mageKeyPool.availableImageCount() < 1) {
+          return ctx.answerCbQuery('Mage Image sedang tidak tersedia. Saldo belum dipotong.', { show_alert: true });
+        }
+      } catch {
+        return ctx.answerCbQuery('Mage Image sedang tidak tersedia. Saldo belum dipotong.', { show_alert: true });
+      }
+    }
     setSession(userId, {
       mode: 'idle',
       imgModel: cfg.model,
@@ -7915,8 +7989,9 @@ bot.on('callback_query', async (ctx) => {
     });
     return ctx.editMessageText(
       `${cfg.label}\n\nGenerate gambar (${formatRupiah(MODEL_PRICES[cfg.priceKey])}).\n` +
+      `${cfg.backend === 'mage' ? `Resolusi ${cfg.resolution} · maksimal ${cfg.maxImages} foto acuan.\n` : ''}` +
       `Teks atau foto acuan menjadi gambar.\n\nPilih rasio gambar:`,
-      { parse_mode: 'Markdown', ...imgRatioKeyboard() }
+      { parse_mode: 'Markdown', ...imgRatioKeyboard(cfg.backend === 'mage') }
     );
   }
 
@@ -7937,7 +8012,7 @@ bot.on('callback_query', async (ctx) => {
     if (inputMode === 'i2i') {
       setSession(userId, { imgInputMode: 'i2i', mode: 'img_wait_image', imgImageUrls: [] });
       return ctx.editMessageText(
-        `${label}\n\nRasio: ${ratio}\n\n*Langkah 1:* Kirim *foto acuan* untuk gambar kamu (maksimal 2 foto).`,
+        `${label}\n\nRasio: ${ratio}\n\n*Langkah 1:* Kirim *foto acuan* untuk gambar kamu (maksimal ${Object.values(IMG_MODELS).find(item => item.model === getSession(userId).imgModel)?.maxImages ?? 2} foto).`,
         { parse_mode: 'Markdown' }
       );
     }
@@ -7954,9 +8029,13 @@ bot.on('callback_query', async (ctx) => {
     if (session.mode !== 'img_wait_image') {
       return ctx.answerCbQuery('Sesi sudah berubah, ulangi dari /menu.').catch(() => {});
     }
+    const modelConfig = Object.values(IMG_MODELS).find(model => model.model === session.imgModel);
+    const maxImages = modelConfig?.maxImages ?? 2;
+    const nextImage = (session.imgImageUrls?.length ?? 0) + 1;
+    if (nextImage > maxImages) return ctx.answerCbQuery(`Maksimal ${maxImages} foto acuan.`).catch(() => {});
     await ctx.answerCbQuery().catch(() => {});
     return ctx.editMessageText(
-      `${imgLabelFor(userId)}\n\n📸 Kirim *foto acuan ke-2* kamu.`,
+      `${imgLabelFor(userId)}\n\n📸 Kirim *foto acuan ke-${nextImage}* kamu (maksimal ${maxImages}).`,
       { parse_mode: 'Markdown' }
     );
   }
@@ -8106,9 +8185,9 @@ bot.on('callback_query', async (ctx) => {
 });
 
 // Keyboard setelah foto pertama: tambah 1 foto lagi atau lanjut ke prompt.
-function imgAddPhotoKeyboard() {
+function imgAddPhotoKeyboard(count = 1, max = 2) {
   return Markup.inlineKeyboard([
-    [Markup.button.callback('➕ Tambah 1 Foto Lagi', 'img_add_photo')],
+    ...(count < max ? [[Markup.button.callback(`➕ Tambah Foto (${count}/${max})`, 'img_add_photo')]] : []),
     [Markup.button.callback('✅ Lanjut ke Prompt', 'img_photos_done')],
   ]);
 }
@@ -9553,22 +9632,24 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string, file
   }
 
   if (session.mode === 'img_wait_image') {
-    const urls = [...(session.imgImageUrls ?? []), fileUrl].slice(0, 2);
-    // Foto ke-2 (atau lebih) → langsung lanjut ke prompt.
-    if (urls.length >= 2) {
+    const modelConfig = Object.values(IMG_MODELS).find(model => model.model === session.imgModel);
+    const maxImages = modelConfig?.maxImages ?? 2;
+    const existing = session.imgImageUrls ?? [];
+    if (existing.length >= maxImages) return ctx.reply(`⚠️ Maksimal ${maxImages} foto acuan.`);
+    const urls = [...existing, fileUrl];
+    if (urls.length >= maxImages) {
       setSession(userId, { imgImageUrls: urls, mode: 'img_wait_prompt' });
       return ctx.reply(
-        `✅ 2 foto acuan diterima (maksimal 2). (Rasio: ${session.imgRatio ?? '1:1'})\n\n` +
+        `✅ ${urls.length} foto acuan diterima (maksimal ${maxImages}). (Rasio: ${session.imgRatio ?? '1:1'})\n\n` +
         '*Langkah terakhir:* Kirim *prompt teks* untuk gambar kamu (deskripsi gambar).',
         { parse_mode: 'Markdown' }
       );
     }
-    // Foto pertama → tawarkan tambah foto ke-2 atau lanjut ke prompt.
     setSession(userId, { imgImageUrls: urls });
     return ctx.reply(
-      `✅ Foto acuan ke-1 diterima! (Rasio: ${session.imgRatio ?? '1:1'})\n\n` +
-      'Kamu bisa kirim *1 foto lagi* (maksimal 2 foto) atau langsung lanjut ke prompt.',
-      { parse_mode: 'Markdown', ...imgAddPhotoKeyboard() }
+      `✅ Foto acuan ke-${urls.length} diterima! (Rasio: ${session.imgRatio ?? '1:1'})\n\n` +
+      `Kirim foto lagi (maksimal ${maxImages} foto) atau lanjut ke prompt.`,
+      { parse_mode: 'Markdown', ...imgAddPhotoKeyboard(urls.length, maxImages) }
     );
   }
 
@@ -11132,12 +11213,14 @@ bot.on('text', async (ctx) => {
     }
     const model = draft.imgModel;
     const priceKey = draft.imgPriceKey;
+    const modelConfig = Object.values(IMG_MODELS).find(item => item.model === model);
     const opts = {
       model,
       priceKey,
       inputMode: draft.imgInputMode,
       imageUrls: [...(draft.imgImageUrls ?? [])],
       ratio: draft.imgRatio,
+      backend: modelConfig?.backend,
     } as const;
     setSession(userId, { mode: 'idle' });
     const statusMsg = await ctx.reply('⏳ Memproses gambar...\nHasil dikirim otomatis (~1-3 menit).', { parse_mode: 'Markdown' });
@@ -14743,13 +14826,25 @@ async function runImage(
   statusMsgId: number,
   prompt: string,
   opts: {
-    model: 'nano-banana-pro' | 'nano-banana-2' | 'nano-banana-2-lite';
-    priceKey: 'nb_pro' | 'nb_2' | 'nb_2lite';
+    model: 'nano-banana-pro' | 'nano-banana-2' | 'nano-banana-2-lite' | 'nano-banana-v3' | 'seedream-5.5';
+    priceKey: 'nb_pro' | 'nb_2' | 'nb_2lite' | 'mage_banana3_8k' | 'mage_seedream55_4k';
     inputMode: 'i2i' | 't2i';
     imageUrls?: readonly string[];
     ratio: string;
+    backend?: 'mage';
   }
 ) {
+  if (opts.backend === 'mage') {
+    const model: MageImageProduct = opts.model === 'nano-banana-v3' ? 'banana3_8k' : 'seedream55_4k';
+    return mageImageRunner.run({
+      userId, dbUserId, chatId, statusMsgId, model, prompt,
+      ratio: opts.ratio as '1:1' | '16:9' | '9:16',
+      referenceUrls: [...(opts.imageUrls ?? [])],
+    }, MODEL_PRICES[opts.priceKey]);
+  }
+  if (opts.model === 'nano-banana-v3' || opts.model === 'seedream-5.5') {
+    throw Error('MAGE_IMAGE_BACKEND_REQUIRED');
+  }
   const entry = Object.values(IMG_MODELS).find((m) => m.model === opts.model);
   const label = entry ? entry.label : '🍌 Nano Banana';
   const ratio = opts.ratio ?? '1:1';
@@ -14822,16 +14917,24 @@ async function runImage(
 
 // Kirim gambar hasil via replyWithPhoto; fallback ke document jika gagal. Kita
 // unduh sendiri lalu upload bytes-nya supaya URL upstream tidak pernah terlihat.
-async function sendImageResult(chatId: number, outputUrl: string, caption: string, require4k: boolean | 'native' = false): Promise<boolean> {
-  let buf: Buffer | null = null;
+async function sendImageResult(
+  chatId: number,
+  outputUrl: string,
+  caption: string,
+  require4k: boolean | 'native' | '4K' | '8K' = false,
+  preparedBuffer?: Buffer,
+): Promise<boolean> {
+  let buf: Buffer | null = preparedBuffer ?? null;
   let downloadError: unknown;
-  try {
-    const res = await telegramHttp.get(outputUrl, { responseType: 'arraybuffer', timeout: 120_000 });
-    buf = Buffer.from(res.data);
-    console.log(`Downloaded image result: ${(buf.length / 1024).toFixed(1)} KB`);
-  } catch (e: any) {
-    console.log(`Image download failed: ${e.message}`);
-    downloadError = e;
+  if (!buf) {
+    try {
+      const res = await telegramHttp.get(outputUrl, { responseType: 'arraybuffer', timeout: 120_000 });
+      buf = Buffer.from(res.data);
+      console.log(`Downloaded image result: ${(buf.length / 1024).toFixed(1)} KB`);
+    } catch (e: any) {
+      console.log(`Image download failed: ${e.message}`);
+      downloadError = e;
+    }
   }
   if (!buf) {
     await bot.telegram.sendMessage(chatId,
@@ -14842,7 +14945,9 @@ async function sendImageResult(chatId: number, outputUrl: string, caption: strin
   const opts = { caption };
   if (require4k) {
     const meta = await sharp(buf).metadata();
-    if (require4k === true && Math.max(meta.width ?? 0, meta.height ?? 0) < 3840) {
+    const minLongEdge = require4k === '8K' ? 7680
+      : require4k === '4K' || require4k === true ? 3840 : 0;
+    if (minLongEdge && Math.max(meta.width ?? 0, meta.height ?? 0) < minLongEdge) {
       await bot.telegram.sendMessage(chatId, '❌ Hasil belum memenuhi kualitas yang diminta. Saldo akan dikembalikan.').catch(() => {});
       return false;
     }
@@ -16653,6 +16758,22 @@ app.listen(PORT, () => {
     console.log('Mage P2 DB key pool and order journal ready');
   } catch {
     console.error('Mage P2 unavailable; new orders disabled, details withheld');
+  }
+  try {
+    await mageKeyPool.ensureSchema();
+    await mageKeyPool.verifyEncryption();
+    await mageImageOrders.ensureSchema();
+    const recoverMageImages = () => mageImageOrders.recover(async order => {
+      await bot.telegram.sendMessage(Number(order.chat_id),
+        `Saldo ${formatRupiah(order.price)} untuk ${order.model === 'banana3_8k' ? 'Nano Banana 3 8K' : 'Seedream 5.5 4K'} dikembalikan karena proses terputus. ` +
+        'Permintaan tidak dijalankan ulang. /menu untuk mulai lagi.').catch(() => {});
+    });
+    await recoverMageImages();
+    setInterval(() => { void recoverMageImages().catch(() => console.error('[mage-image] refund recovery pending')); }, 30000);
+    mageImageReady = true;
+    console.log('Mage Image order journal ready');
+  } catch {
+    console.error('Mage Image unavailable; new orders disabled, details withheld');
   }
   try {
     await newtakeMcpStore.ensureSchema();

@@ -18,6 +18,8 @@ async function main() {
   assert.equal(modelControlKeyForCallback('audio_select_1'), 'audio_generation');
   assert.equal(modelControlKeyForCallback('lipsync_select_0'), 'audio_lipsync');
   assert.equal(modelControlKeyForCallback('floraimg_select_0_2'), 'image_flora');
+  assert.equal(modelControlKeyForCallback('mode_mage_banana3'), 'image_mage_banana3_8k');
+  assert.equal(modelControlKeyForCallback('mode_mage_seedream55'), 'image_mage_seedream55_4k');
 
   const rows = [
     [{ text: 'Video', callback_data: 'menu_video' }],
@@ -65,6 +67,10 @@ async function main() {
   assert.equal(isModelControlKey('not_a_model'), false);
 
   const botSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
+  assert.match(botSource, /mage_banana3_8k:\s*800/);
+  assert.match(botSource, /mage_seedream55_4k:\s*500/);
+  assert.match(botSource, /Nano Banana 3 8K/);
+  assert.match(botSource, /Seedream 5\.5 4K/);
   assert.match(botSource, /bot\.command\('model', openModelControlPanel\)/);
   const helpStart = botSource.indexOf('bot.help(');
   const helpEnd = botSource.indexOf('// ─── Callback queries', helpStart);

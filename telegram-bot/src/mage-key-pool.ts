@@ -62,9 +62,22 @@ export class MageKeyPool {
       RETURNING id,key_hash,key_cipher`, [excluded])).rows[0];
     return row ? this.decode(row) : undefined;
   }
+  async reserveImage(excluded: string[] = []): Promise<MageCredential | undefined> {
+    const row = (await this.db.query(`UPDATE mage_key_pool SET last_used_at=NOW()
+      WHERE key_hash=(SELECT key_hash FROM mage_key_pool WHERE enabled
+        AND NOT(key_hash=ANY($1::text[]))
+        AND (status IN ('available','low_credit') OR (status='cooldown' AND cooldown_until<=NOW()))
+        ORDER BY last_used_at ASC NULLS FIRST,id FOR UPDATE SKIP LOCKED LIMIT 1)
+      RETURNING id,key_hash,key_cipher`, [excluded])).rows[0];
+    return row ? this.decode(row) : undefined;
+  }
   async availableCount() {
     return (await this.db.query(`SELECT COUNT(*)::int AS n FROM mage_key_pool WHERE enabled
       AND (status='available' OR (status='cooldown' AND cooldown_until<=NOW()))`)).rows[0].n as number;
+  }
+  async availableImageCount() {
+    return (await this.db.query(`SELECT COUNT(*)::int AS n FROM mage_key_pool WHERE enabled
+      AND (status IN ('available','low_credit') OR (status='cooldown' AND cooldown_until<=NOW()))`)).rows[0].n as number;
   }
   async stats() {
     return (await this.db.query('SELECT COUNT(*)::int AS stored FROM mage_key_pool')).rows[0];

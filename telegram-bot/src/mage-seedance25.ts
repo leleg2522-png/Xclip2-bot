@@ -10,7 +10,7 @@ export class MageKeyError extends MageDiagnosticError {
   constructor(readonly kind: 'invalid' | 'low_credit' | 'cooldown' | 'unavailable',
     readonly safeToRotate = false, error?: unknown) { super(`MAGE_${kind.toUpperCase()}`, error); }
 }
-function apiFailure(error: any, preflight: boolean): MageKeyError {
+export function mageApiFailure(error: any, preflight: boolean): MageKeyError {
   const status = error?.response?.status, body = error?.response?.data;
   // Never infer a rejection from an ambiguous 5xx, timeout or paid envelope.
   if (body?.status && ['in_progress', 'queued', 'completed'].includes(body.status)
@@ -49,7 +49,7 @@ export function mageP2Config(prompt: string, ratio: P2Ratio, images: string[]) {
   };
 }
 
-function mageUrl(value: unknown): string {
+export function mageUrl(value: unknown): string {
   try {
     if (typeof value !== 'string') throw Error();
     const url = new URL(value);
@@ -58,7 +58,7 @@ function mageUrl(value: unknown): string {
     return url.href;
   } catch { throw Error('MAGE_MEDIA_URL_INVALID'); }
 }
-function requestId(value: unknown): string {
+export function mageRequestId(value: unknown): string {
   if (typeof value !== 'string' || !/^[a-f0-9-]{36}$/i.test(value)) throw Error('MAGE_REQUEST_ID_INVALID');
   return value;
 }
@@ -80,7 +80,7 @@ export class MageSeedance25 {
         headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json', ...extra },
         timeout: 60000, maxRedirects: 0, maxContentLength: 2 * 1024 * 1024,
       })).data;
-    } catch (error) { throw apiFailure(error, path === '/account' || path === '/uploads'); }
+    } catch (error) { throw mageApiFailure(error, path === '/account' || path === '/uploads'); }
   }
   async check() {
     const balance = (await this.api('GET', '/account'))?.gems?.balance;
@@ -124,7 +124,7 @@ export class MageSeedance25 {
           : raw.split('\n').find(line => line.startsWith('data: '))?.slice(6);
         raw = JSON.parse(payload ?? '');
       }
-    } catch (error) { throw apiFailure(error, true); }
+    } catch (error) { throw mageApiFailure(error, true); }
     const quote = (raw as any)?.result?.structuredContent?.estimate;
     if (quote?.status === 'priced' && Number.isFinite(quote.balance) && Number.isSafeInteger(quote.gems)
       && quote.gems > 0 && quote.balance < quote.gems) throw new MageKeyError('low_credit', true);
@@ -137,11 +137,11 @@ export class MageSeedance25 {
   }
   async submit(config: ReturnType<typeof mageP2Config>, idempotencyKey: string) {
     // A POST is attempted once only, even after timeouts or lost responses.
-    return requestId((await this.api('POST', '/seedance/generate', config,
+    return mageRequestId((await this.api('POST', '/seedance/generate', config,
       { 'Idempotency-Key': idempotencyKey })).request_id);
   }
   async progress(id: string): Promise<{ status: 'pending' | 'completed' | 'failed'; url?: string }> {
-    const result = await this.api('GET', `/requests/${requestId(id)}/status`);
+    const result = await this.api('GET', `/requests/${mageRequestId(id)}/status`);
     if (result.status === 'completed') return { status: 'completed', url: mageUrl(result.result?.url) };
     if (['failed', 'cancelled'].includes(result.status)) {
       throw new MageDiagnosticError('MAGE_GENERATION_FAILED', { response: { status: 200, data: result } });

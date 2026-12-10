@@ -72,6 +72,8 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'image_gpt25_flare', label: 'GPT Image 2.5 Flare', group: 'Gambar', callbacks: ['mode_gpt25_flare'] },
   { key: 'image_banana_pro', label: 'Nano Banana Pro', group: 'Gambar', callbacks: ['mode_nbpro'] },
   { key: 'image_banana2', label: 'Nano Banana 2', group: 'Gambar', callbacks: ['mode_nb2'] },
+  { key: 'image_mage_banana3_8k', label: 'Nano Banana 3 8K', group: 'Gambar', callbacks: ['mode_mage_banana3'] },
+  { key: 'image_mage_seedream55_4k', label: 'Seedream 5.5 4K', group: 'Gambar', callbacks: ['mode_mage_seedream55'] },
   { key: 'image_banana21', label: 'Nano Banana 2.1', group: 'Gambar', callbacks: ['menu_banana21', 'mode_har_banana21_t2i', 'mode_har_banana21_i2i'] },
   { key: 'image_banana2_lite', label: 'Nano Banana 2 Lite', group: 'Gambar', callbacks: ['mode_nb2lite'] },
   { key: 'image_flora', label: 'AI Image Generation', group: 'Gambar', callbacks: ['menu_flora_image'] },
