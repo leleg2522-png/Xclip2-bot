@@ -149,6 +149,21 @@ Discovery sources: https://mcp.newtake.ai/.well-known/oauth-authorization-server
 https://mcp.newtake.ai/.well-known/oauth-protected-resource ,
 https://mcp.newtake.ai/docs , and the official marketplace's `newtake-use` skill.
 
+## Newtake image generation is not verified through the browser pool
+
+The official Newtake plugin advertises image and video generation through its
+OAuth MCP connection. The bot's Newtake browser-session pool and verified
+`/api/task/generation/create` contract currently cover video only; no pool-based
+image-generation endpoint or quote schema has been established.
+
+**Why:** The user chose to keep Newtake on the account pool rather than MCP.
+The existing pool code and verified browser requests provide no evidence that
+the video creation route accepts image-generation models.
+
+**How to apply:** Do not route Nano Banana through a guessed video endpoint or
+silently switch to MCP. Require a confirmed pool request/response contract for
+image generation, or explicit approval to use the separate MCP OAuth route.
+
 ### Browser policy and OAuth form compatibility
 
 Keep the connection form's HTTP and meta referrer policies aligned at

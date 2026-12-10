@@ -61,7 +61,7 @@
 - [Genjutsu character swap](genjutsu-product.md) — 1 video, 1–10 images, user-written prompt; standard Seedance 2.5, 15s/30s packages; review raw owner tests before finishing.
 - [Seedance reference numbering](seedance-reference-numbering.md) — Dreamina-style actual image binding, not cosmetic labels; provider semantics need separate output evidence.
 - [Posbot API contract](posbot-api.md) — use downloadable Markdown: transactions recover job_code; /status/<job_code> returns results without portal login. Never resubmit on parse failure.
-- [Newtake access routes](newtake-generation-api.md) — browser pool remains for Flash/MAGI and legacy orders; new regular Seedance orders move to OctopusX.
+- [Newtake access routes](newtake-generation-api.md) — browser pool is verified for video only; image generation is documented through MCP, not a pool route.
 - [HappyWAN 45s P2 on Newtake](newtake-happywan-p2.md) — use Newtake's base HappyWan model at Rp12,000; keep it separate from the regular Edanbot HappyWAN package.
 - [Vgenv video API](vgenv-api.md) — 30s/768p needs Long Videos, not ordinary 15s Videos; verify key capabilities and live quote before promising access or cost.
 - [Mage.space API](mage-space-api.md) — DB key pool managed via bot admin, no restart/extra secret; P2 I2V with 1–10 images and text/TXT; API spends Gems; no public video edit.
