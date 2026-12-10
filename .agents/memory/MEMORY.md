@@ -17,7 +17,7 @@
 - [XclipAI referral scheme](xclip-referral-scheme.md) — 5% dari SETIAP top-up undangan masuk saldo utama pengundang; bonus cair hanya saat order PAID, idempotent via UNIQUE(order_id)
 - [Picsart account pools](picsart-account-pools.md) — reserve actual balances still exactly 500 for Seedance 2.5; leftovers remain usable by other models regardless of p500 tag.
 - [Seedance 2.5 routes](seedance-api.md) — P2 uses Mage; P3 I2V uses API Finder Flat 30s/Rp20,000; P3 R2V remains Posbot; preserve Flash/MAGI.
-- [API Finder Seedance P3](api-finder-seedance-p3.md) — P3 I2V uses Flat $0.85/30s/480p, 1–10 images/audio, no video refs, mandatory Renderful, and no submit replay.
+- [Seedance P3 I2V Newtake route](seedance-p3-newtake.md) — Newtake pool only, 30s/Rp20k, 1–10 images, no audio/video refs, required Renderful 1080p; R2V stays Posbot.
 - [Seedance 12s Picsart package](picsart-seedance12-product.md) — separate Rp4,499/12s/max-10-image product; native 480p is intentional, not mandatory 1080p finishing.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 share Edanbot primary; P4/P5 share Alriz MC and its database key pool.
 - [Kling 2.1 P2 Alriz backend](kling21-p2-alriz.md) — public P2 is single-image I2V on Alriz Kling 2.5 Turbo, selected at 720p; keep it distinct from Motion Control P2.

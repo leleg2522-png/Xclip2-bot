@@ -11,11 +11,11 @@ import {
   SEEDANCE25_MAX_TXT_BYTES, validateSeedance25Prompt,
   validateSeedance25TxtDocument, decodeSeedance25Txt,
 } from '../src/seedance25-prompt';
-import { API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS } from '../src/api-finder-seedance25';
 import { validateSeedance25Request, type Seedance25Settings } from '../src/seedance25-picsart';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true);
+const SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS = 5_000;
 function functionCode(name: string, file = ast) {
   const node = file.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
   assert.ok(node, name);
@@ -33,20 +33,20 @@ function checkDecoding() {
   assert.equal(decodeSeedance25Txt(Buffer.from('\ufeff中文 prompt 🎥\r\nBaris kedua')), '中文 prompt 🎥\r\nBaris kedua');
   assert.equal(decodeSeedance25Txt(Buffer.from('a'.repeat(20000))).length, 20000);
   assert.equal(decodeSeedance25Txt(Buffer.from('界'.repeat(20000))).length, 20000);
-  const p3Prompt = '😀'.repeat(API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS);
+  const p3Prompt = '😀'.repeat(SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS);
   assert.equal(
-    validateSeedance25Prompt(p3Prompt, API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true),
+    validateSeedance25Prompt(p3Prompt, SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS, true),
     p3Prompt,
   );
   assert.equal(
-    decodeSeedance25Txt(Buffer.from(p3Prompt), API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true),
+    decodeSeedance25Txt(Buffer.from(p3Prompt), SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS, true),
     p3Prompt,
   );
   assert.throws(() => validateSeedance25Prompt(
-    `${p3Prompt}😀`, API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true,
+    `${p3Prompt}😀`, SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS, true,
   ), /5\.000 karakter/);
   assert.throws(() => decodeSeedance25Txt(
-    Buffer.from(`${p3Prompt}😀`), API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS, true,
+    Buffer.from(`${p3Prompt}😀`), SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS, true,
   ), /5\.000 karakter/);
   for (const bytes of [
     Buffer.alloc(0), Buffer.from(' \r\n\t'), Buffer.from('\ufeff'),
@@ -68,7 +68,7 @@ function checkDecoding() {
 async function checkP3PlainTextLimit() {
   const replies: string[] = [];
   const context = vm.createContext({
-    API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS,
+    SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS,
     getSession: () => ({ seedance25FlashProvider: 'p3_i2v' }),
     validateSeedance25Prompt,
   });
@@ -76,7 +76,7 @@ async function checkP3PlainTextLimit() {
   await context.submitSeedance25FlashPrompt({
     from: { id: 1 },
     reply: async (message: string) => { replies.push(message); },
-  }, 'x'.repeat(API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS + 1));
+  }, 'x'.repeat(SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS + 1));
   assert.equal(replies.length, 1);
   assert.match(replies[0], /Prompt maksimal 5\.000 karakter/);
 }
@@ -192,7 +192,7 @@ async function checkFlow() {
   assert.match(source, /if \(session.mode === 'oneover_wait_prompt'\) return handleSeedance25Txt\(ctx\);/);
   assert.match(source, /return submitSeedance25Prompt\(ctx, ctx.message.text\);/);
   assert.match(source, /Kirim prompt sebagai pesan teks atau file \.txt UTF-8/);
-  assert.match(source, /API_FINDER_SEEDANCE25_MAX_PROMPT_CHARS/);
+  assert.match(source, /SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS/);
   assert.match(source, /decodeSeedance25Txt\(buffer, maxChars, true\)/);
 }
 

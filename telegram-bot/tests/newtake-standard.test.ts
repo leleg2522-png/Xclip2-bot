@@ -33,6 +33,25 @@ async function main() {
   const assets = Array.from({ length: 10 }, (_, i) => ({
     id: `mock-asset-${i}`, url: `https://assets.newtake.cloud/mock-${i}.jpg`, width: 512, height: 512,
   }));
+  const p3Config = newtakeModel('p3_i2v');
+  assert.equal(p3Config.price, 20000);
+  assert.equal(p3Config.maxPower, 600);
+  assert.equal(p3Config.model, 'star-video2.5');
+  assert.equal(p3Config.resolution, '480p');
+  const p3Input: NewtakeVideoInput = {
+    model: 'p3_i2v', duration: 30, prompt: 'Animate @1', ratio: '9:16', images: Array(10).fill(image),
+  };
+  const p3Proposal = newtakeProposal(p3Input, assets, 'p3-i2v-ten-images');
+  assert.equal(p3Proposal.model, 'star-video2.5');
+  assert.equal(p3Proposal.params.duration, 30);
+  assert.equal(p3Proposal.params.resolution, '480p');
+  assert.equal(p3Proposal.params.enableSound, 'on');
+  assert.equal('enablePortraitCheck' in p3Proposal.params, false);
+  assert.equal(p3Proposal.params.audioList.length, 0, 'P3 has no reference-audio payload');
+  assert.throws(() => validateNewtakeVideo({ ...p3Input, images: [] }), /NEWTAKE_INVALID_VIDEO/);
+  assert.throws(() => validateNewtakeVideo({ ...p3Input, images: Array(11).fill(image) }), /NEWTAKE_INVALID_VIDEO/);
+  assert.throws(() => validateNewtakeVideo({ ...p3Input, ratio: '1:1' }), /NEWTAKE_INVALID_VIDEO/);
+  assert.throws(() => validateNewtakeVideo({ ...p3Input, prompt: 'p'.repeat(5001) }), /NEWTAKE_INVALID_VIDEO/);
   const references = { ...input, images: Array(10).fill(image) };
   const mixed = newtakeProposal(references, assets, 'standard-ten-images');
   assert.equal(mixed.params.modeType, 'mixed2video');
@@ -117,6 +136,9 @@ async function main() {
   assert.match(source, /if \(data === 'mode_ntvideo' \|\| data === 'mode_ntvideo_magi' \|\| data === 'mode_ntvideo_standard'\) return 'newtake_video'/);
   assert.match(source, /line\('video_seedance25_standard_30'/);
   assert.match(source, /input\.model === 'standard' \? 'seedance-2\.5\.mp4'/);
-  console.log('Standard Seedance passed: Rp23.000/30s/480p/audio, own model and admin control, prompt-only and 10-image binding, eleventh-image rejection, album ordering, stale-draft isolation; no paid API calls.');
+  assert.match(source, /input\.model === 'happywan' \|\| input\.model === 'wan3' \|\| input\.model === 'p3_i2v'/);
+  assert.match(source, /input\.model === 'wan3' \? '1080p'/);
+  assert.match(source, /input\.model === 'p3_i2v' \? '1080p'/);
+  console.log('Newtake passed: standard route unchanged; P3 I2V is dedicated 30s/480p, 1–10 image-only input with mandatory 1080p finishing; no paid API calls.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

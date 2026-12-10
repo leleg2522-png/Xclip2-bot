@@ -514,7 +514,6 @@ async function checkFlashMediaIntake() {
     SEEDANCE25_MAX_VIDEOS: 10,
     SEEDANCE25_MAX_AUDIOS: 10,
     SEEDANCE25_P3_I2V_MAX_IMAGES: 10,
-    API_FINDER_SEEDANCE25_MAX_AUDIOS: 10,
     SEEDANCE25_P2: { maxVideos: 10, maxAudios: 10 },
     picsart: {
       SEEDANCE25_FLASH_MAX_IMAGES: 10,
@@ -598,7 +597,7 @@ async function checkFlashMediaIntake() {
     });
   }
   assert.equal(session.seedance25FlashVideos.length, 0, 'P3 I2V does not retain video references');
-  assert.equal(session.seedance25FlashAudios.length, 10);
+    assert.equal(session.seedance25FlashAudios.length, 0, 'P3 I2V does not retain audio references');
   await context.handleSeedance25FlashMedia(ctx, 'video', {
     file_id: 'p3-video-11', file_size: 2048, mime_type: 'video/mp4', duration: 1,
   });
@@ -606,7 +605,7 @@ async function checkFlashMediaIntake() {
     file_id: 'p3-audio-11', file_size: 2048, mime_type: 'audio/ogg', duration: 3,
   });
   assert(replies.some(text => text.includes('tidak menerima video referensi')));
-  assert(replies.some(text => text.includes('Maksimal 10 referensi audio')));
+  assert(replies.some(text => text.includes('referensi audio tidak didukung')));
 }
 
 async function checkFlashContinuationDraftGuard() {

@@ -16,6 +16,9 @@ export const NEWTAKE_MODELS = {
     audio: false, duration: 30, maxImages: 0, aspectRatios: ['9:16', '16:9'] as const },
   standard: { label: 'Seedance 2.5 Biasa', price: 23_000, maxPower: 600,
     provider: 'star-video2.5', model: 'star-video2.5', resolution: '480p', maxPrompt: 30_000, audio: true, duration: 30 },
+  p3_i2v: { label: 'Seedance 2.5 P3 I2V', price: 20_000, maxPower: 600,
+    provider: 'star-video2.5', model: 'star-video2.5', resolution: '480p', maxPrompt: 5_000,
+    audio: true, duration: 30, maxImages: 10, aspectRatios: ['16:9', '9:16'] as const },
 } as const;
 export type NewtakeModel = keyof typeof NEWTAKE_MODELS;
 export function newtakeModel(model: 'happywan'): typeof NEWTAKE_MODELS.happywan;
@@ -23,7 +26,8 @@ export function newtakeModel(model: 'wan3'): typeof NEWTAKE_MODELS.wan3;
 export function newtakeModel(model?: unknown): (typeof NEWTAKE_MODELS)[NewtakeModel];
 export function newtakeModel(model: unknown = 'flash') {
   // Old encrypted orders have no model field and MUST remain Flash on recovery.
-  if (model !== 'flash' && model !== 'magi' && model !== 'standard' && model !== 'happywan' && model !== 'wan3') {
+  if (model !== 'flash' && model !== 'magi' && model !== 'standard' && model !== 'happywan'
+    && model !== 'wan3' && model !== 'p3_i2v') {
     throw Error('NEWTAKE_INVALID_MODEL');
   }
   return NEWTAKE_MODELS[model];
@@ -42,12 +46,16 @@ export function validateNewtakeVideo(input: NewtakeVideoInput) {
     ? NEWTAKE_MODELS.happywan.aspectRatios
     : input?.model === 'wan3'
       ? NEWTAKE_MODELS.wan3.aspectRatios
+      : input?.model === 'p3_i2v'
+        ? NEWTAKE_MODELS.p3_i2v.aspectRatios
     : ['16:9', '9:16', '1:1'];
   if (!input || typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > config.maxPrompt
     || (input.duration !== undefined && input.duration !== config.duration && !(input.model === 'magi' && input.duration === 30))
     || !(allowedRatios as readonly string[]).includes(input.ratio)
     || !Array.isArray(input.images)
-    || input.images.length > (input.model === 'happywan' ? NEWTAKE_MODELS.happywan.maxImages : input.model === 'wan3' ? 0 : 10)) {
+    || input.images.length > (input.model === 'happywan' ? NEWTAKE_MODELS.happywan.maxImages
+      : input.model === 'p3_i2v' ? NEWTAKE_MODELS.p3_i2v.maxImages : input.model === 'wan3' ? 0 : 10)
+    || (input.model === 'p3_i2v' && input.images.length < 1)) {
     throw Error('NEWTAKE_INVALID_VIDEO');
   }
   for (const image of input.images) {
@@ -72,7 +80,8 @@ export function newtakeProposal(input: NewtakeVideoInput, assets: NewtakeAsset[]
         enableSound: 'off', extendPrompt: 1,
       } : {
         enableSound: 'on', search_enabled: 1, autoCompliance: 1,
-        ...(input.model === 'standard' ? {} : { enablePortraitCheck: 1, infiniteSwitch: 0 }),
+         ...(input.model === 'standard' || input.model === 'p3_i2v'
+           ? {} : { enablePortraitCheck: 1, infiniteSwitch: 0 }),
       }),
       textList: [], imageList: [], imageLabelList: [], videoList: [], audioList: [],
       imageListV2: assets.map(a => ({ url: a.url, actualUrl: a.url, assetId: `asset://${a.id}`, width: a.width, height: a.height })),
