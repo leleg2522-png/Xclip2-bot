@@ -18,7 +18,7 @@
     "test:octopusx-pg": "tsx tests/octopusx-pg.test.ts && tsx tests/octopusx-single-use-pg.test.ts",
     "setup:octopusx": "tsx scripts/setup-octopusx.ts",
     "test:seedance12": "tsx tests/seedance12.test.ts",
-    "test:newtake-video": "tsx tests/newtake-video.test.ts && tsx tests/newtake-happywan.test.ts",
+    "test:newtake-video": "tsx tests/newtake-video.test.ts && tsx tests/newtake-happywan.test.ts && tsx tests/newtake-wan3.test.ts",
     "test:newtake-magi": "tsx tests/newtake-magi.test.ts",
     "test:newtake-standard": "tsx tests/newtake-standard.test.ts",
     "test:newtake-video-pg": "tsx tests/newtake-video-pg.test.ts",

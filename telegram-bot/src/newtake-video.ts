@@ -11,15 +11,19 @@ export const NEWTAKE_MODELS = {
     provider: 'HappyWan', model: 'happywan', resolution: '480p', maxPrompt: 20_000,
     audio: true, duration: 45, maxImages: 10, maxImageBytes: 10 * 1024 * 1024,
     aspectRatios: ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'] as const },
+  wan3: { label: 'Wan 3.0', price: 4_500, maxPower: 2_100,
+    provider: 'Wan', model: 'wanx3.0', resolution: '480P', maxPrompt: 15_000,
+    audio: false, duration: 30, maxImages: 0, aspectRatios: ['9:16', '16:9'] as const },
   standard: { label: 'Seedance 2.5 Biasa', price: 23_000, maxPower: 600,
     provider: 'star-video2.5', model: 'star-video2.5', resolution: '480p', maxPrompt: 30_000, audio: true, duration: 30 },
 } as const;
 export type NewtakeModel = keyof typeof NEWTAKE_MODELS;
 export function newtakeModel(model: 'happywan'): typeof NEWTAKE_MODELS.happywan;
+export function newtakeModel(model: 'wan3'): typeof NEWTAKE_MODELS.wan3;
 export function newtakeModel(model?: unknown): (typeof NEWTAKE_MODELS)[NewtakeModel];
 export function newtakeModel(model: unknown = 'flash') {
   // Old encrypted orders have no model field and MUST remain Flash on recovery.
-  if (model !== 'flash' && model !== 'magi' && model !== 'standard' && model !== 'happywan') {
+  if (model !== 'flash' && model !== 'magi' && model !== 'standard' && model !== 'happywan' && model !== 'wan3') {
     throw Error('NEWTAKE_INVALID_MODEL');
   }
   return NEWTAKE_MODELS[model];
@@ -36,11 +40,14 @@ export function validateNewtakeVideo(input: NewtakeVideoInput) {
   const config = newtakeModel(input?.model);
   const allowedRatios = input?.model === 'happywan'
     ? NEWTAKE_MODELS.happywan.aspectRatios
+    : input?.model === 'wan3'
+      ? NEWTAKE_MODELS.wan3.aspectRatios
     : ['16:9', '9:16', '1:1'];
   if (!input || typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > config.maxPrompt
     || (input.duration !== undefined && input.duration !== config.duration && !(input.model === 'magi' && input.duration === 30))
     || !(allowedRatios as readonly string[]).includes(input.ratio)
-    || !Array.isArray(input.images) || input.images.length > (input.model === 'happywan' ? NEWTAKE_MODELS.happywan.maxImages : 10)) {
+    || !Array.isArray(input.images)
+    || input.images.length > (input.model === 'happywan' ? NEWTAKE_MODELS.happywan.maxImages : input.model === 'wan3' ? 0 : 10)) {
     throw Error('NEWTAKE_INVALID_VIDEO');
   }
   for (const image of input.images) {
@@ -61,6 +68,8 @@ export function newtakeProposal(input: NewtakeVideoInput, assets: NewtakeAsset[]
       count: 1, ratio: input.ratio, resolution: config.resolution, duration: input.duration ?? config.duration,
       ...(input.model === 'magi' ? {} : input.model === 'happywan' ? {
         enableSound: 'on',
+      } : input.model === 'wan3' ? {
+        enableSound: 'off', extendPrompt: 1,
       } : {
         enableSound: 'on', search_enabled: 1, autoCompliance: 1,
         ...(input.model === 'standard' ? {} : { enablePortraitCheck: 1, infiniteSwitch: 0 }),

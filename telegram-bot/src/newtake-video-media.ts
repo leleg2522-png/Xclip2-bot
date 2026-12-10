@@ -27,8 +27,11 @@ async function probeNewtakeFile(file: string) {
 /** A MAGI result is never delivered as native 1080p if finishing fails. */
 export async function prepareNewtakeDelivery(bytes: Buffer, input: NewtakeVideoInput): Promise<Buffer> {
   const config = newtakeModel(input.model);
-  if (config.resolution === '480p') {
-    await inspectNewtakeVideo(bytes, input.ratio, input.duration ?? config.duration);
+  if (config.resolution.toLowerCase() === '480p') {
+    await inspectNewtakeVideo(bytes, input.ratio, input.duration ?? config.duration, {
+      shortEdge: 480,
+      requireAudio: config.audio,
+    });
     return bytes;
   }
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'newtake-magi-'));
@@ -51,12 +54,17 @@ export async function prepareNewtakeDelivery(bytes: Buffer, input: NewtakeVideoI
   } catch { throw Error('NEWTAKE_MAGI_FINISHING_FAILED'); }
   finally { await fs.rm(dir, { recursive: true, force: true }); }
 }
-export async function inspectNewtakeVideo(bytes: Buffer, ratio: NewtakeRatio, duration = 30) {
+export async function inspectNewtakeVideo(
+  bytes: Buffer,
+  ratio: NewtakeRatio,
+  duration = 30,
+  options: { shortEdge?: number; requireAudio?: boolean } = {},
+) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'newtake-'));
   try {
     const file = path.join(dir, 'video.mp4');
     await fs.writeFile(file, bytes);
-    return validateNewtakeFacts(await probeNewtakeFile(file), ratio, { duration });
+    return validateNewtakeFacts(await probeNewtakeFile(file), ratio, { ...options, duration });
   } catch { throw Error('NEWTAKE_OUTPUT_SPEC_MISMATCH'); }
   finally { await fs.rm(dir, { recursive: true, force: true }); }
 }

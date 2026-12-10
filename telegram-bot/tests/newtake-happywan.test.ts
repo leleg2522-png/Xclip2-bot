@@ -124,8 +124,8 @@ function queueRouteTests() {
   assert.match(delivery, /prepareNewtakeDelivery\(native\.buf, input\)/,
     'Validate Newtake native video before finishing');
   assert.match(delivery, /upscaleGeneratedVideo\(/);
-  assert.match(delivery, /if \(!finished\.upscaled\) throw Error\('HAPPYWAN_1K_FINISH_FAILED'\)/,
-    'Never deliver the native 480p fallback when 1K finishing fails');
+  assert.match(delivery, /if \(!finished\.upscaled\) throw Error\(input\.model === 'happywan'/,
+    'HappyWAN and Wan 3.0 must never deliver the native 480p fallback when finishing fails');
   assert.match(delivery, /input\.model === 'happywan' \? '1K'/);
   assert.match(delivery, /removePublishedMedia\(hostedLargeResult\)/);
 }

@@ -1,5 +1,5 @@
 import { ONEOVER_WAN3_PROMPT_LIMIT, validateOneOverWan3Prompt } from './oneover-wan3';
-import { OneOverWan3KeyPool, generateOneOverWan3FromPool } from './oneover-wan3-key-pool';
+import { OneOverWan3KeyPool } from './oneover-wan3-key-pool';
 import { registerOneOverWan3Admin } from './oneover-wan3-admin';
 import {
   generateOneOverSeedance25FromPool,
@@ -424,7 +424,7 @@ const MODEL_PRICES = {
   picsart_seedance_2_fast_edit: 4000, // Seedance 2.0 Fast Video Edit, native 480p
   picsart_seedance_2_video_edit: 4500, // Seedance 2 Video Edit, native 480p
   picsart_seedance_2: 4000, // Seedance 2.0 Mini/Fast/Standard, native 480p
-  picsart_wan_v3: 4500, // Wan 3.0 OneOver T2V 480p → mandatory Renderful 1080p; subsidized by user choice
+  picsart_wan_v3: 4500, // Wan 3.0 Newtake T2V 480P → mandatory Renderful 1080p; preserve the existing price
   alriz_seedance_25: 5000, // Historical Alriz tariff; not used for new orders
   picsart_seedance_25: VENICE_SEEDANCE25_PRICE, // Primary Seedance 2.5: Venice 480p → mandatory Renderful 1080p.
   picsart_seedance_25_flash: 6000, // Seedance 2.5 Flash: native 480p → mandatory Renderful 1080p
@@ -4019,32 +4019,36 @@ const newtakeVideoWorker = newtakeVideoStore ? new NewtakeVideoWorker({
     let finishingStatusId: number | undefined;
     let keepHostedResult = false;
     try {
-      if (input.model === 'happywan') {
+      if (input.model === 'happywan' || input.model === 'wan3') {
         const native = await downloadBuffer(url);
         await prepareNewtakeDelivery(native.buf, input);
+        const finalQuality = input.model === 'happywan' ? '1K' : '1080p';
         const status = await retryTelegramRateLimit(() => bot.telegram.sendMessage(
-          chatId, `${config.label}: menyiapkan hasil 1K...`,
+          chatId, `${config.label}: menyiapkan hasil ${finalQuality}...`,
         )).catch(() => undefined);
         finishingStatusId = status?.message_id;
         const finished = await upscaleGeneratedVideo(
           url, job.user_id, chatId, finishingStatusId,
-          `${config.label}: menyiapkan hasil 1K...`,
+          `${config.label}: menyiapkan hasil ${finalQuality}...`,
         );
-        if (!finished.upscaled) throw Error('HAPPYWAN_1K_FINISH_FAILED');
+        if (!finished.upscaled) throw Error(input.model === 'happywan'
+          ? 'HAPPYWAN_1K_FINISH_FAILED' : 'WAN3_1080_FINISH_FAILED');
         hostedLargeResult = finished.url;
         bytes = (await downloadBuffer(finished.url)).buf;
       } else {
         const output = await downloadBuffer(url);
         bytes = await prepareNewtakeDelivery(output.buf, input);
       }
-      const resolution = input.model === 'happywan' ? '1K' : config.resolution;
+      const resolution = input.model === 'happywan' ? '1K'
+        : input.model === 'wan3' ? '1080p' : config.resolution;
       const caption = `${config.label} · ${config.duration} detik · ${resolution} · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
       // One send strategy per delivery attempt. Never fall through to a second send after a timeout.
       if (bytes.length <= 48 * 1024 * 1024) {
         await retryTelegramRateLimit(() => bot.telegram.sendVideo(chatId,
           { source: bytes, filename: input.model === 'magi' ? 'magi-2.mp4'
             : input.model === 'standard' ? 'seedance-2.5.mp4'
-            : input.model === 'happywan' ? 'happywan-45s-1k.mp4' : 'seedance-flash.mp4' },
+            : input.model === 'happywan' ? 'happywan-45s-1k.mp4'
+            : input.model === 'wan3' ? 'wan-3.0-1080p.mp4' : 'seedance-flash.mp4' },
           { caption, supports_streaming: true }));
       } else {
         const link = hostedLargeResult ?? await publishMedia(bytes, true);
@@ -4104,8 +4108,8 @@ const octopusxWorker = new OctopusxWorker({
 const newtakeVideoBot = createNewtakeVideoBot({
   session: getSession, set: setSession,
   available: async model => {
-    if (model === 'happywan') {
-      try { return newtakeVideoReady && await newtakeAccountPool.hasPower(newtakeModel('happywan').maxPower); }
+    if (model === 'happywan' || model === 'wan3') {
+      try { return newtakeVideoReady && await newtakeAccountPool.hasPower(newtakeModel(model).maxPower); }
       catch { return false; }
     }
     if (model !== 'standard') return newtakeVideoReady;
@@ -7018,6 +7022,16 @@ bot.on('callback_query', async (ctx) => {
       || model === 'happywan'
       || model === 'pixverse_v6'
     ) {
+      if (model === 'wan_v3') {
+        try {
+          if (!newtakeVideoReady || !newtakeVideoStore || !newtakeVideoWorker
+            || !await newtakeAccountPool.hasPower(newtakeModel('wan3').maxPower)) {
+            return ctx.answerCbQuery('Wan 3.0 sementara tidak tersedia. Saldo belum dipotong.', { show_alert: true });
+          }
+        } catch {
+          return ctx.answerCbQuery('Wan 3.0 sementara tidak tersedia. Saldo belum dipotong.', { show_alert: true });
+        }
+      }
       setSession(userId, {
         mode: model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_regular' || model === 'kling_v4_frames' ? 'picsart_i2v_wait_duration' : 'picsart_i2v_wait_ratio',
         picsartI2vModel: model,
@@ -8895,11 +8909,12 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
   }
   if (model === 'wan_v3') {
     try {
-      if (!oneOverWan3Ready || await oneOverWan3KeyPool.availableCount() < 1) {
-        return ctx.reply('Wan 3.0 sementara tidak tersedia karena belum ada key OneOver aktif. Prompt belum dikirim; coba lagi nanti.');
+      if (!newtakeVideoReady || !newtakeVideoStore || !newtakeVideoWorker
+        || !await newtakeAccountPool.hasPower(newtakeModel('wan3').maxPower)) {
+        return ctx.reply('Wan 3.0 sementara tidak tersedia. Prompt belum dikirim; saldo belum dipotong.');
       }
     } catch {
-      return ctx.reply('Pool key OneOver belum dapat diakses. Prompt belum dikirim; coba lagi nanti.');
+      return ctx.reply('Wan 3.0 sementara tidak tersedia. Prompt belum dikirim; saldo belum dipotong.');
     }
   }
   const displayLabel = activeDraft.picsartI2vDisplayLabel;
@@ -8920,10 +8935,15 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     `⏳ Memproses ${publicLabel}${model === 'wan_v3' ? ' (30 detik · 1080p)' : ''}...\nHasil dikirim otomatis (${kling4 ? 'biasanya 5–30 menit' : 'biasanya 3–10 menit'}).`,
     { parse_mode: 'Markdown' }
   );
-  runPicsartI2v(ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, {
-    model, imageUrls, ratio, happyWanAspectRatio, duration, displayLabel, priceKey, videoFileId, referType, audioRefs,
-    ...(imageFileIds.length ? { imageFileIds } : {}),
-  }).catch(e => console.error(`[${userId}] ${publicLabel} error:`, e.message));
+  if (model === 'wan_v3') {
+    runNewtakeWan3(ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, ratio)
+      .catch(() => console.error(`[${userId}] Wan 3.0 queue failed; details withheld`));
+  } else {
+    runPicsartI2v(ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, {
+      model, imageUrls, ratio, happyWanAspectRatio, duration, displayLabel, priceKey, videoFileId, referType, audioRefs,
+      ...(imageFileIds.length ? { imageFileIds } : {}),
+    }).catch(e => console.error(`[${userId}] ${publicLabel} error:`, e.message));
+  }
 }
 
 async function handleKling4ProTxt(ctx: any) {
@@ -12325,6 +12345,70 @@ async function runMageHappyWan45(job: MageHappyWanJob) {
   }
 }
 
+async function runNewtakeWan3(
+  chatId: number,
+  userId: number,
+  dbUserId: number,
+  statusMsgId: number,
+  prompt: string,
+  ratio: picsart.WanV3AspectRatio,
+) {
+  const config = newtakeModel('wan3');
+  if (!newtakeVideoReady || !newtakeVideoStore || !newtakeVideoWorker
+    || !await newtakeAccountPool.hasPower(config.maxPower).catch(() => false)) {
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined, 'Wan 3.0 sementara tidak tersedia. Saldo belum dipotong.',
+    ).catch(() => {});
+    return;
+  }
+  if ((generating.get(dbUserId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined, chargeFailMsg('busy', config.price),
+    ).catch(() => {});
+    return;
+  }
+  generating.set(dbUserId, (generating.get(dbUserId) ?? 0) + 1);
+  let tracked = false;
+  const orderId = crypto.randomUUID();
+  try {
+    const input: NewtakeVideoInput = {
+      model: 'wan3', duration: 30, prompt: validateOneOverWan3Prompt(prompt), ratio, images: [],
+    };
+    validateNewtakeVideo(input);
+    let result: 'created' | 'existing' | 'busy' | 'insufficient' | 'error';
+    try {
+      result = await newtakeVideoStore.create(orderId, dbUserId, chatId, config.price, input);
+    } catch {
+      const saved = await newtakeVideoStore.get(orderId);
+      if (!saved || saved.user_id !== dbUserId) throw Error('WAN3_ORDER_NOT_CONFIRMED');
+      result = 'existing';
+    }
+    if (result !== 'created' && result !== 'existing') {
+      await bot.telegram.editMessageText(
+        chatId, statusMsgId, undefined,
+        chargeFailMsg(result === 'error' ? 'error' : result, config.price),
+      ).catch(() => {});
+      return;
+    }
+    newtakeLocalJobs.add(orderId);
+    tracked = true;
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined,
+      `${config.label} · 30 detik · 1080p · ${ratio} masuk antrean.\n` +
+      `Harga ${formatRupiah(config.price)}. Jika generate, upscale, atau pengiriman gagal, saldo dikembalikan penuh.\n` +
+      `Kode: ${orderId}`,
+    ).catch(() => {});
+    void newtakeVideoWorker.tick().catch(() => {});
+  } catch {
+    console.error(`[newtake-wan3] user=${userId} queue failed; details withheld`);
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined, 'Wan 3.0 belum berhasil disiapkan. Saldo belum dipotong.',
+    ).catch(() => {});
+  } finally {
+    if (!tracked) releaseGenerating(dbUserId);
+  }
+}
+
 // ─── Background: Kling MC P2/P3 on Edanbot ───────────────────────────────────
 
 async function runKlingMotionEdan(
@@ -12676,30 +12760,21 @@ async function runPicsartI2v(
   if (opts.model === 'kling_v3') {
     return runKlingV3Pro(chatId, userId, dbUserId, statusMsgId, prompt, opts.imageUrls);
   }
+  if (opts.model === 'wan_v3') {
+    await bot.telegram.editMessageText(chatId, statusMsgId, undefined,
+      'Wan 3.0 harus diproses melalui antrean Newtake. Saldo belum dipotong.').catch(() => {});
+    return;
+  }
   const cfg = picsart.PICSART_I2V_MODELS[opts.model];
   const label = customerSafeModelLabel(opts.displayLabel ?? cfg.label, cfg.label);
   const seedance1080 = isSeedance2I2vModel(opts.model);
-  const wanHD = opts.model === 'wan_v3';
-  if (wanHD) {
-    try {
-      if (!oneOverWan3Ready || await oneOverWan3KeyPool.availableCount() < 1) {
-        await bot.telegram.editMessageText(chatId, statusMsgId, undefined,
-          'Wan 3.0 sementara tidak tersedia karena belum ada key OneOver aktif. Saldo belum dipotong.').catch(() => {});
-        return;
-      }
-    } catch {
-      await bot.telegram.editMessageText(chatId, statusMsgId, undefined,
-        'Pool key OneOver belum dapat diakses. Saldo belum dipotong; coba lagi nanti.').catch(() => {});
-      return;
-    }
-  }
   const kling4Native = opts.model === 'kling_v4' || opts.model === 'kling_v4_t2v' || opts.model === 'kling_v4_omni' || opts.model === 'kling_v4_regular' || opts.model === 'kling_v4_frames';
   const nativeSettings = kling4Native
     ? cfg.settingsLabel.replace(/(?:10\/15|30) detik/, `${opts.duration ?? picsart.kling4DefaultDuration(opts.model)} detik`)
     : cfg.settingsLabel;
   const settingsLabel = opts.model === 'happywan' && opts.happyWanAspectRatio
     ? `${opts.happyWanAspectRatio === 'adaptive' ? 'rasio otomatis' : opts.happyWanAspectRatio} · ${nativeSettings}`
-    : (seedance1080 || opts.model === 'ltx_pro' || opts.model === 'ltx_fast' || opts.model === 'creatify_boreal' || opts.model === 'wan_v3' || opts.model === 'pixverse_v6' || kling4Native) && opts.ratio
+    : (seedance1080 || opts.model === 'ltx_pro' || opts.model === 'ltx_fast' || opts.model === 'creatify_boreal' || opts.model === 'pixverse_v6' || kling4Native) && opts.ratio
       ? `${opts.ratio} · ${nativeSettings}`
       : nativeSettings;
   const PRICE = await userModelPrice(dbUserId, opts.model,
@@ -12774,39 +12849,25 @@ async function runPicsartI2v(
         `⏳ ${label}: video sedang dibuat... (3/3)\n⏱️ Sudah berjalan ${elapsed}. Video akan dikirim otomatis.`
       ).catch(() => {});
     };
-    const result = opts.model === 'wan_v3'
-      ? await generateOneOverWan3FromPool({
-          prompt,
-          ratio: opts.ratio === '16:9' ? '16:9' : '9:16',
-          onStatus: providerStage => reportProviderStage(providerStage),
-          onPoll: reportPoll,
-        }, oneOverWan3KeyPool)
-      : await picsart.generatePicsartI2v({
-          userId: dbUserId,
-          model: opts.model,
-          prompt,
-          images,
-          audios,
-          video, referType: opts.referType,
-          ratio: opts.ratio,
-          happyWanAspectRatio: opts.happyWanAspectRatio,
-          duration: opts.duration,
-          onStatus: reportProviderStage,
-          onPoll: reportPoll,
-        });
+    const result = await picsart.generatePicsartI2v({
+      userId: dbUserId,
+      model: opts.model,
+      prompt,
+      images,
+      audios,
+      video, referType: opts.referType,
+      ratio: opts.ratio,
+      happyWanAspectRatio: opts.happyWanAspectRatio,
+      duration: opts.duration,
+      onStatus: reportProviderStage,
+      onPoll: reportPoll,
+    });
 
     stage = 'finishing';
-    // OneOver Wan outputs clean 480p; keep the mandatory Renderful 1080p finish.
-    let upscaleSource = result.url;
-    if (wanHD) {
-      await bot.telegram.editMessageText(chatId, statusMsgId, undefined,
-        `⏳ ${label}: menyiapkan hasil 1080p...`).catch(() => {});
-    }
     // Every Kling 4 route delivers the provider's native video directly.
-    const finalVideo = (seedance1080 || wanHD)
-      ? await upscaleGeneratedVideo(upscaleSource, userId, chatId, statusMsgId)
+    const finalVideo = seedance1080
+      ? await upscaleGeneratedVideo(result.url, userId, chatId, statusMsgId)
       : { url: result.url, upscaled: false };
-    if (wanHD && !finalVideo.upscaled) throw new Error('WAN_1080_FINISH_FAILED');
     stage = 'delivery';
     const deliveredLabel = seedance1080
       ? label.replace('1080p', finalVideo.upscaled ? '1080p' : '480p')
@@ -12820,7 +12881,7 @@ async function runPicsartI2v(
       `🧩 ${deliveredLabel} (${deliveredSettings})\n\n/menu untuk buat lagi`,
       true
     ).catch(() => false);
-    if (!delivered && finalVideo.upscaled && !kling4Native && !wanHD) {
+    if (!delivered && finalVideo.upscaled && !kling4Native) {
       const originalCaption = seedance1080
         ? `🧩 ${label.replace('1080p', '480p')} (${settingsLabel.replace('480p native', '480p')})\n\n/menu untuk buat lagi`
         : `🧩 ${label} (${settingsLabel} · hasil asli)\n\n/menu untuk buat lagi`;

@@ -80,12 +80,20 @@ async function main() {
   assert.match(source, /Wan 3\.0 T2V tidak menerima foto referensi/);
   assert.match(source, /Wan 3\.0 T2V tidak menerima video referensi/);
   assert.match(source, /picsart_wan_v3: 4500/);
-  assert.match(source, /generateOneOverWan3FromPool\(/);
-  assert.match(source, /const finalVideo = \(seedance1080 \|\| wanHD\)/);
-  assert.match(source, /wanHD && !finalVideo\.upscaled/);
-  assert.match(readFileSync('src/picsart.ts', 'utf8'), /WAN_V3_USES_ONEOVER/);
+  assert.match(source, /runNewtakeWan3\(/);
+  const runNewtakeWan3 = source.match(/async function runNewtakeWan3\([\s\S]*?\n\}/)?.[0] ?? '';
+  assert.match(runNewtakeWan3, /newtakeVideoStore\.create/);
+  assert.match(runNewtakeWan3, /model: 'wan3', duration: 30/);
+  assert.doesNotMatch(source, /generateOneOverWan3FromPool\(/);
+  const workerStart = source.indexOf('const newtakeVideoWorker =');
+  const workerEnd = source.indexOf('const octopusxWorker =', workerStart);
+  const delivery = source.slice(workerStart, workerEnd);
+  assert.match(delivery, /input\.model === 'happywan' \|\| input\.model === 'wan3'/);
+  assert.match(delivery, /WAN3_1080_FINISH_FAILED/);
+  assert.doesNotMatch(readFileSync('src/picsart.ts', 'utf8'), /WAN_V3_USES_ONEOVER/);
+  assert.match(readFileSync('src/picsart.ts', 'utf8'), /WAN_V3_ROUTE_REPLACED_BY_NEWTAKE/);
 
-  console.log('OneOver Wan routing tests passed: TXT prompts, text-only input, Rp4,500 price, mandatory upscale.');
+  console.log('Wan 3.0 routing tests passed: TXT prompts, text-only input, Newtake queue, Rp4,500 price, mandatory 1080p finish.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

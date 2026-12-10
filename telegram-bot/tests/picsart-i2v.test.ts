@@ -152,7 +152,7 @@ assert.equal(PICSART_I2V_MODELS.seedance_2_mini.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.seedance_2_fast.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.seedance_2.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.wan_v2.pool, 'p500');
-assert.equal(PICSART_I2V_MODELS.wan_v3.pool, 'p500');
+assert.equal(PICSART_I2V_MODELS.wan_v3.pool, null);
 assert.equal(PICSART_I2V_MODELS.happywan.workflowPath, 'v1/models');
 assert.equal(PICSART_I2V_MODELS.happywan.pool, null);
 assert.equal(HAPPYWAN_DURATION_SECONDS, 25);
@@ -289,7 +289,7 @@ const expectedModels = [
 
 assert.deepEqual(Object.keys(PICSART_I2V_MODELS).sort(), [...expectedModels].sort());
 assert.equal('pika' in PICSART_I2V_MODELS, false);
-assert.equal(PICSART_I2V_MODELS.wan_v3.pool, 'p500');
+assert.equal(PICSART_I2V_MODELS.wan_v3.pool, null);
 assert.equal(PICSART_I2V_MODELS.kling_v26_pro.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.kling_v26_pro.strictPool, true);
 assert.equal(PICSART_I2V_MODELS.kling_v21_pro.pool, 'p500');
@@ -936,7 +936,7 @@ assert.match(botSource, /supportsMultiplePicsartI2vImages/);
 const multipleI2vImagesHelper = botSource.match(
   /function supportsMultiplePicsartI2vImages\(model\?: picsart\.PicsartI2vModelKey\): boolean \{([\s\S]*?)\n\}/
 )?.[1] ?? '';
-assert.doesNotMatch(multipleI2vImagesHelper, /wan_v3/, 'regular Wan 3.0 is text-to-video only');
+assert.doesNotMatch(multipleI2vImagesHelper, /wan_v3/, 'regular Wan 3.0 remains text-to-video only');
 assert.match(multipleI2vImagesHelper, /happywan/);
 assert.match(botSource, /model === 'happywan' \? picsart\.HAPPYWAN_MAX_IMAGES/);
 assert.match(botSource, /imageUrls\.length > picsart\.HAPPYWAN_MAX_IMAGES/);
