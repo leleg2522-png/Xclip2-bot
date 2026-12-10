@@ -16,7 +16,7 @@ import { SEEDANCE12 } from '../src/seedance12';
 import { SML_P4 } from '../src/sml-seedance25';
 import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
 import { HAPPYWAN_EDAN_45 } from '../src/happywan-edan-45';
-import { MAGE_HAPPYWAN_45 } from '../src/mage-happywan';
+import { NEWTAKE_MODELS } from '../src/newtake-video';
 import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
@@ -35,7 +35,7 @@ const context = vm.createContext({
   SML_P4,
   SEEDANCE25_EDAN_480,
   HAPPYWAN_EDAN_45,
-  MAGE_HAPPYWAN_45,
+  MAGE_HAPPYWAN_45: NEWTAKE_MODELS.happywan,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
@@ -47,7 +47,7 @@ const context = vm.createContext({
     seedance25_12: SEEDANCE12.price,
     seedance25_p4: SML_P4.price,
     seedance25_p2: 20000, picsart_seedance_25_flash: 6000,
-     seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 15000, mage_happywan_45s: 20000, posbot_seedance25: 20000,
+      seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 15000, mage_happywan_45s: 12000, posbot_seedance25: 20000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
@@ -135,7 +135,7 @@ assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjuts
   assert.equal(modelControlKeyForCallback('mode_mage_happywan_45s'), 'video_mage_happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForStart('mode_mage_happywan_45s')", context), 'mage_happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForContinuation('mage_hw45_ratio_9_16')", context), 'mage_happywan_45s');
-  assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_mage_happywan_45s').text, /HappyWAN 45s P2.*45 detik.*480p.*Rp20\.000/);
+  assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_mage_happywan_45s').text, /HappyWAN 45s P2.*45 detik.*480p.*Rp12\.000/);
 const main = JSON.parse(JSON.stringify(vm.runInContext('mainMenuKeyboard().reply_markup.inline_keyboard', context)));
 const expected = [
   'mode_seedance12',

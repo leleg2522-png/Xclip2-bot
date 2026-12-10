@@ -14,7 +14,7 @@ import { MODEL_CONTROL_ITEMS } from '../src/model-availability';
 import { seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText } from '../src/seedance25-weekend-promo';
 import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
 import { HAPPYWAN_EDAN_45 } from '../src/happywan-edan-45';
-import { MAGE_HAPPYWAN_45 } from '../src/mage-happywan';
+import { NEWTAKE_MODELS } from '../src/newtake-video';
 import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
@@ -26,7 +26,7 @@ const prices = vm.createContext({
   SEEDANCE12,
   SEEDANCE25_EDAN_480,
   HAPPYWAN_EDAN_45,
-  MAGE_HAPPYWAN_45,
+  MAGE_HAPPYWAN_45: NEWTAKE_MODELS.happywan,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   picsart: { kling4DurationsForModel },

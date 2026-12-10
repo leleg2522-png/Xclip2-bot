@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import {
-  MAGE_HAPPYWAN_45,
-  mageHappyWanPrompt,
-  type MageHappyWanAspectRatio,
-} from './mage-happywan';
+import { NEWTAKE_MODELS, type NewtakeRatio } from './newtake-video';
 import { decodeSeedance25Txt, validateSeedance25TxtDocument } from './seedance25-prompt';
+
+const HAPPYWAN_CONFIG = NEWTAKE_MODELS.happywan;
 
 export type MageHappyWanMode =
   | 'mage_hw45_wait_ratio'
@@ -12,7 +10,7 @@ export type MageHappyWanMode =
 
 export type MageHappyWanDraft = {
   id: string;
-  aspectRatio?: MageHappyWanAspectRatio;
+  aspectRatio?: NewtakeRatio;
   images?: { fileId: string; messageId: number; size: number }[];
   pendingImages?: { fileId: string; messageId: number }[];
   submitting?: boolean;
@@ -24,16 +22,35 @@ export type MageHappyWanJob = {
   chatId: number;
   statusMsgId: number;
   prompt: string;
-  aspectRatio: MageHappyWanAspectRatio;
+  aspectRatio: NewtakeRatio;
   imageFileIds: string[];
 };
 
-const MAX_IMAGE_BYTES = MAGE_HAPPYWAN_45.maxImageBytes;
-const MAX_TOTAL_IMAGE_BYTES = MAGE_HAPPYWAN_45.maxTotalBytes;
-const MAX_IMAGES = MAGE_HAPPYWAN_45.maxImages;
-const MAX_PROMPT_CHARS = MAGE_HAPPYWAN_45.maxPromptChars;
+const MAX_IMAGE_BYTES = HAPPYWAN_CONFIG.maxImageBytes;
+const MAX_TOTAL_IMAGE_BYTES = 100 * 1024 * 1024;
+const MAX_IMAGES = HAPPYWAN_CONFIG.maxImages;
+const MAX_PROMPT_CHARS = HAPPYWAN_CONFIG.maxPrompt;
 
-const RATIO_CALLBACKS: Record<string, MageHappyWanAspectRatio> = {
+function validateHappyWanPrompt(raw: string, imageCount: number): string {
+  let prompt = raw.replace(/\r\n?/g, '\n').trim();
+  if (!prompt) throw Error('Prompt tidak boleh kosong. Kirim deskripsi video atau file .txt UTF-8.');
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    throw Error(`Prompt terlalu panjang. Maksimal ${MAX_PROMPT_CHARS.toLocaleString('id-ID')} karakter.`);
+  }
+  if (imageCount > 0) {
+    prompt = prompt.replace(
+      /(?<![\p{L}\p{N}_])@(?:(?:gambar|image)\s*)?([1-9]\d*)(?![\p{L}\p{N}_])/giu,
+      (match, value) => {
+        const index = Number(value);
+        if (index > imageCount) throw Error(`Referensi gambar ${match} melebihi jumlah gambar yang dikirim (${imageCount}).`);
+        return `Image ${index}`;
+      },
+    );
+  }
+  return prompt;
+}
+
+const RATIO_CALLBACKS: Record<string, NewtakeRatio> = {
   mage_hw45_ratio_9_16: '9:16',
   mage_hw45_ratio_16_9: '16:9',
   mage_hw45_ratio_1_1: '1:1',
@@ -129,7 +146,7 @@ export function createMageHappyWanBot(d: {
     d.setSession(userId, { mode: 'idle', mageHappyWanDraft: undefined });
     const refLabel = images.length > 0 ? `${images.length} gambar` : 'teks saja';
     const status = await ctx.reply(
-      `${MAGE_HAPPYWAN_45.label} sedang diproses · ${refLabel} · ${aspectRatio} · 45 detik · 480p asli.`,
+        `${HAPPYWAN_CONFIG.label} sedang diproses · ${refLabel} · ${aspectRatio} · 45 detik · 480p asli.`,
     );
     job.statusMsgId = status.message_id;
     void d.run(job).catch(d.failed);
@@ -145,12 +162,12 @@ export function createMageHappyWanBot(d: {
           generationDraft: false,
           generationDraftKind: undefined,
         });
-        return ctx.reply(`${MAGE_HAPPYWAN_45.label} sedang tidak tersedia. Saldo belum dipotong.`);
+        return ctx.reply(`${HAPPYWAN_CONFIG.label} sedang tidak tersedia. Saldo belum dipotong.`);
       }
       const draft: MageHappyWanDraft = { id: randomUUID() };
       d.setSession(userId, { mode: 'mage_hw45_wait_ratio', mageHappyWanDraft: draft });
       return ctx.editMessageText(
-        `🌀 ${MAGE_HAPPYWAN_45.label} · 45 detik · 480p asli · audio\n` +
+        `🌀 ${HAPPYWAN_CONFIG.label} · 45 detik · 480p asli · audio\n` +
         `Harga Rp${d.price().toLocaleString('id-ID')} per video.\n\n` +
         'Mendukung teks saja atau 1–10 gambar referensi (tag Image 1 / @gambar1), serta prompt teks atau file .txt (maks. 20.000 karakter).\n\n' +
         'Langkah 1: Pilih rasio video:',
@@ -170,7 +187,7 @@ export function createMageHappyWanBot(d: {
       mageHappyWanDraft: { ...draft, aspectRatio: ratio },
     });
     return ctx.editMessageText(
-      `🌀 ${MAGE_HAPPYWAN_45.label} · ${ratio} · 45 detik · 480p asli · Rp${d.price().toLocaleString('id-ID')}\n\n` +
+      `🌀 ${HAPPYWAN_CONFIG.label} · ${ratio} · 45 detik · 480p asli · Rp${d.price().toLocaleString('id-ID')}\n\n` +
       `Opsional: kirim 1–${MAX_IMAGES} gambar JPG/PNG untuk referensi.\n` +
       'Atau langsung kirim prompt teks / file .txt UTF-8 untuk mode teks saja.\n' +
       '/menu untuk batal.',
@@ -248,7 +265,7 @@ export function createMageHappyWanBot(d: {
         });
         return ctx.reply(
           `✅ ${nextImages.length}/${MAX_IMAGES} gambar diterima. Kirim gambar lain atau kirim prompt teks / file .txt untuk mulai.\n` +
-          `${MAGE_HAPPYWAN_45.label} · ${current.aspectRatio} · 45 detik · 480p asli · Rp${d.price().toLocaleString('id-ID')}.`,
+          `${HAPPYWAN_CONFIG.label} · ${current.aspectRatio} · 45 detik · 480p asli · Rp${d.price().toLocaleString('id-ID')}.`,
         );
       } catch (error: any) {
         const current = active(userId, draft.id, 'mage_hw45_wait_image');
@@ -300,7 +317,7 @@ export function createMageHappyWanBot(d: {
       if (!current) return;
       let prompt: string;
       try {
-        prompt = mageHappyWanPrompt(
+        prompt = validateHappyWanPrompt(
           decodeSeedance25Txt(bytes, MAX_PROMPT_CHARS),
           imagesForDraft(current).length,
         );
@@ -324,7 +341,7 @@ export function createMageHappyWanBot(d: {
 
     let prompt: string;
     try {
-      prompt = mageHappyWanPrompt(ctx.message.text, imagesForDraft(draft).length);
+      prompt = validateHappyWanPrompt(ctx.message.text, imagesForDraft(draft).length);
     } catch (error: any) {
       return ctx.reply(error.message);
     }

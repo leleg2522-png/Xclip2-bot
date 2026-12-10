@@ -103,6 +103,15 @@ export class NewtakeAccountPool {
       FROM newtake_account_pool`);
     return result.rows[0];
   }
+  async hasPower(requiredPower: number): Promise<boolean> {
+    if (!Number.isFinite(requiredPower) || requiredPower <= 0) throw Error('NEWTAKE_INVALID_POWER');
+    const result = await this.q(`SELECT EXISTS(SELECT 1 FROM newtake_account_pool
+      WHERE enabled AND status='ready' AND usable_power >= $1
+        AND (cooldown_until IS NULL OR cooldown_until<=NOW())
+        AND submit_started_at IS NULL
+        AND (lease_owner IS NULL OR lease_until<=NOW())) AS available`, [requiredPower]);
+    return result.rows[0]?.available === true;
+  }
   async setEnabled(id: number, enabled: boolean) {
     this.id(id);
     const r = await this.q(`UPDATE newtake_account_pool SET enabled=$2,updated_at=NOW()

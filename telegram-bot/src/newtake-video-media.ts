@@ -8,7 +8,8 @@ export function validateNewtakeFacts(probe: any, ratio: NewtakeRatio,
   options: { shortEdge?: number; requireAudio?: boolean; duration?: number } = {}) {
   const video = probe.streams?.find((s: any) => s.codec_type === 'video');
   const width = Number(video?.width), height = Number(video?.height), seconds = Number(probe.format?.duration);
-  const expected = ratio === '16:9' ? 16 / 9 : ratio === '9:16' ? 9 / 16 : 1;
+  const [ratioWidth, ratioHeight] = ratio.split(':').map(Number);
+  const expected = ratioWidth / ratioHeight;
   if (!Number.isInteger(width) || !Number.isInteger(height) || Math.min(width, height) !== (options.shortEdge ?? 480)
     || Math.abs(width / height / expected - 1) > 0.04 || !Number.isFinite(seconds)
     || Math.abs(seconds - (options.duration ?? 30)) > 0.5
@@ -27,7 +28,7 @@ async function probeNewtakeFile(file: string) {
 export async function prepareNewtakeDelivery(bytes: Buffer, input: NewtakeVideoInput): Promise<Buffer> {
   const config = newtakeModel(input.model);
   if (config.resolution === '480p') {
-    await inspectNewtakeVideo(bytes, input.ratio);
+    await inspectNewtakeVideo(bytes, input.ratio, input.duration ?? config.duration);
     return bytes;
   }
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'newtake-magi-'));
@@ -50,12 +51,12 @@ export async function prepareNewtakeDelivery(bytes: Buffer, input: NewtakeVideoI
   } catch { throw Error('NEWTAKE_MAGI_FINISHING_FAILED'); }
   finally { await fs.rm(dir, { recursive: true, force: true }); }
 }
-export async function inspectNewtakeVideo(bytes: Buffer, ratio: NewtakeRatio) {
+export async function inspectNewtakeVideo(bytes: Buffer, ratio: NewtakeRatio, duration = 30) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'newtake-'));
   try {
     const file = path.join(dir, 'video.mp4');
     await fs.writeFile(file, bytes);
-    return validateNewtakeFacts(await probeNewtakeFile(file), ratio);
+    return validateNewtakeFacts(await probeNewtakeFile(file), ratio, { duration });
   } catch { throw Error('NEWTAKE_OUTPUT_SPEC_MISMATCH'); }
   finally { await fs.rm(dir, { recursive: true, force: true }); }
 }

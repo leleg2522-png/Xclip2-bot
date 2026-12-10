@@ -7,18 +7,26 @@ export const NEWTAKE_MODELS = {
     provider: 'star-video2.5', model: 'star-video2.5-flash', resolution: '480p', maxPrompt: 30_000, audio: true, duration: 30 },
   magi: { label: 'MAGI-2', price: 4_000, maxPower: 360,
     provider: 'SandAI', model: 'magi-2', resolution: '1080p', maxPrompt: 15_000, audio: false, duration: 15 },
+  happywan: { label: 'HappyWAN 45s P2', price: 12_000, maxPower: 2_100,
+    provider: 'HappyWan', model: 'happywan', resolution: '480p', maxPrompt: 20_000,
+    audio: true, duration: 45, maxImages: 10, maxImageBytes: 10 * 1024 * 1024,
+    aspectRatios: ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'] as const },
   standard: { label: 'Seedance 2.5 Biasa', price: 23_000, maxPower: 600,
     provider: 'star-video2.5', model: 'star-video2.5', resolution: '480p', maxPrompt: 30_000, audio: true, duration: 30 },
 } as const;
 export type NewtakeModel = keyof typeof NEWTAKE_MODELS;
+export function newtakeModel(model: 'happywan'): typeof NEWTAKE_MODELS.happywan;
+export function newtakeModel(model?: unknown): (typeof NEWTAKE_MODELS)[NewtakeModel];
 export function newtakeModel(model: unknown = 'flash') {
   // Old encrypted orders have no model field and MUST remain Flash on recovery.
-  if (model !== 'flash' && model !== 'magi' && model !== 'standard') throw Error('NEWTAKE_INVALID_MODEL');
+  if (model !== 'flash' && model !== 'magi' && model !== 'standard' && model !== 'happywan') {
+    throw Error('NEWTAKE_INVALID_MODEL');
+  }
   return NEWTAKE_MODELS[model];
 }
-export type NewtakeRatio = '16:9' | '9:16' | '1:1';
+export type NewtakeRatio = '16:9' | '9:16' | '1:1' | '4:3' | '3:4' | '21:9';
 export interface NewtakeImage { bytes: string; width: number; height: number }
-export interface NewtakeVideoInput { model?: NewtakeModel; duration?: 15 | 30; prompt: string; ratio: NewtakeRatio; images: NewtakeImage[] }
+export interface NewtakeVideoInput { model?: NewtakeModel; duration?: 15 | 30 | 45; prompt: string; ratio: NewtakeRatio; images: NewtakeImage[] }
 export interface NewtakeAsset { url: string; id: string; width: number; height: number }
 export function newtakePrice(raw = String(NEWTAKE_PRICE)): number | null {
   const value = Number(raw);
@@ -26,9 +34,13 @@ export function newtakePrice(raw = String(NEWTAKE_PRICE)): number | null {
 }
 export function validateNewtakeVideo(input: NewtakeVideoInput) {
   const config = newtakeModel(input?.model);
+  const allowedRatios = input?.model === 'happywan'
+    ? NEWTAKE_MODELS.happywan.aspectRatios
+    : ['16:9', '9:16', '1:1'];
   if (!input || typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > config.maxPrompt
     || (input.duration !== undefined && input.duration !== config.duration && !(input.model === 'magi' && input.duration === 30))
-    || !['16:9', '9:16', '1:1'].includes(input.ratio) || !Array.isArray(input.images) || input.images.length > 10) {
+    || !(allowedRatios as readonly string[]).includes(input.ratio)
+    || !Array.isArray(input.images) || input.images.length > (input.model === 'happywan' ? NEWTAKE_MODELS.happywan.maxImages : 10)) {
     throw Error('NEWTAKE_INVALID_VIDEO');
   }
   for (const image of input.images) {
@@ -47,7 +59,9 @@ export function newtakeProposal(input: NewtakeVideoInput, assets: NewtakeAsset[]
     params: {
       prompt: input.prompt.trim(), model: config.model, modeType: assets.length ? 'mixed2video' : 'text2video',
       count: 1, ratio: input.ratio, resolution: config.resolution, duration: input.duration ?? config.duration,
-      ...(input.model === 'magi' ? {} : {
+      ...(input.model === 'magi' ? {} : input.model === 'happywan' ? {
+        enableSound: 'on',
+      } : {
         enableSound: 'on', search_enabled: 1, autoCompliance: 1,
         ...(input.model === 'standard' ? {} : { enablePortraitCheck: 1, infiniteSwitch: 0 }),
       }),
