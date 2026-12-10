@@ -66,7 +66,7 @@ async function main() {
   const source = readFileSync('src/index.ts', 'utf8');
   const wanSubmit = source.match(/async function runNewtakeWan3\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.match(wanSubmit, /newtakeVideoStore\.create/);
-  assert.match(wanSubmit, /price.*config\.price/);
+  assert.match(wanSubmit, /newtakeVideoStore\.create\(orderId, dbUserId, chatId, config\.price, input\)/);
   const workerStart = source.indexOf('const newtakeVideoWorker =');
   const workerEnd = source.indexOf('const octopusxWorker =', workerStart);
   const delivery = source.slice(workerStart, workerEnd);

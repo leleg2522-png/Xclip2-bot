@@ -8936,7 +8936,7 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     { parse_mode: 'Markdown' }
   );
   if (model === 'wan_v3') {
-    runNewtakeWan3(ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, ratio)
+    runNewtakeWan3(ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, ratio ?? '9:16')
       .catch(() => console.error(`[${userId}] Wan 3.0 queue failed; details withheld`));
   } else {
     runPicsartI2v(ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt, {

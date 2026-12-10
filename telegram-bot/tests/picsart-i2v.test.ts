@@ -457,7 +457,7 @@ assert.match(botSource, /picsart_creatify_boreal:\s*2500/);
 assert.match(botSource, /model === 'creatify_boreal'\) return MODEL_PRICES\.picsart_creatify_boreal/);
 assert.match(botSource, /model === 'creatify_boreal'[\s\S]*mode: 'picsart_i2v_wait_ratio'/);
 assert.match(botSource, /'creatify_boreal',\s*'seedance_2_mini'/);
-assert.match(botSource, /opts\.model === 'creatify_boreal' \|\| opts\.model === 'wan_v3'/);
+assert.match(botSource, /runNewtakeWan3\(/, 'Wan 3.0 dispatches to its Newtake queue');
 assert.match(botSource, /Kirim \*prompt teks\* untuk video kamu/);
 assert.equal(botSource.includes('menu_picsart_i2v'), false);
 assert.equal(botSource.includes('Picsart I2V (8 Model)'), false);
