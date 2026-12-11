@@ -17,10 +17,10 @@ Available Newtake HappyWan captures show optional `imageUrls` and `generateAudio
 
 ## Live HappyWAN image-reference failure
 
-One approved production test with one image, 45 seconds, and 16:9 quoted 405 power and received HTTP 200 / provider code 0, but the task later ended at status 3 with `failedCategory: UNKNOWN`. Two earlier image orders had the same terminal outcome. The provider returned no actionable failure reason, so image-reference support is still unverified; acceptance is not evidence that HappyWAN accepts the submitted mixed2video image schema.
+One approved production test with one image, 45 seconds, and 16:9 completed upload and quote (405 power); create returned HTTP 200 / provider code 0, but the task later ended at status 3 with `failedCategory: UNKNOWN`. Its `failedReason` was only “Video generation failed. Credits will be refunded within 2h. Retry later”. Two earlier image orders had the same terminal outcome. The user-provided HARs with successful create calls contain image-generation and MAGI text-to-video requests, but no successful HappyWAN I2V payload. Unit tests assert our builder output; they are not proof of the upstream contract.
 
 Two accounts whose cached pool power was above 405 returned only 100 on live wallet checks. A later candidate had enough live power for the one test. Cached `usable_power` can be stale.
 
-**Why:** The actual provider test failed asynchronously after accepting the request; the generic failure text does not prove whether the cause was the model-specific image schema, moderation, or an upstream fault.
+**Why:** The provider accepts the request before its generic asynchronous failure, so the observed result cannot distinguish a HappyWAN image schema issue from moderation or a transient upstream failure.
 
-**How to apply:** Do not claim HappyWAN I2V is working or repeat paid image tests until its model-specific reference contract is verified. Check live wallet power before submit; never rely only on the pool's cached balance.
+**How to apply:** Do not claim HappyWAN I2V is working or repeat paid image tests based only on “Retry later”. Obtain a successful HappyWAN reference request or specific provider diagnostics first. Check live wallet power before submit; never rely only on the pool's cached balance.
