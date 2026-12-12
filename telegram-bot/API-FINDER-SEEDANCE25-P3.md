@@ -1,4 +1,12 @@
-# Seedance 2.5 P3 I2V: API Finder Flat
+# Legacy Seedance 2.5 P3 I2V: API Finder Flat
+
+This document describes a retired P3 I2V route. New P3 I2V requests now use
+the existing Edanbot cookie pool and the captured `seedance-2.5-480p` request
+shape. Current limits are one image, 16:9, 30 seconds, and mandatory Renderful
+1080p finishing at Rp20,000. See the Edanbot route in `src/seedance25-edan-480.ts`
+and the current request handler in `src/index.ts`.
+
+The old API Finder details below remain only as migration/history context.
 
 - Model: `seedance-2.5-deal2-YH`; flat provider charge is **$0.85 per video**.
 - Output generation: fixed **30 seconds**, native **480p**, 16:9 or 9:16.

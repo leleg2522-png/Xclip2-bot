@@ -139,6 +139,6 @@ async function main() {
   assert.match(source, /input\.model === 'happywan' \|\| input\.model === 'wan3' \|\| input\.model === 'p3_i2v'/);
   assert.match(source, /input\.model === 'wan3' \? '1080p'/);
   assert.match(source, /input\.model === 'p3_i2v' \? '1080p'/);
-  console.log('Newtake passed: standard route unchanged; P3 I2V is dedicated 30s/480p, 1–10 image-only input with mandatory 1080p finishing; no paid API calls.');
+  console.log('Newtake passed: standard route unchanged; legacy P3 jobs retain their 30s/480p 1080p recovery contract; no paid API calls.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
