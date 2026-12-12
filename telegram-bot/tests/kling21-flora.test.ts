@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { octoberPromoPrice } from '../src/october-topup-promo';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
 
-assert.match(source, /kling_21_pro:\s*1999/);
+assert.match(source, /kling_21_pro:\s*2300/);
+assert.equal(octoberPromoPrice('kling_v21_pro', 2300, { active: false, eligible: false }), 2300);
+assert.equal(octoberPromoPrice('kling_v21_pro', 2300, { active: true, eligible: false }), 2300);
+assert.match(source, /Kling 2\.1 Pro \(10 detik\).*promoPrice\('kling_v21_pro', MODEL_PRICES\.kling_21_pro\)/);
 assert.match(source, /Markup\.button\.callback\('🎬 Kling 2\.1 Pro \(10 detik\)', 'mode_kling21'\)/);
 assert.match(source, /mode:\s*'kling21_wait_image'/);
 assert.match(source, /mode:\s*'kling21_wait_prompt'/);
