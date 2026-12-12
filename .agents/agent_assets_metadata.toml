@@ -2070,3 +2070,17 @@ mtime_ms = 1796754508223
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/93915cbe-de4c-4843-ba3f-255cb52f8a01/2a724765-ff53-4718-9632-e6f4e0545d2b"
 storage_version_token = "1796754570018768"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "slBRSe21beFmtMFxlnzsd"
+uri = "file://generated-artifacts/oneover-seedance25-test-result.mp4"
+type = "video"
+title = "Seedance 2.5 test result · 1080p"
+description = "Recovered Renderful output from the approved 30-second text-only test. 1918×1080. No new generation was run."
+logical_id = "6f79f110-c531-4696-a9b9-166b9daa3fda"
+content_hash = "sha256:1ec3e5c0f3fc7043231a8c98b67b72f027fa1fabf0058de20e9df8741e9c1955"
+size = 27333897
+mtime_ms = 1797090264879
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/6f79f110-c531-4696-a9b9-166b9daa3fda/1aeaf5a6-6b7c-4249-925c-254434c813d3"
+storage_version_token = "1797090305425731"
+content_type = "video/mp4"
