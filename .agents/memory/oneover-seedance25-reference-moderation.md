@@ -13,6 +13,8 @@ As of 2026-12-13, the owner reports that Seedance 2.5 OneOver jobs with images
 repeatedly fail in the bot; whether text-only jobs fail is unknown. Recent
 Railway logs show one explicit failed job with the safe fallback
 `provider_code=unavailable`, which does not prove the cause or image pattern.
+The owner clarified that the failing references are usually photos of faces or
+people, consistent with the earlier privacy-moderation rejection.
 
 **Why:** The owner reported image-mode failures, while production logs suppress
 the raw provider response and do not record image content.
