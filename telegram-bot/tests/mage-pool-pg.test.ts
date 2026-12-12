@@ -59,19 +59,20 @@ async function main() {
     await dbOnly.verifyEncryption(); assert.equal(await dbOnly.availableCount(), 1);
 
     let behavior = 'success', submits = 0, delivered = 0, refunded = 0, released = 0, charged = 0;
-    const submitted: string[] = [], polled: string[] = [];
+    const submitted: string[] = [], polled: string[] = [], submittedConfigs: any[] = [];
     const reset = async () => {
       await db.query('TRUNCATE mage_key_pool,mage_p2_orders,users RESTART IDENTITY CASCADE');
       await db.query('INSERT INTO users VALUES(1,100000)');
       await keys.addKeys([first, second]);
       submits = delivered = refunded = released = charged = 0; behavior = 'success';
-      submitted.length = polled.length = 0;
+      submitted.length = polled.length = submittedConfigs.length = 0;
     };
     const factory = (key: string) => ({
       fingerprint: () => octopusxKeyHash(key),
       check: async () => {
         if (behavior === 'invalid-first' && key === first || behavior === 'all-invalid') throw new MageKeyError('invalid', true);
         if (behavior === 'check-unknown') throw new MageKeyError('unavailable');
+        if (behavior === 'flash-low-credit' && key === first) return 2000;
         return behavior === 'low-first' && key === first ? 100 : 10000;
       },
       upload: async () => {
@@ -80,10 +81,12 @@ async function main() {
       },
       quote: async () => {
         if (behavior === 'quote-first' && key === first) throw new MageKeyError('low_credit', true);
+        if (behavior === 'flash-low-credit' && key === first) return 1575;
         return 4635;
       },
-      submit: async () => {
+      submit: async (config: any) => {
         submits++; submitted.push(key);
+        submittedConfigs.push(config);
         if (behavior === 'submit-unknown') throw new MageKeyError('unavailable');
         // Even an incorrectly classified paid rejection must not rotate after the marker.
         if (behavior === 'submit-auth') throw new MageKeyError('invalid', true);
@@ -117,6 +120,17 @@ async function main() {
       assert.deepEqual(submitted, [expected]); assert.deepEqual(polled, [expected]);
       assert.equal((await state()).key_hash, octopusxKeyHash(expected));
     }
+    await reset();
+    await keys.setEnabled(2, false);
+    await keys.mark(octopusxKeyHash(first), 'low_credit', 2000);
+    behavior = 'flash-low-credit';
+    await runner.run({ ...job, product: 'flash', duration: 15 }, 5000);
+    assert.equal(await saldo(), 95000);
+    assert.deepEqual(submitted, [first], 'Flash P2 can use a low-credit key that still covers its quote');
+    assert.equal(submittedConfigs[0].model_id, 'seedance-2.5-flash');
+    assert.equal(submittedConfigs[0].duration, '15');
+    assert.equal((await state()).quote_gems, 1575);
+    assert.equal((await keys.list())[0].status, 'low_credit', 'Flash use does not relabel a standard-P2 low-credit key');
     for (const mode of ['submit-unknown', 'submit-auth', 'poll-auth']) {
       await reset(); behavior = mode;
       await runner.run(job, 20000);

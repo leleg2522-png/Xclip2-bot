@@ -46,7 +46,8 @@ const context = vm.createContext({
     vgenv_h3: 4000,
     seedance25_12: SEEDANCE12.price,
     seedance25_p4: SML_P4.price,
-    seedance25_p2: 20000, picsart_seedance_25_flash: 6000,
+    seedance25_p2: 20000, seedance25_flash_p2_15: 5000, seedance25_flash_p2_30: 9000,
+    picsart_seedance_25_flash: 6000,
       seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 15000, mage_happywan_45s: 12000, posbot_seedance25: 20000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
@@ -63,6 +64,10 @@ vm.runInContext(ts.transpileModule(functions, {
 const modelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_p4')", context), 'seedance25_p4');
 assert.equal(vm.runInContext("generationDraftKindForContinuation('s25p4_done:token')", context), 'seedance25_p4');
+assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_flash_p2_15')", context), 'seedance25_p2');
+assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_flash_p2_30')", context), 'seedance25_p2');
+assert.equal(videoFamilyForCallback('mode_seedance25_flash_p2_15'), 'seedance');
+assert.equal(videoFamilyForCallback('mode_seedance25_flash_p2_30'), 'seedance');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_edan_480')", context), 'seedance25_edan_480');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p4').text,
   /^SD 2,5 P4.*30s.*720p.*Rp18\.000$/);
@@ -103,6 +108,14 @@ const noMotionControlRows = JSON.parse(JSON.stringify(vm.runInContext('videoMode
 assert(!noMotionControlRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
 disabledModelKeys.clear();
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp20\.000/);
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash_p2_15').text,
+  /Seedance 2\.5 Flash P2.*15s.*1080p.*Rp5\.000/);
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash_p2_30').text,
+  /Seedance 2\.5 Flash P2.*30s.*1080p.*Rp9\.000/);
+disabledModelKeys.add('video_seedance25_flash_p2_15');
+assert(!JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)))
+  .flat().some((b: any) => b.callback_data === 'mode_seedance25_flash_p2_15'));
+disabledModelKeys.delete('video_seedance25_flash_p2_15');
 const promoModelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows(6500)', context)));
 assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp6\.500.*PROMO/);
 const flashButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text;
@@ -144,7 +157,9 @@ const expected = [
   'mode_bvideo_vela', 'mode_bvideo_muse', 'mode_bvideo_deapi_ltx', 'mode_bvideo_deapi_h3',
   'menu_kling_list', 'mode_har_heygen',
   'mode_pi2v_seedance_2_mini', 'mode_pi2v_seedance_2_fast', 'mode_pi2v_seedance_2',
-  'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance25_p2', 'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan', 'mode_happywan_45s', 'mode_mage_happywan_45s',
+  'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance25_p2',
+  'mode_seedance25_flash_p2_15', 'mode_seedance25_flash_p2_30',
+  'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan', 'mode_happywan_45s', 'mode_mage_happywan_45s',
   'mode_pi2v_creatify_boreal', 'mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast', 'mode_pi2v_pixverse_v6',
   'mode_pi2v_kling_v3_turbo', 'mode_pi2v_kling_v26_pro', 'mode_pi2v_kling_v3',
   'mode_pi2v_kling_v4', 'mode_pi2v_kling_v4_t2v', 'mode_pi2v_kling_v4_regular',
@@ -193,7 +208,7 @@ for (const family of VIDEO_FAMILIES) {
   assert.equal(vm.runInContext(`isGenerationEntryCallback(${JSON.stringify(callback)})`, context), false);
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
-assert.deepEqual(counts, { kling: 11, seedance: 15, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
+assert.deepEqual(counts, { kling: 11, seedance: 17, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
   gemini: 3, ltx: 3, grok: 1, pixverse: 1, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);

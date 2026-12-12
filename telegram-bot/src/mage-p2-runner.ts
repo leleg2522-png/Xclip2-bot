@@ -1,5 +1,8 @@
 import type { MageSeedance25 } from './mage-seedance25';
-import { MageKeyError, MAGE_P2_MAX_GEMS, mageP2Config, mageP2Prompt, validateMageP2References } from './mage-seedance25';
+import {
+  MageKeyError, MAGE_P2_MAX_GEMS, mageP2Config, mageP2FlashConfig, mageP2Prompt,
+  validateMageP2References,
+} from './mage-seedance25';
 import type { MageKeyPool } from './mage-key-pool';
 import type { P2Job } from './seedance25-edan-bot';
 import type { MageP2Orders } from './mage-p2-orders';
@@ -9,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 type Dependencies = {
   orders: MageP2Orders;
   client: Pick<MageSeedance25, 'fingerprint' | 'upload' | 'quote' | 'submit' | 'progress'>;
-  pool?: Pick<MageKeyPool, 'reserve' | 'mark'>;
+  pool?: Pick<MageKeyPool, 'reserve' | 'mark'> & Partial<Pick<MageKeyPool, 'reserveFlash'>>;
   clientFor?(key: string): Pick<MageSeedance25, 'check' | 'fingerprint' | 'upload' | 'quote' | 'submit' | 'progress'>;
   charge(job: P2Job, price: number, debit: () => Promise<boolean>): Promise<{ ok: boolean; reason?: string }>;
   release(userId: number): void;
@@ -29,6 +32,10 @@ export class MageP2Runner {
   constructor(private readonly deps: Dependencies) {}
   async run(job: P2Job, price: number) {
     const d = this.deps;
+    const product = job.product ?? 'standard';
+    const duration = job.duration ?? 30;
+    const label = product === 'flash' ? 'Seedance 2.5 Flash P2' : 'Seedance 2.5 P2';
+    const minGems = product === 'flash' ? (duration === 15 ? 1575 : 3150) : MAGE_P2_MAX_GEMS;
     const trace = randomUUID();
     let stage = 'validation', accepted = false;
     const logFailure = (error: unknown, charged: boolean, delivered: boolean) => {
@@ -55,7 +62,9 @@ export class MageP2Runner {
         stage = 'key_selection';
         if (!d.pool) return { hash: d.client.fingerprint(), client: d.client };
         while (tried.length < 100) {
-          const entry = await d.pool.reserve(tried);
+          const entry = product === 'flash' && d.pool.reserveFlash
+            ? await d.pool.reserveFlash(tried)
+            : await d.pool.reserve(tried);
           if (!entry) throw Error('MAGE_POOL_EMPTY');
           tried.push(entry.hash);
           if (!d.clientFor) throw Error('MAGE_POOL_FACTORY_REQUIRED');
@@ -63,8 +72,8 @@ export class MageP2Runner {
           try {
             stage = 'account_check';
             const gems = await client.check();
-            if (gems < MAGE_P2_MAX_GEMS) { await d.pool.mark(entry.hash, 'low_credit', gems); continue; }
-            await d.pool.mark(entry.hash, 'available', gems);
+            if (gems < minGems) { await d.pool.mark(entry.hash, 'low_credit', gems); continue; }
+            await d.pool.mark(entry.hash, gems >= MAGE_P2_MAX_GEMS ? 'available' : 'low_credit', gems);
             return { hash: entry.hash, client };
           } catch (error) {
             if (error instanceof MageKeyError && error.kind !== 'unavailable' && error.safeToRotate) {
@@ -91,7 +100,7 @@ export class MageP2Runner {
           return;
         }
         charged = true;
-        await d.status(job, 'Seedance 2.5 P2: mengunggah gambar referensi...');
+        await d.status(job, `${label}: mengunggah gambar referensi...`);
         const inputs: { bytes: Buffer; mime: 'image/jpeg' | 'image/png' }[] = [];
         let total = 0;
         for (const ref of [...job.refs].sort((a, b) => a.order - b.order)) {
@@ -109,7 +118,9 @@ export class MageP2Runner {
             const images: string[] = [];
             stage = 'reference_upload';
             for (const input of inputs) images.push(await client.upload(input.bytes, input.mime));
-            const config = mageP2Config(job.prompt, job.ratio, images);
+            const config = product === 'flash'
+              ? mageP2FlashConfig(job.prompt, job.ratio, images, duration as 15 | 30)
+              : mageP2Config(job.prompt, job.ratio, images);
             providerId = await order.accountLock(async () => {
               stage = 'quote';
               const quote = await client.quote(config);
@@ -134,7 +145,7 @@ export class MageP2Runner {
             await order.selectKey(keyHash);
           }
         }
-        await d.status(job, 'Seedance 2.5 P2 sedang membuat video. Hasil dikirim setelah proses 1080p selesai.');
+        await d.status(job, `${label} sedang membuat video ${duration} detik. Hasil dikirim setelah siap 1080p.`);
         const now = d.now ?? Date.now, sleep = d.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
         const deadline = now() + 20 * 60 * 1000;
         let source: string | undefined;
@@ -166,8 +177,8 @@ export class MageP2Runner {
           await d.pool.mark(keyHash, error.kind).catch(() => {});
         }
         logFailure(error, charged, delivered);
-        if (!charged) await d.status(job, 'Seedance 2.5 P2 belum memiliki key yang siap dipakai. Saldo belum dipotong. Coba lagi nanti atau hubungi admin.').catch(() => {});
-        if (charged && !delivered) await d.status(job, 'Seedance 2.5 P2 tidak berhasil dikirim. Pengembalian saldo sedang diproses.').catch(() => {});
+        if (!charged) await d.status(job, `${label} belum memiliki key yang siap dipakai. Saldo belum dipotong. Coba lagi nanti atau hubungi admin.`).catch(() => {});
+        if (charged && !delivered) await d.status(job, `${label} tidak berhasil dikirim. Pengembalian saldo sedang diproses.`).catch(() => {});
       } finally {
         try {
           if (charged && !delivered) {

@@ -33,6 +33,8 @@ async function main() {
     assert.equal(price(key), 20000, `${key}: every P1/P2/P3 30-second package costs Rp20.000`);
   }
   assert.equal(price('picsart_seedance_25_flash'), 6000);
+  assert.equal(price('seedance25_flash_p2_15'), 5000);
+  assert.equal(price('seedance25_flash_p2_30'), 9000);
   assert.equal(newtakeModel('flash').price, 20000);
   assert.equal(newtakeModel('magi').price, 4000);
   const expiredPromo = await seedance25P2WeekendPromoStatus({

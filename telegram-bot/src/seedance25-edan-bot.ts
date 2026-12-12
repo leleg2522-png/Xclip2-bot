@@ -9,20 +9,23 @@ import {
 } from './seedance25-prompt';
 
 export type P2Mode = 's25p2_wait_ratio' | 's25p2_wait_media' | 's25p2_wait_prompt';
+export type P2Product = 'standard' | 'flash';
 export type P2Draft = {
   id: string; ratio?: P2Ratio; refs: P2Reference[];
   pending: { fileId: string; kind: 'image' | 'video' | 'audio' }[];
+  product?: P2Product; duration?: 15 | 30;
 };
 export type P2Job = {
   chatId: number; userId: number; dbUserId: number; statusMsgId: number;
   prompt: string; ratio: P2Ratio; refs: P2Reference[];
+  product?: P2Product; duration?: 15 | 30;
 };
 type State = { mode: string; dbUserId?: number; seedance25P2?: P2Draft };
 type Dependencies = {
-  available?(): boolean | Promise<boolean>;
+  available?(product: P2Product): boolean | Promise<boolean>;
   getSession(id: number): State;
   setSession(id: number, patch: { mode: P2Mode | 'idle'; seedance25P2?: P2Draft }): void;
-  quote(dbUserId: number): Promise<{ price: number; notice: string }>;
+  quote(dbUserId: number, product: P2Product, duration: 15 | 30): Promise<{ price: number; notice: string }>;
   cooldown(id: number): number;
   download(fileId: string, maxBytes: number): Promise<Buffer>;
   inspect(bytes: Buffer, kind: 'image' | 'video' | 'audio'): Promise<{ duration?: number }>;
@@ -39,17 +42,24 @@ const instructions =
 export function createSeedance25P2Bot(deps: Dependencies) {
   async function callback(ctx: any, data: string) {
     const userId = ctx.from.id;
-    if (data === 'mode_seedance25_p2') {
-      if (deps.available && !await deps.available()) return ctx.reply('Seedance 2.5 P2 belum siap. Coba lagi nanti atau pilih paket lain.');
+    const flashSelection = /^mode_seedance25_flash_p2_(15|30)$/.exec(data);
+    if (data === 'mode_seedance25_p2' || flashSelection) {
+      const product: P2Product = flashSelection ? 'flash' : 'standard';
+      const duration = flashSelection ? Number(flashSelection[1]) as 15 | 30 : 30;
+      const label = product === 'flash' ? 'Seedance 2.5 Flash P2' : SEEDANCE25_P2.label;
+      if (deps.available && !await deps.available(product)) {
+        return ctx.reply(`${label} belum siap. Coba lagi nanti atau pilih paket lain.`);
+      }
       const dbUserId = deps.getSession(userId).dbUserId;
       if (!dbUserId) return ctx.reply('Akun belum siap. Kirim /start lalu pilih model lagi.');
-      const quote = await deps.quote(dbUserId);
+      const quote = await deps.quote(dbUserId, product, duration);
       const id = randomUUID();
       deps.setSession(userId, {
-        mode: 's25p2_wait_ratio', seedance25P2: { id, refs: [], pending: [] },
+        mode: 's25p2_wait_ratio',
+        seedance25P2: { id, refs: [], pending: [], product, duration },
       });
       return ctx.editMessageText(
-        `${SEEDANCE25_P2.label} · 30 detik · 1080p melalui upscale\n` +
+        `${label} · ${duration} detik · 1080p melalui finishing\n` +
         `Harga Rp${quote.price.toLocaleString('id-ID')} per video.` +
         `${quote.notice ? `\n\n${quote.notice.replace(/\*/g, '')}` : ''}\nPilih rasio:`,
         Markup.inlineKeyboard(SEEDANCE25_P2.ratios.map(r =>
@@ -68,7 +78,11 @@ export function createSeedance25P2Bot(deps: Dependencies) {
         return ctx.reply('Pilihan sudah tidak aktif. Mulai lagi dari /menu.');
       }
       deps.setSession(userId, { mode: 's25p2_wait_media', seedance25P2: { ...draft, ratio } });
-      return ctx.editMessageText(`${SEEDANCE25_P2.label} · ${ratio} · 30 detik · 1080p melalui upscale\n\n${instructions}`, inputsKeyboard(draft.id));
+      const label = draft.product === 'flash' ? 'Seedance 2.5 Flash P2' : SEEDANCE25_P2.label;
+      return ctx.editMessageText(
+        `${label} · ${ratio} · ${draft.duration ?? 30} detik · 1080p melalui finishing\n\n${instructions}`,
+        inputsKeyboard(draft.id),
+      );
     }
     if (data.startsWith('s25p2_done')) {
       if (state.mode !== 's25p2_wait_media' || !draft || data !== `s25p2_done:${draft.id}`) return ctx.reply('Pilihan sudah tidak aktif.');
@@ -151,10 +165,13 @@ export function createSeedance25P2Bot(deps: Dependencies) {
     const ms = deps.cooldown(userId);
     if (ms > 0) return ctx.reply(`Tunggu ${Math.ceil(ms / 1000)} detik sebelum generate berikutnya.`);
     const ratio = current.ratio, refs = current.refs.map(r => ({ ...r }));
+    const product = current.product ?? 'standard', duration = current.duration ?? 30;
+    const label = product === 'flash' ? 'Seedance 2.5 Flash P2' : SEEDANCE25_P2.label;
     // Both plain text and TXT claim this draft once, before any status await.
     deps.setSession(userId, { mode: 'idle', seedance25P2: undefined });
-    const status = await ctx.reply(`${SEEDANCE25_P2.label} sedang diproses · 30 detik · 1080p melalui upscale.\nHasil dikirim otomatis.`);
-    void deps.run({ userId, dbUserId, chatId: ctx.chat.id, statusMsgId: status.message_id, prompt, ratio, refs })
+    const status = await ctx.reply(`${label} sedang diproses · ${duration} detik · 1080p melalui finishing.\nHasil dikirim otomatis.`);
+    void deps.run({ userId, dbUserId, chatId: ctx.chat.id, statusMsgId: status.message_id,
+      prompt, ratio, refs, product, duration })
       .catch(() => ctx.reply('Proses tidak dapat diselesaikan. Periksa saldo dan mulai lagi dari /menu.').catch(() => {}));
   }
 

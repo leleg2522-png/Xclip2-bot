@@ -40,14 +40,31 @@ export function mageP2Prompt(prompt: string, imageCount: number) {
 }
 
 export function mageP2Config(prompt: string, ratio: P2Ratio, images: string[]) {
+  return mageSeedanceConfig(prompt, ratio, images, 'seedance-2.5', 30);
+}
+
+export function mageP2FlashConfig(prompt: string, ratio: P2Ratio, images: string[], duration: 15 | 30) {
+  if (duration !== 15 && duration !== 30) throw Error('MAGE_INPUT_INVALID');
+  return mageSeedanceConfig(prompt, ratio, images, 'seedance-2.5-flash', duration);
+}
+
+function mageSeedanceConfig(
+  prompt: string,
+  ratio: P2Ratio,
+  images: string[],
+  modelId: 'seedance-2.5' | 'seedance-2.5-flash',
+  duration: 15 | 30,
+) {
   if (!['16:9', '9:16'].includes(ratio) || !images.length || images.length > 10) throw Error('MAGE_INPUT_INVALID');
   for (const image of images) mageUrl(image);
   return {
-    model_id: 'seedance-2.5', prompt: mageP2Prompt(prompt, images.length),
-    duration: '30', resolution: '480p', aspect_ratio: ratio,
+    model_id: modelId, prompt: mageP2Prompt(prompt, images.length),
+    duration: String(duration), resolution: '480p', aspect_ratio: ratio,
     image: images[0], additional_images: images.slice(1), use_character_voices: false,
   };
 }
+
+export type MageSeedanceConfig = ReturnType<typeof mageSeedanceConfig>;
 
 export function mageUrl(value: unknown): string {
   try {
@@ -108,7 +125,7 @@ export class MageSeedance25 {
     } catch (error) { throw new MageDiagnosticError('MAGE_UPLOAD_FAILED', error); }
     return result;
   }
-  async quote(config: ReturnType<typeof mageP2Config>) {
+  async quote(config: MageSeedanceConfig) {
     let raw: unknown;
     try {
       raw = (await this.http.request({
@@ -135,7 +152,7 @@ export class MageSeedance25 {
     }
     return quote.gems as number;
   }
-  async submit(config: ReturnType<typeof mageP2Config>, idempotencyKey: string) {
+  async submit(config: MageSeedanceConfig, idempotencyKey: string) {
     // A POST is attempted once only, even after timeouts or lost responses.
     return mageRequestId((await this.api('POST', '/seedance/generate', config,
       { 'Idempotency-Key': idempotencyKey })).request_id);

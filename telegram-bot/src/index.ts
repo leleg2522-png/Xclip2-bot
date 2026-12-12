@@ -378,6 +378,8 @@ const MODEL_PRICES = {
   kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Edanbot primary model)
   kling_p2: 4000,      // Kling MC V3 PRO P2 (same Edanbot primary model as P3)
   seedance25_p2: 20000, // Seedance 2.5 P2, 30 seconds, mandatory 1080p finishing.
+  seedance25_flash_p2_15: 5000, // Seedance 2.5 Flash P2, 15 seconds, mandatory 1080p finishing.
+  seedance25_flash_p2_30: 9000, // Seedance 2.5 Flash P2, 30 seconds, mandatory 1080p finishing.
   seedance25_p4: SML_P4.price,
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
@@ -2458,6 +2460,8 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_seedance25_flash_edanbot: 'seedance25_flash',
     mode_genjutsu: 'genjutsu',
     mode_seedance25_p2: 'seedance25_p2',
+    mode_seedance25_flash_p2_15: 'seedance25_p2',
+    mode_seedance25_flash_p2_30: 'seedance25_p2',
     mode_seedance25_p4: 'seedance25_p4',
     mode_seedance25_edan_480: 'seedance25_edan_480',
     mode_happywan_45s: 'happywan_45s',
@@ -3124,6 +3128,8 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`MAGI-2 · 15 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
     [Markup.button.callback(`Genjutsu · 15s ${formatRupiah(GENJUTSU_PRICES[15])} · 30s ${formatRupiah(GENJUTSU_PRICES[30])}`, 'mode_genjutsu')],
     [Markup.button.callback(`Seedance 2.5 P2 · 1–10 Gambar · Prompt/TXT · 30s · 1080p · ${formatRupiah(seedanceP2Price)}${seedanceP2Price < MODEL_PRICES.seedance25_p2 ? ' 🔥PROMO' : ''}`, 'mode_seedance25_p2')],
+    [Markup.button.callback(`Seedance 2.5 Flash P2 · 1–10 gambar · Prompt/TXT · 15s · 1080p · ${formatRupiah(MODEL_PRICES.seedance25_flash_p2_15)}`, 'mode_seedance25_flash_p2_15')],
+    [Markup.button.callback(`Seedance 2.5 Flash P2 · 1–10 gambar · Prompt/TXT · 30s · 1080p · ${formatRupiah(MODEL_PRICES.seedance25_flash_p2_30)}`, 'mode_seedance25_flash_p2_30')],
     [Markup.button.callback(
       `${SEEDANCE25_P3_I2V_LABEL} · 30s ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)} · 1080p`,
       'mode_posbot_s25_i2v',
@@ -4683,8 +4689,9 @@ const mageP2Runner = new MageP2Runner({
   },
   deliver: async (job, url) => {
     let failure: unknown;
+    const label = job.product === 'flash' ? 'Seedance 2.5 Flash P2' : 'Seedance 2.5 P2';
     const delivered = await sendResult(job.chatId, url,
-      `Seedance 2.5 P2 · ${job.ratio} · 30 detik · 1080p melalui upscale\n\n/menu untuk buat lagi`,
+      `${label} · ${job.ratio} · ${job.duration ?? 30} detik · 1080p\n\n/menu untuk buat lagi`,
       true, false, undefined, error => { failure = new MageDiagnosticError('MAGE_DELIVERY_FAILED', error); });
     if (!delivered && failure) throw failure;
     return delivered;
@@ -4750,9 +4757,15 @@ const mageImageRunner = new MageImageRunner({
 });
 
 const seedance25P2Bot = createSeedance25P2Bot({
-  available: async () => mageP2Ready && await mageKeyPool.availableCount() > 0,
+  available: async product => mageP2Ready && (product === 'flash'
+    ? await mageKeyPool.availableFlashCount() > 0
+    : await mageKeyPool.availableCount() > 0),
   getSession, setSession,
-  quote: async (dbUserId) => {
+  quote: async (dbUserId, product, duration) => {
+    if (product === 'flash') {
+      return { price: duration === 15
+        ? MODEL_PRICES.seedance25_flash_p2_15 : MODEL_PRICES.seedance25_flash_p2_30, notice: '' };
+    }
     const promo = await seedance25P2WeekendPromoStatus(db, dbUserId);
     return {
       price: seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, promo),
@@ -5942,7 +5955,10 @@ bot.on('callback_query', async (ctx) => {
     return newtakeVideoBot.callback(ctx, data);
   }
 
-  if (data === 'mode_seedance25_p2' || data.startsWith('s25p2_')) {
+  if (data === 'mode_seedance25_p2'
+    || data === 'mode_seedance25_flash_p2_15'
+    || data === 'mode_seedance25_flash_p2_30'
+    || data.startsWith('s25p2_')) {
     return seedance25P2Bot.callback(ctx, data);
   }
   if (data === 'mode_seedance25_p4' || data.startsWith('s25p4_')) {
@@ -12665,10 +12681,10 @@ async function runSeedance25P2(job: P2Job) {
       'Seedance 2.5 P2 belum siap. Saldo belum dipotong. Silakan pilih paket lain.').catch(() => {});
     return;
   }
-  const weekendPromo = await seedance25P2WeekendPromoStatus(db, job.dbUserId);
-  const PRICE = seedance25P2WeekendPromoPrice(
-    'seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo,
-  );
+  const PRICE = job.product === 'flash'
+    ? (job.duration === 15 ? MODEL_PRICES.seedance25_flash_p2_15 : MODEL_PRICES.seedance25_flash_p2_30)
+    : seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2,
+      await seedance25P2WeekendPromoStatus(db, job.dbUserId));
   return mageP2Runner.run(job, PRICE);
 }
 

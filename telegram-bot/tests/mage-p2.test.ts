@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MageSeedance25, mageP2Config, mageP2Prompt, validateMageP2References } from '../src/mage-seedance25';
+import {
+  MageSeedance25, mageP2Config, mageP2FlashConfig, mageP2Prompt, validateMageP2References,
+} from '../src/mage-seedance25';
 import { createSeedance25P2Bot } from '../src/seedance25-edan-bot';
 
 const image = 'https://cdn3.mage.space/test.png';
@@ -13,6 +15,16 @@ async function provider() {
   assert.equal(config.model_id, 'seedance-2.5');
   assert.equal(config.duration, '30'); assert.equal(config.resolution, '480p');
   assert.equal(config.aspect_ratio, '9:16');
+  const flash15 = mageP2FlashConfig('Use @1', '16:9', [image], 15);
+  const flash30 = mageP2FlashConfig('Use @1', '9:16', [image], 30);
+  assert.equal(flash15.model_id, 'seedance-2.5-flash');
+  assert.equal(flash15.duration, '15');
+  assert.equal(flash15.resolution, '480p');
+  assert.equal(flash15.image, image);
+  assert.equal(flash30.model_id, 'seedance-2.5-flash');
+  assert.equal(flash30.duration, '30');
+  assert.equal(flash30.aspect_ratio, '9:16');
+  assert.throws(() => mageP2FlashConfig('Use @1', '16:9', [image], 20 as any));
   for (const refs of [[], Array(11).fill(image), ['https://api.telegram.org/file/botSECRET/image.jpg']]) {
     assert.throws(() => mageP2Config('test', '16:9', refs));
   }
@@ -61,12 +73,12 @@ async function provider() {
 function harness() {
   let state: any = { mode: 'idle', dbUserId: 7 };
   let bytes = Buffer.from('image'), available = true, download = async () => bytes;
-  const replies: string[] = [], jobs: any[] = [];
+  const replies: string[] = [], jobs: any[] = [], quotes: any[] = [];
   let sequence = 100;
   const ui = createSeedance25P2Bot({
     available: () => available, getSession: () => state,
     setSession: (_id, patch) => { state = { ...state, ...patch }; },
-    quote: async () => ({ price: 20000, notice: '' }), cooldown: () => 0,
+    quote: async (...args: any[]) => { quotes.push(args); return { price: 20000, notice: '' }; }, cooldown: () => 0,
     download: async () => download(), inspect: async () => ({}),
     run: async job => { jobs.push(job); },
   });
@@ -80,9 +92,13 @@ function harness() {
     await callback('mode_seedance25_p2');
     await callback(`s25p2_ratio_916:${state.seedance25P2.id}`);
   };
+  const startFlash = async (duration: 15 | 30) => {
+    await callback(`mode_seedance25_flash_p2_${duration}`);
+    await callback(`s25p2_ratio_916:${state.seedance25P2.id}`);
+  };
   const photo = (id: string) => message({ photo: [{ file_id: id, file_size: 5 }] });
   const done = () => callback(`s25p2_done:${state.seedance25P2.id}`);
-  return { callback, message, start, photo, done, jobs, replies, state: () => state,
+  return { callback, message, start, startFlash, photo, done, jobs, quotes, replies, state: () => state,
     bytes: (value: Buffer) => { bytes = value; },
     available: (value: boolean) => { available = value; },
     download: (fn: () => Promise<Buffer>) => { download = fn; } };
@@ -117,6 +133,16 @@ async function wizard() {
   await plain.message({ document: { file_id: 'bad-txt', file_name: 'bad.txt', mime_type: 'text/plain', file_size: 3 } });
   assert.equal(plain.jobs.length, 0);
   await plain.message({ text: 'Animate @1' }); assert.equal(plain.jobs.length, 1);
+  const flash15 = harness(); await flash15.startFlash(15); await flash15.photo('flash-image'); await flash15.done();
+  await flash15.message({ text: 'Animate @1' });
+  assert.equal(flash15.jobs[0].product, 'flash');
+  assert.equal(flash15.jobs[0].duration, 15);
+  assert.deepEqual(flash15.quotes[0].slice(1), ['flash', 15]);
+  const flash30 = harness(); await flash30.startFlash(30); await flash30.photo('flash-image'); await flash30.done();
+  await flash30.message({ text: 'Animate @1' });
+  assert.equal(flash30.jobs[0].product, 'flash');
+  assert.equal(flash30.jobs[0].duration, 30);
+  assert.deepEqual(flash30.quotes[0].slice(1), ['flash', 30]);
   const disabled = harness(); disabled.available(false);
   await disabled.callback('mode_seedance25_p2'); assert.equal(disabled.state().mode, 'idle');
   const pending = harness(); await pending.start();

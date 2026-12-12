@@ -53,14 +53,22 @@ export class MageKeyPool {
     if (!Number.isSafeInteger(id) || id < 1) throw Error('MAGE_KEY_ID_INVALID');
     return this.decode((await this.db.query('SELECT id,key_hash,key_cipher FROM mage_key_pool WHERE id=$1', [id])).rows[0]);
   }
-  async reserve(excluded: string[] = []): Promise<MageCredential | undefined> {
+  private async reserveEligible(excluded: string[], includeLowCredit: boolean): Promise<MageCredential | undefined> {
     const row = (await this.db.query(`UPDATE mage_key_pool SET last_used_at=NOW()
       WHERE key_hash=(SELECT key_hash FROM mage_key_pool WHERE enabled
         AND NOT(key_hash=ANY($1::text[]))
-        AND (status='available' OR (status='cooldown' AND cooldown_until<=NOW()))
-        ORDER BY last_used_at ASC NULLS FIRST,id FOR UPDATE SKIP LOCKED LIMIT 1)
-      RETURNING id,key_hash,key_cipher`, [excluded])).rows[0];
+        AND (status='available' OR ($2::boolean AND status='low_credit')
+          OR (status='cooldown' AND cooldown_until<=NOW()))
+        ORDER BY (status='available') DESC,last_used_at ASC NULLS FIRST,id
+        FOR UPDATE SKIP LOCKED LIMIT 1)
+      RETURNING id,key_hash,key_cipher`, [excluded, includeLowCredit])).rows[0];
     return row ? this.decode(row) : undefined;
+  }
+  async reserve(excluded: string[] = []): Promise<MageCredential | undefined> {
+    return this.reserveEligible(excluded, false);
+  }
+  async reserveFlash(excluded: string[] = []): Promise<MageCredential | undefined> {
+    return this.reserveEligible(excluded, true);
   }
   async reserveImage(excluded: string[] = []): Promise<MageCredential | undefined> {
     const row = (await this.db.query(`UPDATE mage_key_pool SET last_used_at=NOW()
@@ -74,6 +82,10 @@ export class MageKeyPool {
   async availableCount() {
     return (await this.db.query(`SELECT COUNT(*)::int AS n FROM mage_key_pool WHERE enabled
       AND (status='available' OR (status='cooldown' AND cooldown_until<=NOW()))`)).rows[0].n as number;
+  }
+  async availableFlashCount() {
+    return (await this.db.query(`SELECT COUNT(*)::int AS n FROM mage_key_pool WHERE enabled
+      AND (status IN ('available','low_credit') OR (status='cooldown' AND cooldown_until<=NOW()))`)).rows[0].n as number;
   }
   async availableImageCount() {
     return (await this.db.query(`SELECT COUNT(*)::int AS n FROM mage_key_pool WHERE enabled
