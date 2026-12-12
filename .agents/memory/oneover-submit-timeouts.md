@@ -25,3 +25,11 @@ OneOver's public developer API uses `https://api.oneover.com/functions/v1/api-v1
 **Why:** OneOver's current developer docs publish the public REST API separately from the legacy app functions used by the bot. Replacing only the base URL would mismatch authentication, submit identifiers, and response fields.
 
 **How to apply:** Treat any move to the public API as a deliberate adapter migration. Map Bearer auth and idempotency, persist `request_id`, handle `processing` / `complete` / `failed`, and preserve the legacy timeout safeguards for already accepted jobs.
+
+## Safe generation-failure diagnostics
+
+When polling returns `status: failed`, log only a structured provider error code from an allowlisted field. If no safe code exists, log `unavailable`. Never log the full failure body, message, prompt, media URL, or credentials.
+
+**Why:** The user approved future diagnostics only if they do not expose prompts, media, or tokens.
+
+**How to apply:** Keep provider error-code extraction strict and bounded; do not widen it to arbitrary `message` or `reason` fields, which may echo user content.

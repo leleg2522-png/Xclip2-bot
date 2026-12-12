@@ -87,6 +87,33 @@ function isSafeHttpsUrl(value: unknown): value is string {
   }
 }
 
+function getProviderFailureCode(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const root = body as Record<string, unknown>;
+  const error = root.error && typeof root.error === 'object'
+    ? root.error as Record<string, unknown> : undefined;
+  const data = root.data && typeof root.data === 'object'
+    ? root.data as Record<string, unknown> : undefined;
+  const nestedError = data?.error && typeof data.error === 'object'
+    ? data.error as Record<string, unknown> : undefined;
+  const candidates = [
+    root.error_code, root.failure_code, root.code,
+    error?.error_code, error?.failure_code, error?.code,
+    data?.error_code, data?.failure_code, data?.code,
+    nestedError?.error_code, nestedError?.failure_code, nestedError?.code,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    const code = candidate.trim();
+    if (code.length <= 120
+      && /^[A-Za-z0-9]+(?:[._:-][A-Za-z0-9]+)+$/.test(code)
+      && !/(?:oo_live_|bearer|https?:\/\/|data:|authorization)/i.test(code)) {
+      return code;
+    }
+  }
+  return undefined;
+}
+
 export class OneOverSeedance25Client {
   constructor(
     private readonly apiKey: string,
@@ -195,7 +222,11 @@ export class OneOverSeedance25Client {
           credits: Number.isFinite(body.credits_charged) ? Number(body.credits_charged) : undefined,
         };
       }
-      if (status === 'failed') throw new OneOverSeedance25Error('ONEOVER_SEEDANCE25_GENERATION_FAILED');
+      if (status === 'failed') {
+        const providerCode = getProviderFailureCode(body) ?? 'unavailable';
+        console.error(`[oneover-seedance25] failed request=${requestId} provider_code=${providerCode}`);
+        throw new OneOverSeedance25Error('ONEOVER_SEEDANCE25_GENERATION_FAILED');
+      }
       if (status !== 'processing') throw new OneOverSeedance25Error('ONEOVER_SEEDANCE25_UNKNOWN_STATUS');
     }
     throw new OneOverSeedance25Error('ONEOVER_SEEDANCE25_TIMEOUT');

@@ -137,6 +137,46 @@ async function clientSafety() {
   assert.equal(submitCalls, 1, 'ambiguous submit is never replayed');
 }
 
+async function providerFailureLogSafety() {
+  const logs: string[] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => logs.push(args.map(String).join(' '));
+  try {
+    const bodies = [
+      {
+        status: 'failed',
+        error_code: 'InputImageSensitiveContentDetected.PrivacyInformation',
+        message: 'private prompt text oo_live_do_not_log https://example.test/media',
+      },
+      { status: 'failed', message: 'private prompt text oo_live_do_not_log https://example.test/media' },
+      { status: 'failed', error_code: 'ProviderError.oo_live_do_not_log' },
+    ];
+    for (const body of bodies) {
+      let submitted = false;
+      const client = new OneOverSeedance25Client('oo_live_test-key', async (_url, init) => {
+        if (init?.method === 'POST') {
+          submitted = true;
+          return json({ request_id: requestId, status: 'processing' });
+        }
+        assert.equal(submitted, true);
+        return json(body);
+      }, async () => {});
+      await assert.rejects(
+        client.generate({ prompt: 'private prompt text', ratio: '16:9', audio: false }),
+        /ONEOVER_SEEDANCE25_GENERATION_FAILED/,
+      );
+    }
+  } finally {
+    console.error = originalError;
+  }
+
+  assert.equal(logs.length, 3);
+  assert.match(logs[0], /provider_code=InputImageSensitiveContentDetected\.PrivacyInformation/);
+  assert.match(logs[1], /provider_code=unavailable/);
+  assert.match(logs[2], /provider_code=unavailable/);
+  assert.ok(logs.every(log => !/private prompt text|oo_live|https:\/\/|media/.test(log)));
+}
+
 async function poolSafety() {
   const keys = [
     { id: 1, hash: 'hash1', key: 'oo_live_key1' },
@@ -228,6 +268,7 @@ async function routeIntegration() {
 async function main() {
   await contracts();
   await clientSafety();
+  await providerFailureLogSafety();
   await poolSafety();
   await orderSafety();
   await routeIntegration();
