@@ -18,6 +18,7 @@ function harness(accountReady = true) {
     SEEDANCE25_P3_I2V_RATIOS: ['16:9'],
     SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS: 5_000,
     MAX_PARALLEL_GENERATIONS_PER_USER: 3,
+    generating: new Map(),
     MODEL_PRICES: { seedance25_p3_i2v: 20_000 },
     SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
     getAvailableEdanbotCookies: async () => accountReady ? [{ id: 3 }] : [],
@@ -45,11 +46,11 @@ async function main() {
     1, 2, 3, 4, 'Animate the subject in @1.', ['photo-1'], '16:9',
   );
   assert.equal(success.routedJobs.length, 1);
-  assert.deepEqual(success.routedJobs[0][0], {
+  assert.deepEqual(JSON.parse(JSON.stringify(success.routedJobs[0][0])), {
     userId: 2, dbUserId: 3, chatId: 1, statusMsgId: 4,
     prompt: 'Animate the subject in @1.', imageFileIds: ['photo-1'],
   });
-  assert.deepEqual(success.routedJobs[0][1], {
+  assert.deepEqual(JSON.parse(JSON.stringify(success.routedJobs[0][1])), {
     label: 'Seedance 2.5 P3 I2V', price: 20_000, maxImages: 1,
   });
 
@@ -66,6 +67,13 @@ async function main() {
   );
   assert.equal(unavailable.routedJobs.length, 0, 'empty Edanbot pool is rejected before debit');
   assert.match(unavailable.progress.at(-1)!, /Saldo belum dipotong/);
+
+  const unsupportedRatio = harness();
+  await unsupportedRatio.context.runSeedance25P3I2v(
+    1, 2, 3, 4, 'Animate @1.', ['photo-1'], '9:16',
+  );
+  assert.equal(unsupportedRatio.routedJobs.length, 0, 'unverified ratios are refused before charge');
+  assert.match(unsupportedRatio.progress.at(-1)!, /rasio 16:9/);
 
   const routeText = declaration!.getText(ast);
   assert.equal(declaration!.parameters.length, 7, 'P3 accepts image references only and has fixed duration');

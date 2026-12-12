@@ -6700,9 +6700,8 @@ bot.on('callback_query', async (ctx) => {
       p3I2v
         ? `⚡ *${SEEDANCE25_P3_I2V_LABEL}*\n\n` +
           `Paket tetap 30 detik · ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}.\n` +
-          '*Hasil 1080p* • pilih rasio.\n' +
-          `Pilih rasio, lalu kirim minimal satu foto referensi. Maksimal ` +
-          `Satu foto 16:9; referensi audio dan video tidak didukung. Batas 19MB. ` +
+          '*Hasil 1080p* • rasio 16:9.\n' +
+          'Kirim tepat satu foto 16:9. Referensi audio dan video tidak didukung. Batas 19MB. ' +
           'Setelah selesai, lanjutkan ke prompt teks atau file TXT UTF-8.\n\n' +
           'Jika proses gagal, saldo dikembalikan.'
         : `⚡ *Seedance 2.5 Flash*\n\n` +
@@ -6730,7 +6729,7 @@ bot.on('callback_query', async (ctx) => {
     setSession(userId, { seedance25P3Duration: 30 });
     return ctx.editMessageText(
       `${SEEDANCE25_P3_I2V_LABEL} · 30 detik · ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)} · hasil 1080p\n\n` +
-      'Pilih rasio dan unggah minimal satu foto referensi.',
+      'Rasio 16:9 · unggah tepat satu foto referensi.',
       seedance25P3I2vInputKeyboard(draft.seedance25Ratio),
     );
   }
@@ -6764,7 +6763,7 @@ bot.on('callback_query', async (ctx) => {
     const audios = draft.seedance25FlashAudios?.length ?? 0;
     if (draft.seedance25FlashProvider === 'p3_i2v' && !draft.seedance25Ratio) {
       return ctx.reply(
-        'Pilih rasio 16:9 sebelum lanjut ke prompt.',
+        'Pilih tombol 16:9 sebelum lanjut ke prompt.',
         seedance25P3I2vInputKeyboard(),
       );
     }
@@ -8259,7 +8258,7 @@ function seedance25FlashInputKeyboard() {
 
 function seedance25P3I2vInputKeyboard(selectedRatio?: string) {
   return Markup.inlineKeyboard([
-    SEEDANCE25_RATIOS.map(ratio => Markup.button.callback(
+    SEEDANCE25_P3_I2V_RATIOS.map(ratio => Markup.button.callback(
       `${selectedRatio === ratio ? '✓ ' : ''}${ratio}`,
       `seedance25_p3_i2v_ratio_${ratio.replace(':', '')}`,
     )),

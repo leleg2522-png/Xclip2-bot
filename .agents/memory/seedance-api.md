@@ -133,23 +133,22 @@ to Picsart or legacy Edan. See [Mage scope](mage-space-api.md).
 
 ### P3 I2V route
 
-Public P3 I2V uses API Finder Flat model `seedance-2.5-deal2-YH`, at $0.85
-per accepted video, 30 seconds and native 480p, followed by mandatory Renderful
-1080p finishing. The customer price remains Rp20,000; the 15-second tier is
-disabled. It accepts up to 10 images and 10 audio references (including audio
-only), but no video references; both ratios and text/TXT prompts remain.
-P3 R2V stays on Posbot at Rp20,000/30 seconds.
+The API Finder P3 I2V route below is retired. Current public P3 I2V uses the
+Edanbot pool at Rp20,000: 30 seconds, one image, 16:9, 480p source, and
+mandatory Renderful 1080p finishing. Text/TXT prompts remain supported;
+reference audio and video are not. The supplied HAR had no session credential,
+so the existing pool is used. P3 R2V stays on Posbot at Rp20,000/30 seconds.
 
-**Why:** The user chose API Finder for P3 I2V only, explicitly removed video
-references and the 15-second package, and retained the existing 30-second price.
-P3 R2V was not included in the migration.
+**Why:** The user most recently approved moving P3 I2V from Newtake to Edanbot,
+retaining Rp20,000 and 1080p finishing. The capture only verifies one 16:9 image,
+so the active bot limits remain at that conservative subset.
 
-**How to apply:** Keep P3 I2V separate from P3 R2V, P2, Flash, the separate P3
-Hemat product and P4. Require the public HTTPS media host and API Finder key;
-never send Telegram-token URLs to the provider. Submit once only and do not
-retry an ambiguous/accepted job or fail over after submit. Require successful
-1080p finishing and refund on any generation, finishing or delivery failure.
-See [API Finder P3 route](api-finder-seedance-p3.md).
+**How to apply:** Keep P3 I2V separate from P3 R2V, P2, Flash, P3 Hemat and P4.
+Use the Edanbot pool's existing single-submit safeguards, require successful
+1080p finishing, and refund on any generation, finishing or delivery failure.
+Do not run paid tests or deploy without separate approval. See
+[current P3 route](seedance-p3-edanbot.md) and
+[retired API Finder route](api-finder-seedance-p3.md).
 
 For P2, “dua jalur” means two prompt-input methods after reference uploads:
 an ordinary text message or a UTF-8 TXT file. Both still require references;
@@ -161,9 +160,9 @@ the user selected “Tetap memakai referensi”.
 **How to apply:** Keep the same reference inputs, price and delivery settings
 for both prompt-input methods; do not add a reference-free route on this basis.
 
-The former Picsart P3 allowance of image/video/audio references is historical
-for P3 I2V; the active API Finder route allows images/audio only. Keep the
-separate P3 R2V video-reference workflow unchanged.
+The former Picsart P3 allowance of image/video/audio references and the API
+Finder P3 I2V contract are historical. Keep the separate P3 R2V video-reference
+workflow unchanged.
 
 ### Historical Edan capture and limits
 
