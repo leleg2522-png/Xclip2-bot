@@ -23,6 +23,8 @@ import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
 assert.match(source, /picsart_happywan:\s*5000/);
 assert.match(source, /if \(model === 'happywan'\) return MODEL_PRICES\.picsart_happywan/);
+assert.match(source, /line\('video_seedance25_flash_p2_15', `Seedance 2\.5 Flash P2.*MODEL_PRICES\.seedance25_flash_p2_15/);
+assert.match(source, /line\('video_seedance25_flash_p2_30', `Seedance 2\.5 Flash P2.*MODEL_PRICES\.seedance25_flash_p2_30/);
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true);
 const functionNames = ['isKlingMotionControlAvailable', 'videoModelRows', 'mainMenuKeyboard',
   'generationDraftKindForStart', 'generationDraftKindForContinuation', 'isGenerationEntryCallback'];

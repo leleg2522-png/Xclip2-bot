@@ -47,6 +47,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
       const product: P2Product = flashSelection ? 'flash' : 'standard';
       const duration = flashSelection ? Number(flashSelection[1]) as 15 | 30 : 30;
       const label = product === 'flash' ? 'Seedance 2.5 Flash P2' : SEEDANCE25_P2.label;
+      const delivery = product === 'flash' ? '1080p' : '1080p melalui upscale';
       if (deps.available && !await deps.available(product)) {
         return ctx.reply(`${label} belum siap. Coba lagi nanti atau pilih paket lain.`);
       }
@@ -59,7 +60,7 @@ export function createSeedance25P2Bot(deps: Dependencies) {
         seedance25P2: { id, refs: [], pending: [], product, duration },
       });
       return ctx.editMessageText(
-        `${label} · ${duration} detik · 1080p melalui finishing\n` +
+        `${label} · ${duration} detik · ${delivery}\n` +
         `Harga Rp${quote.price.toLocaleString('id-ID')} per video.` +
         `${quote.notice ? `\n\n${quote.notice.replace(/\*/g, '')}` : ''}\nPilih rasio:`,
         Markup.inlineKeyboard(SEEDANCE25_P2.ratios.map(r =>
@@ -79,8 +80,9 @@ export function createSeedance25P2Bot(deps: Dependencies) {
       }
       deps.setSession(userId, { mode: 's25p2_wait_media', seedance25P2: { ...draft, ratio } });
       const label = draft.product === 'flash' ? 'Seedance 2.5 Flash P2' : SEEDANCE25_P2.label;
+      const delivery = draft.product === 'flash' ? '1080p' : '1080p melalui upscale';
       return ctx.editMessageText(
-        `${label} · ${ratio} · ${draft.duration ?? 30} detik · 1080p melalui finishing\n\n${instructions}`,
+        `${label} · ${ratio} · ${draft.duration ?? 30} detik · ${delivery}\n\n${instructions}`,
         inputsKeyboard(draft.id),
       );
     }

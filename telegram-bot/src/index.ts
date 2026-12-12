@@ -3798,6 +3798,8 @@ function hargaText(
     line('video_genjutsu', `Genjutsu 15 detik (video 3–15s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[15])}`),
     line('video_genjutsu', `Genjutsu 30 detik (video 3–30s + 1–10 gambar, 1080p) — ${formatRupiah(GENJUTSU_PRICES[30])}`),
     line('video_seedance25_p2', `Seedance 2.5 P2 · 1–10 gambar · prompt teks/TXT (30s, 1080p melalui upscale) — ${formatRupiah(seedance25P2WeekendPromoPrice('seedance25_p2', MODEL_PRICES.seedance25_p2, weekendPromo))}`),
+    line('video_seedance25_flash_p2_15', `Seedance 2.5 Flash P2 · 1–10 gambar · prompt teks/TXT (15s, 1080p) — ${formatRupiah(MODEL_PRICES.seedance25_flash_p2_15)}`),
+    line('video_seedance25_flash_p2_30', `Seedance 2.5 Flash P2 · 1–10 gambar · prompt teks/TXT (30s, 1080p) — ${formatRupiah(MODEL_PRICES.seedance25_flash_p2_30)}`),
     line('video_seedance25_p3_i2v', `Seedance 2.5 P3 I2V (30 detik, 1 foto, 16:9, tanpa audio/video referensi, hasil 1080p) — ${formatRupiah(MODEL_PRICES.seedance25_p3_i2v)}`),
     line('video_seedance25_edan_480', `${SEEDANCE25_EDAN_480.label} (maks. 10 gambar, 30 detik, hasil 1080p) — ${formatRupiah(MODEL_PRICES.seedance25_edan_480)}`),
     line('video_seedance25_p3_r2v', `Seedance 2.5 P3 R2V dari video referensi (30 detik) — ${formatRupiah(MODEL_PRICES.posbot_seedance25)}`),
