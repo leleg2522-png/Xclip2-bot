@@ -2084,3 +2084,17 @@ mtime_ms = 1797090264879
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/6f79f110-c531-4696-a9b9-166b9daa3fda/1aeaf5a6-6b7c-4249-925c-254434c813d3"
 storage_version_token = "1797090305425731"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "MKdOCvI4eOyOYVOWp6zj5"
+uri = "file://generated-artifacts/oneover-seedance25-single-test.mp4"
+type = "video"
+title = "Hasil tes OneOver Seedance 2.5"
+description = "Video 30 detik, 16:9, 480p. OneOver melaporkan 810 credits terpakai."
+logical_id = "774ad10f-b122-4204-aa7c-a0cda88d4188"
+content_hash = "sha256:d9e006550a7201c46235025e873b6d28f9c4154eca50e003fd77d88138e50608"
+size = 38799390
+mtime_ms = 1797181142431
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/774ad10f-b122-4204-aa7c-a0cda88d4188/69dde751-6876-4a5c-89f6-6123108b815f"
+storage_version_token = "1797181168048390"
+content_type = "video/mp4"
