@@ -67,7 +67,8 @@ async function main() {
   assert.equal(isModelControlKey('not_a_model'), false);
 
   const botSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
-  assert.match(botSource, /mage_banana3_8k:\s*800/);
+  assert.match(botSource, /mage_banana3_8k:\s*500/);
+  assert.match(botSource, /mode_mage_banana3:[\s\S]*?backend:\s*'snapgen'/);
   assert.match(botSource, /mage_seedream55_4k:\s*500/);
   assert.match(botSource, /Nano Banana 3 8K/);
   assert.match(botSource, /Seedream 5\.5 4K/);

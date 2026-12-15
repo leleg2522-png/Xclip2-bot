@@ -390,7 +390,7 @@ const MODEL_PRICES = {
   heygen: 2500,
   xclip_motion: 3500,
   banana21: 600,
-  mage_banana3_8k: 800,
+  mage_banana3_8k: 500,
   mage_seedream55_4k: 500,
   runway: 1500,        // Runway Gen-4.5 (image-to-video)
   veo_fast: 1500,      // Veo 3.1 Fast Full HD (SnapGen)
@@ -3751,7 +3751,7 @@ const IMG_MODELS: Record<string, {
   model: 'nano-banana-pro' | 'nano-banana-2' | 'nano-banana-2-lite' | 'nano-banana-v3' | 'seedream-5.5';
   priceKey: 'nb_pro' | 'nb_2' | 'nb_2lite' | 'mage_banana3_8k' | 'mage_seedream55_4k';
   label: string;
-  backend?: 'mage';
+  backend?: 'mage' | 'snapgen';
   maxImages?: number;
   resolution?: '8K' | '4K';
 }> = {
@@ -3759,7 +3759,7 @@ const IMG_MODELS: Record<string, {
   mode_nb2: { model: 'nano-banana-2', priceKey: 'nb_2', label: '🍌 Nano Banana 2' },
   mode_nb2lite: { model: 'nano-banana-2-lite', priceKey: 'nb_2lite', label: '🍌 Nano Banana 2 Lite' },
   mode_mage_banana3: { model: 'nano-banana-v3', priceKey: 'mage_banana3_8k',
-    label: '🍌 Nano Banana 3 8K', backend: 'mage', maxImages: 14, resolution: '8K' },
+    label: '🍌 Nano Banana 3 8K', backend: 'snapgen', maxImages: 14, resolution: '8K' },
   mode_mage_seedream55: { model: 'seedream-5.5', priceKey: 'mage_seedream55_4k',
     label: '🌸 Seedream 5.5 4K', backend: 'mage', maxImages: 10, resolution: '4K' },
 };
@@ -7990,7 +7990,7 @@ bot.on('callback_query', async (ctx) => {
     );
   }
 
-  // ── Nano Banana image wizard (Picsart, text-to-image or image-to-image) ──
+  // ── Nano Banana image wizard (text-to-image or image-to-image) ──
   if (data === 'mode_nbpro' || data === 'mode_nb2' || data === 'mode_nb2lite'
     || data === 'mode_mage_banana3' || data === 'mode_mage_seedream55') {
     const cfg = IMG_MODELS[data];
@@ -8003,6 +8003,9 @@ bot.on('callback_query', async (ctx) => {
         return ctx.answerCbQuery('Mage Image sedang tidak tersedia. Saldo belum dipotong.', { show_alert: true });
       }
     }
+    if (cfg.backend === 'snapgen' && !SNAPGEN_API_KEY) {
+      return ctx.answerCbQuery('Nano Banana 3 sedang tidak tersedia. Saldo belum dipotong.', { show_alert: true });
+    }
     setSession(userId, {
       mode: 'idle',
       imgModel: cfg.model,
@@ -8013,9 +8016,9 @@ bot.on('callback_query', async (ctx) => {
     });
     return ctx.editMessageText(
       `${cfg.label}\n\nGenerate gambar (${formatRupiah(MODEL_PRICES[cfg.priceKey])}).\n` +
-      `${cfg.backend === 'mage' ? `Resolusi ${cfg.resolution} · maksimal ${cfg.maxImages} foto acuan.\n` : ''}` +
+      `${cfg.resolution ? `Resolusi ${cfg.resolution} · maksimal ${cfg.maxImages} foto acuan.\n` : ''}` +
       `Teks atau foto acuan menjadi gambar.\n\nPilih rasio gambar:`,
-      { parse_mode: 'Markdown', ...imgRatioKeyboard(cfg.backend === 'mage') }
+      { parse_mode: 'Markdown', ...imgRatioKeyboard(!!cfg.resolution) }
     );
   }
 
@@ -14633,7 +14636,7 @@ async function runPicsartVeo31(
 
 // ─── SnapGen AI (Nano Banana image generation) ────────────────────────────────
 // Submit: POST {SNAPGEN_BASE}/generate_image  (multipart/form-data), header x-api-key
-//   fields: prompt, model, aspect_ratio, resolution '4K', output 'jpeg'
+//   fields: prompt, model, aspect_ratio, resolution '4K'/'8K', output 'jpeg'
 //   image-to-image: files (array field) — buffer foto acuan yang kita unduh sendiri
 //   → { uuid, status (1 processing, 2 completed, 3 failed), generate_result (URL), error_message }
 // Poll:   GET {SNAPGEN_BASE}/history/{uuid} tiap 5s hingga 5 menit
@@ -14642,8 +14645,9 @@ async function runPicsartVeo31(
 
 async function snapgenSubmitImage(input: {
   prompt: string;
-  model: 'nano-banana-pro' | 'nano-banana-2' | 'nano-banana-2-lite';
+  model: 'nano-banana-2' | 'nano-banana-3';
   aspectRatio?: string;
+  resolution?: '4K' | '8K';
   images?: Array<{ buffer: Buffer; name: string; mime: string }>;
 }): Promise<{ uuid: string; url?: string }> {
   if (!SNAPGEN_API_KEY) throw new Error('SNAPGEN_KEY_MISSING: SNAPGEN_API_KEY tidak diset');
@@ -14651,7 +14655,7 @@ async function snapgenSubmitImage(input: {
   fd.append('prompt', input.prompt);
   fd.append('model', input.model);
   fd.append('aspect_ratio', input.aspectRatio ?? '1:1');
-  fd.append('resolution', '4K');
+  fd.append('resolution', input.resolution ?? '4K');
   fd.append('output', 'jpeg');
   // Setiap foto diunduh sendiri lalu dilampirkan sebagai entri 'files' tersendiri
   // — URL Telegram memuat bot token jadi jangan diteruskan ke pihak ketiga.
@@ -14736,7 +14740,7 @@ async function runImage(
     inputMode: 'i2i' | 't2i';
     imageUrls?: readonly string[];
     ratio: string;
-    backend?: 'mage';
+    backend?: 'mage' | 'snapgen';
   }
 ) {
   if (opts.backend === 'mage') {
@@ -14747,9 +14751,8 @@ async function runImage(
       referenceUrls: [...(opts.imageUrls ?? [])],
     }, MODEL_PRICES[opts.priceKey]);
   }
-  if (opts.model === 'nano-banana-v3' || opts.model === 'seedream-5.5') {
-    throw Error('MAGE_IMAGE_BACKEND_REQUIRED');
-  }
+  if (opts.model === 'nano-banana-v3' && opts.backend !== 'snapgen') throw Error('SNAPGEN_IMAGE_BACKEND_REQUIRED');
+  if (opts.model === 'seedream-5.5') throw Error('MAGE_IMAGE_BACKEND_REQUIRED');
   const entry = Object.values(IMG_MODELS).find((m) => m.model === opts.model);
   const label = entry ? entry.label : '🍌 Nano Banana';
   const ratio = opts.ratio ?? '1:1';
@@ -14767,7 +14770,8 @@ async function runImage(
     const images: Array<{ buffer: Buffer; name: string; mime: string }> = [];
     if (opts.inputMode === 'i2i' && opts.imageUrls && opts.imageUrls.length > 0) {
       let idx = 0;
-      if (opts.imageUrls.length > 2) throw Error('BANANA_INVALID_REFERENCES');
+      const maxImages = opts.model === 'nano-banana-v3' ? 14 : 2;
+      if (opts.imageUrls.length > maxImages) throw Error('BANANA_INVALID_REFERENCES');
       for (const url of opts.imageUrls) {
         idx++;
         const img = await downloadBuffer(url);
@@ -14796,7 +14800,9 @@ async function runImage(
     });
 
     const caption = `🎨 ${label} (${ratio})\n\n/menu untuk buat lagi`;
-    const delivered = await sendImageResult(chatId, outputUrl, caption, 'native');
+    const delivered = await sendImageResult(
+      chatId, outputUrl, caption, opts.model === 'nano-banana-v3' ? '8K' : 'native',
+    );
     if (delivered) {
       refund = false;
       const newCount = await incrementKlingUsage(dbUserId);

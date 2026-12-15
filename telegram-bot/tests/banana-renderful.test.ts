@@ -73,7 +73,7 @@ async function billingTests() {
   const runSource = source.slice(from, to);
   assert.match(runSource, /generateBananaSnapgen/);
   assert.doesNotMatch(runSource, /4K/);
-  assert.doesNotMatch(source, /Nano Banana[^\n]*4K/);
+  assert.doesNotMatch(source, /label:\s*['"`][^'"`\n]*Nano Banana[^'"`\n]*4K/);
   assert.doesNotMatch(runSource, /picsart\.generateHarModel|generateBananaRenderful|getNextRenderfulPoolKey|bytedanceUpscalerHttp/);
   const harFrom = source.indexOf('async function runHarModel(');
   assert.match(source.slice(harFrom, source.indexOf('// ─── Background: Kling Motion V3 Standard', harFrom)), /picsart\.generateHarModel/);
@@ -134,6 +134,71 @@ async function billingTests() {
     }
   }
 }
+async function banana3SnapgenBillingTests() {
+  const from = source.indexOf('async function runImage(');
+  const to = source.indexOf('// Kirim gambar hasil', from);
+  const runSource = source.slice(from, to);
+  for (const mode of ['t2i', 'i2i'] as const) {
+    for (const outcome of ['success', 'low-resolution', 'no-key'] as const) {
+      const events = {
+        charges: [] as number[], refunds: [] as number[], submits: 0,
+        deliveries: [] as Array<boolean | 'native' | '4K' | '8K'>, mageRuns: 0, downloads: 0,
+      };
+      const imageUrls = mode === 'i2i'
+        ? Array.from({ length: 14 }, (_, index) => `https://api.telegram.org/file/botPRIVATE/photo-${index}`)
+        : [];
+      const context = vm.createContext({
+        Buffer, process: { env: {} },
+        IMG_MODELS: { model: { model: 'nano-banana-v3', label: '🍌 Nano Banana 3 8K' } },
+        MODEL_PRICES: { mage_banana3_8k: 500 },
+        beginCharge: async (_id: number, amount: number) => { events.charges.push(amount); return { ok: true }; },
+        chargeFailMsg: () => 'Saldo kurang',
+        bot: { telegram: {
+          editMessageText: async () => {},
+          sendMessage: async () => {},
+          deleteMessage: async () => {},
+        } },
+        mageImageRunner: { run: async () => { events.mageRuns++; throw Error('Mage must not run'); } },
+        downloadBuffer: async () => {
+          events.downloads++;
+          return { buf: Buffer.from('reference'), mime: 'image/png', ext: 'png' };
+        },
+        sharp: () => ({ metadata: async () => ({ format: 'png' }) }),
+        describeError: (error: any) => error.message,
+        generateBananaSnapgen,
+        SNAPGEN_API_KEY: outcome === 'no-key' ? undefined : 'test-only-key',
+        snapgenSubmitImage: async (body: any) => {
+          events.submits++;
+          assert.equal(body.model, 'nano-banana-3');
+          assert.equal(body.resolution, '8K');
+          assert.equal(body.aspectRatio, '1:1');
+          assert.equal(body.images.length, mode === 'i2i' ? 14 : 0);
+          return { uuid: 'accepted-banana3-job' };
+        },
+        snapgenPollImage: async () => ({ url: 'https://provider.test/output.png' }),
+        sendImageResult: async (_chat: number, _url: string, _caption: string, resolution: boolean | 'native' | '4K' | '8K') => {
+          events.deliveries.push(resolution);
+          return outcome !== 'low-resolution';
+        },
+        addSaldo: async (_id: number, amount: number) => { events.refunds.push(amount); },
+        incrementKlingUsage: async () => 1, markGenSuccess: () => {},
+        releaseGenerating: () => {}, formatRupiah: (n: number) => String(n),
+        console: { log() {}, error() {} },
+      });
+      vm.runInContext(compile(runSource), withGenerationErrors(context));
+      await context.runImage(1, 2, 3, 4, 'draw', {
+        model: 'nano-banana-v3', priceKey: 'mage_banana3_8k', inputMode: mode,
+        ratio: '1:1', imageUrls, backend: 'snapgen',
+      });
+      assert.deepEqual(events.charges, [500]);
+      assert.deepEqual(events.refunds, outcome === 'success' ? [] : [500]);
+      assert.equal(events.submits, outcome === 'no-key' ? 0 : 1);
+      assert.equal(events.mageRuns, 0, 'Nano Banana 3 never uses Mage after the route switch');
+      assert.equal(events.downloads, mode === 'i2i' ? 14 : 0);
+      assert.deepEqual(events.deliveries, outcome === 'no-key' ? [] : ['8K']);
+    }
+  }
+}
 async function deliveryTests() {
   const from = source.indexOf('async function sendImageResult(');
   const to = source.indexOf('// ─── Background: Gemini Omni', from);
@@ -161,7 +226,8 @@ async function deliveryTests() {
 async function main() {
   await contractTests();
   await billingTests();
+  await banana3SnapgenBillingTests();
   await deliveryTests();
-   console.log('Banana Pro/2/Lite use SnapGen Banana 2: T2I/I2I, two references, native original-file delivery, no public 4K claims, independent prices/refunds and separate Banana 2.1 passed; legacy Renderful contracts also passed.');
+   console.log('Banana Pro/2/Lite and Nano Banana 3 use their intended SnapGen routes, with 8K delivery checks, image references, pricing/refunds and no paid replay; legacy Renderful contracts also passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
