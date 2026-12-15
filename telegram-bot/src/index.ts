@@ -2279,6 +2279,7 @@ interface Session {
   seedance25Step?: 'mode' | 'audio' | 'ratio' | 'media' | 'prompt';
   seedance25FlashDraftId?: string;
   seedance25FlashProvider?: 'picsart' | 'p3_i2v';
+  seedance25FlashRatio?: picsart.Seedance25FlashAspectRatio;
   seedance25P3Duration?: 30;
   seedance25FlashImageFileIds?: string[];
   seedance25FlashVideos?: Seedance25Media[];
@@ -3096,6 +3097,7 @@ const genjutsuFlow = createGenjutsuFlow({
       genjutsuDraft: undefined,
       seedance25FlashDraftId: draft.id,
       seedance25FlashProvider: undefined,
+      seedance25FlashRatio: undefined,
       seedance25FlashImageFileIds: [...images],
       seedance25FlashVideos: [draft.video],
       seedance25FlashAudios: [],
@@ -6712,6 +6714,7 @@ bot.on('callback_query', async (ctx) => {
     setSession(userId, {
       mode: 'seedance25_flash_wait_media',
       seedance25FlashProvider: p3I2v ? 'p3_i2v' : 'picsart',
+      seedance25FlashRatio: p3I2v ? undefined : picsart.SEEDANCE25_FLASH_RATIO,
       seedance25P3Duration: p3I2v ? 30 : undefined,
       oneoverImageUrl: undefined,
       seedance25ImageFileIds: undefined,
@@ -6738,17 +6741,8 @@ bot.on('callback_query', async (ctx) => {
           'Kirim tepat satu foto 16:9. Referensi audio dan video tidak didukung. Batas 19MB. ' +
           'Setelah selesai, lanjutkan ke prompt teks atau file TXT UTF-8.\n\n' +
           'Jika proses gagal, saldo dikembalikan.'
-        : `⚡ *Seedance 2.5 Flash*\n\n` +
-          `Output text-to-video: *15 detik* • *1080p* • *16:9*\n` +
-          `Durasi maksimal 15 detik. Jika mengirim gabungan gambar + video, mode edit mengikuti durasi dan rasio video sumber (4–15 detik).\n` +
-          `Harga: *${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}* per video\n\n` +
-          'Hasil video 1080p. Jika proses gagal, saldo dikembalikan.\n\n' +
-          `Kirim referensi opsional sebelum prompt: maksimal ${picsart.SEEDANCE25_FLASH_MAX_IMAGES} gambar, ` +
-          `${picsart.SEEDANCE25_FLASH_MAX_VIDEOS} video, dan ${picsart.SEEDANCE25_FLASH_MAX_AUDIOS} audio. ` +
-          'Boleh dicampur; tanpa referensi akan menjadi text-to-video.\n' +
-          'Batas per file 19MB, total referensi 100MB, dan total video/audio 15 detik per jenis.\n\n' +
-          'Setelah referensi selesai, tekan tombol lanjut ke prompt.',
-      { parse_mode: 'Markdown', ...(p3I2v ? seedance25P3I2vInputKeyboard() : seedance25FlashInputKeyboard()) }
+        : seedance25FlashIntroText(picsart.SEEDANCE25_FLASH_RATIO),
+      { parse_mode: 'Markdown', ...(p3I2v ? seedance25P3I2vInputKeyboard() : seedance25FlashInputKeyboard(picsart.SEEDANCE25_FLASH_RATIO)) }
     );
   }
 
@@ -6784,6 +6778,23 @@ bot.on('callback_query', async (ctx) => {
     );
   }
 
+  if (data.startsWith('seedance25_flash_ratio_')) {
+    const draft = getSession(userId);
+    if (draft.mode !== 'seedance25_flash_wait_media' || draft.seedance25FlashProvider !== 'picsart'
+      || !draft.seedance25FlashDraftId) {
+      return ctx.reply('Pilihan rasio sudah tidak aktif. Mulai lagi dari /menu.');
+    }
+    const key = data.slice('seedance25_flash_ratio_'.length);
+    const ratio = SEEDANCE25_RATIOS.find(value => value.replace(':', '') === key);
+    if (!ratio) return ctx.answerCbQuery('Rasio tidak dikenali.', { show_alert: true });
+    setSession(userId, { seedance25FlashRatio: ratio });
+    await ctx.answerCbQuery(`Rasio ${ratio} dipilih.`).catch(() => {});
+    return ctx.editMessageText(seedance25FlashIntroText(ratio), {
+      parse_mode: 'Markdown',
+      ...seedance25FlashInputKeyboard(ratio),
+    }).catch(() => {});
+  }
+
   if (data === 'seedance25_flash_refs_done') {
     const draft = getSession(userId);
     if (draft.mode !== 'seedance25_flash_wait_media' || !draft.seedance25FlashDraftId) {
@@ -6815,7 +6826,7 @@ bot.on('callback_query', async (ctx) => {
       return ctx.reply(
         `Mode edit gambar + video memerlukan setidaknya satu video sumber berdurasi 4–${picsart.SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS} detik. ` +
         'Tambahkan video yang sesuai sebelum lanjut. Saldo belum dipotong.',
-        seedance25FlashInputKeyboard(),
+        seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart'),
       );
     }
     const maxPromptChars = draft.seedance25FlashProvider === 'p3_i2v'
@@ -6832,8 +6843,8 @@ bot.on('callback_query', async (ctx) => {
         : images > 0 && videos > 0
         ? 'Mode edit karakter: hasil 1080p mengikuti durasi dan rasio video sumber.'
         : images + videos + audios
-          ? 'Mode: video dengan referensi, durasi hasil 30 detik, 1080p.'
-          : 'Mode: text-to-video tanpa referensi, durasi hasil 30 detik, 1080p.'),
+          ? `Mode: video dengan referensi, 15 detik, 1080p, rasio ${draft.seedance25FlashRatio ?? picsart.SEEDANCE25_FLASH_RATIO}.`
+          : `Mode: text-to-video tanpa referensi, 15 detik, 1080p, rasio ${draft.seedance25FlashRatio ?? picsart.SEEDANCE25_FLASH_RATIO}.`),
     );
   }
 
@@ -8295,8 +8306,28 @@ function seedance25InputKeyboard(provider?: Seedance25Settings['provider']) {
   ]);
 }
 
-function seedance25FlashInputKeyboard() {
+function seedance25FlashIntroText(ratio: picsart.Seedance25FlashAspectRatio) {
+  return `⚡ *Seedance 2.5 Flash*\n\n` +
+    `Output text-to-video: *15 detik* • *1080p* • rasio *${ratio}*\n` +
+    `Pilih rasio melalui tombol di bawah. Mode edit gambar + video tetap mengikuti rasio video sumber (4–15 detik).\n` +
+    `Harga: *${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}* per video\n\n` +
+    'Hasil video 1080p. Jika proses gagal, saldo dikembalikan.\n\n' +
+    `Kirim referensi opsional sebelum prompt: maksimal ${picsart.SEEDANCE25_FLASH_MAX_IMAGES} gambar, ` +
+    `${picsart.SEEDANCE25_FLASH_MAX_VIDEOS} video, dan ${picsart.SEEDANCE25_FLASH_MAX_AUDIOS} audio. ` +
+    'Boleh dicampur; tanpa referensi akan menjadi text-to-video.\n' +
+    'Batas per file 19MB, total referensi 100MB, dan total video/audio 15 detik per jenis.\n\n' +
+    'Setelah referensi selesai, tekan tombol lanjut ke prompt.';
+}
+
+function seedance25FlashInputKeyboard(
+  selectedRatio: picsart.Seedance25FlashAspectRatio = picsart.SEEDANCE25_FLASH_RATIO,
+  includeRatioOptions = true,
+) {
   return Markup.inlineKeyboard([
+    ...(includeRatioOptions ? [SEEDANCE25_RATIOS.map(ratio => Markup.button.callback(
+      `${selectedRatio === ratio ? '✓ ' : ''}Rasio ${ratio}`,
+      `seedance25_flash_ratio_${ratio.replace(':', '')}`,
+    ))] : []),
     [Markup.button.callback('✅ Selesai Referensi • Lanjut ke Prompt', 'seedance25_flash_refs_done')],
     [Markup.button.callback('Menu Utama', 'back_main')],
   ]);
@@ -8400,13 +8431,14 @@ async function submitSeedance25FlashPrompt(
     return ctx.reply(
       'Mode edit memerlukan setidaknya satu video sumber berdurasi 4–15 detik. ' +
       'Tambahkan video yang sesuai, lalu lanjut ke prompt. Saldo belum dipotong.',
-      seedance25FlashInputKeyboard(),
+      seedance25FlashInputKeyboard(activeDraft.seedance25FlashRatio, activeDraft.seedance25FlashProvider === 'picsart'),
     );
   }
   setSession(userId, {
     mode: 'idle',
     seedance25FlashDraftId: undefined,
     seedance25FlashProvider: undefined,
+    seedance25FlashRatio: undefined,
     seedance25P3Duration: undefined,
     seedance25FlashImageFileIds: undefined,
     seedance25FlashVideos: undefined,
@@ -8425,10 +8457,15 @@ async function submitSeedance25FlashPrompt(
     return;
   }
   const references: Required<Pick<Parameters<typeof picsart.generateSeedance25Flash>[0], 'images' | 'videos' | 'audios'>>
-    & { taskType: picsart.Seedance25FlashTaskType; maxReferenceSeconds?: 15 | 30 } = {
+    & {
+      taskType: picsart.Seedance25FlashTaskType;
+      aspectRatio: picsart.Seedance25FlashAspectRatio;
+      maxReferenceSeconds?: 15 | 30;
+    } = {
     images: [],
     videos: [],
     audios: [],
+    aspectRatio: activeDraft.seedance25FlashRatio ?? picsart.SEEDANCE25_FLASH_RATIO,
     ...(preserveSourceAudio ? { maxReferenceSeconds: genjutsuMaxSeconds } : {}),
     taskType: imageFileIds.length > 0 && videoFiles.length > 0
       ? 'edit' : imageFileIds.length + videoFiles.length + audioFiles.length > 0 ? 'reference' : 'auto',
@@ -8681,13 +8718,13 @@ async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: n
       `Maksimal ${maxImages} gambar referensi.`,
       draft.seedance25FlashProvider === 'p3_i2v'
         ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
-        : seedance25FlashInputKeyboard(),
+        : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart'),
     );
   }
   setSession(userId, { seedance25FlashImageFileIds: [...images, fileId] });
   const keyboard = draft.seedance25FlashProvider === 'p3_i2v'
     ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
-    : seedance25FlashInputKeyboard();
+    : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart');
   return ctx.reply(
     `✅ Gambar referensi ${images.length + 1}/${maxImages} diterima.\n` +
     (draft.seedance25FlashProvider === 'p3_i2v'
@@ -8722,7 +8759,7 @@ async function handleSeedance25FlashMedia(
   const max = kind === 'video' ? picsart.SEEDANCE25_FLASH_MAX_VIDEOS : picsart.SEEDANCE25_FLASH_MAX_AUDIOS;
   const keyboard = draft.seedance25FlashProvider === 'p3_i2v'
     ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
-    : seedance25FlashInputKeyboard();
+    : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart');
   const existing = draft[key] ?? [];
   const maxReferenceSeconds = picsart.SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS;
   if (existing.some(item => item.fileId === file.file_id)) return ctx.reply('Referensi ini sudah diterima.');
@@ -13580,7 +13617,11 @@ async function runPicsartSeedance25Flash(
   statusMsgId: number,
   prompt: string,
   references: Required<Pick<Parameters<typeof picsart.generateSeedance25Flash>[0], 'images' | 'videos' | 'audios'>>
-    & { taskType: picsart.Seedance25FlashTaskType; maxReferenceSeconds?: 15 | 30 },
+    & {
+      taskType: picsart.Seedance25FlashTaskType;
+      aspectRatio: picsart.Seedance25FlashAspectRatio;
+      maxReferenceSeconds?: 15 | 30;
+    },
   displayLabel = 'Seedance 2.5 Flash',
   sourceAudioVideo?: Buffer,
 ) {
@@ -13658,7 +13699,7 @@ async function runPicsartSeedance25Flash(
       : 'text-to-video';
     const outputLabel = references.taskType === 'edit'
       ? 'edit · durasi mengikuti video sumber'
-      : `${picsart.SEEDANCE25_FLASH_DURATION_SECONDS} detik · 16:9`;
+      : `${picsart.SEEDANCE25_FLASH_DURATION_SECONDS} detik · ${references.aspectRatio ?? picsart.SEEDANCE25_FLASH_RATIO}`;
     const delivered = await sendResult(
       chatId,
       deliveryUrl,

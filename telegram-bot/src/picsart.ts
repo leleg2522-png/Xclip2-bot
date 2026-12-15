@@ -2234,6 +2234,7 @@ export async function pollSeedance25FlashResult(
 }
 
 export type Seedance25FlashTaskType = 'auto' | 'reference' | 'edit';
+export type Seedance25FlashAspectRatio = '16:9' | '9:16';
 export type Seedance25FlashInput = {
   userId: number;
   prompt: string;
@@ -2241,6 +2242,7 @@ export type Seedance25FlashInput = {
   videos?: Array<{ buffer: Buffer; name?: string; mime?: string; duration: number }>;
   audios?: Array<{ buffer: Buffer; name?: string; mime?: string; duration: number }>;
   taskType?: Seedance25FlashTaskType;
+  aspectRatio?: Seedance25FlashAspectRatio;
   generateAudio?: boolean;
   quoteOnly?: boolean;
   persistAccount?: boolean;
@@ -2272,6 +2274,10 @@ export async function generateSeedance25Flash(
 ): Promise<{ url: string; credits?: number } | Seedance25FlashQuote> {
   const prompt = input.prompt.trim();
   if (!prompt || prompt.length > 20_000) throw new Error('SEEDANCE25_FLASH_INVALID_PROMPT');
+  const requestedAspectRatio = input.aspectRatio ?? SEEDANCE25_FLASH_RATIO;
+  if (!['16:9', '9:16'].includes(requestedAspectRatio)) {
+    throw new Error('SEEDANCE25_FLASH_INVALID_ASPECT_RATIO');
+  }
   const images = input.images ?? [];
   const videos = input.videos ?? [];
   const audios = input.audios ?? [];
@@ -2346,7 +2352,7 @@ export async function generateSeedance25Flash(
         { gateway: true },
       ));
     }
-    const aspectRatio = taskType === 'edit' ? 'adaptive' : SEEDANCE25_FLASH_RATIO;
+    const aspectRatio = taskType === 'edit' ? 'adaptive' : requestedAspectRatio;
     const duration = taskType === 'edit' ? -1 : SEEDANCE25_FLASH_DURATION_SECONDS;
     const generateAudio = input.generateAudio ?? true;
     const params = {
