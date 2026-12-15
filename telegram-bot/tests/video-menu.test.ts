@@ -42,6 +42,7 @@ const context = vm.createContext({
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
   filterModelRows, modelControlKeyForCallback,
+  picsart: { isPixverseV7FusionReady: () => true, PIXVERSE_V7_FUSION_MAX_IMAGES: 30 },
   modelAvailability: { isEnabled: (key: string) => !disabledModelKeys.has(key) },
   SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
   MODEL_PRICES: {
@@ -50,6 +51,7 @@ const context = vm.createContext({
     seedance25_p4: SML_P4.price,
     seedance25_p2: 20000, seedance25_flash_p2_15: 5000, seedance25_flash_p2_30: 9000,
     picsart_seedance_25_flash: 6000,
+    picsart_pixverse_v7_fusion: 3500,
       seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 15000, mage_happywan_45s: 12000, posbot_seedance25: 20000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
@@ -64,6 +66,8 @@ vm.runInContext(ts.transpileModule(functions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText, context);
 const modelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_pi2v_pixverse_v7_fusion').text,
+  /PixVerse V7 Fusion.*25 detik.*480p.*Rp3\.500/);
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_p4')", context), 'seedance25_p4');
 assert.equal(vm.runInContext("generationDraftKindForContinuation('s25p4_done:token')", context), 'seedance25_p4');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_flash_p2_15')", context), 'seedance25_p2');
@@ -162,7 +166,7 @@ const expected = [
   'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance25_p2',
   'mode_seedance25_flash_p2_15', 'mode_seedance25_flash_p2_30',
   'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan', 'mode_happywan_45s', 'mode_mage_happywan_45s',
-  'mode_pi2v_creatify_boreal', 'mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast', 'mode_pi2v_pixverse_v6',
+  'mode_pi2v_creatify_boreal', 'mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast', 'mode_pi2v_pixverse_v6', 'mode_pi2v_pixverse_v7_fusion',
   'mode_pi2v_kling_v3_turbo', 'mode_pi2v_kling_v26_pro', 'mode_pi2v_kling_v3',
    'mode_pi2v_kling_v4', 'mode_pi2v_kling_v4_t2v', 'mode_pi2v_kling_v4_regular',
    'mode_pi2v_kling_v45_i2v', 'mode_pi2v_kling_v45_t2v',
@@ -212,7 +216,7 @@ for (const family of VIDEO_FAMILIES) {
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
 assert.deepEqual(counts, { kling: 13, seedance: 17, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
-  gemini: 3, ltx: 3, grok: 1, pixverse: 1, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
+  gemini: 3, ltx: 3, grok: 1, pixverse: 2, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);
 assert.equal(buildVideoMenuScreen('menu_video_family_invalid', modelRows), undefined);
