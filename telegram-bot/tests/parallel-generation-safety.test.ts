@@ -30,7 +30,7 @@ assert.ok(concurrentCharges.length >= 15, 'all generation runners must retain th
 
 // Every job is started with immutable local arguments and retains its own
 // captured Telegram status message rather than a shared status slot.
-assert.match(source, /runPicsartI2v\(ctx\.chat\.id, userId, dbUserId, statusMsg\.message_id, prompt, \{\s*model,\s*imageUrls,\s*ratio,\s*duration,\s*displayLabel,\s*priceKey,/s);
+assert.match(source, /runPicsartI2v\(ctx\.chat\.id, userId, dbUserId, statusMsg\.message_id, prompt, \{\s*model,\s*imageUrls,\s*ratio,\s*(?:happyWanAspectRatio,\s*)?duration,\s*displayLabel,\s*priceKey,/s);
 const picsartPromptStart = source.indexOf('async function submitPicsartI2vPrompt(');
 const picsartPromptEnd = source.indexOf('async function handleKling4ProTxt(', picsartPromptStart);
 assert.ok(picsartPromptStart >= 0 && picsartPromptEnd > picsartPromptStart);

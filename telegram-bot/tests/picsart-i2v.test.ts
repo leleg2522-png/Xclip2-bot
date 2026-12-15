@@ -276,6 +276,8 @@ const expectedModels = [
   'kling_v21_pro',
   'kling_v3',
   'kling_v4',
+  'kling_v45_i2v',
+  'kling_v45_t2v',
   'kling_v4_t2v',
   'kling_v4_omni',
   'kling_v4_regular',

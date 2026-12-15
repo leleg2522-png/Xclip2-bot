@@ -282,7 +282,7 @@ async function wizardTest(model: PublicModel, ratio: '9:16' | '16:9', duration: 
   ctx.data = `mode_pi2v_${model}`;
   await run(fragment(app, "if (data.startsWith('mode_pi2v_')) {", "if (data === 'mode_kling')"));
   assert.equal(state.mode, 'picsart_i2v_wait_duration');
-  const durationBranch = fragment(app, "if (data.startsWith('picsart_duration_')) {", "if (data.startsWith('picsart_ratio_')) {");
+  const durationBranch = fragment(app, "if (data.startsWith('picsart_duration_')) {", "if (data.startsWith('picsart_ratio_') || data.startsWith('happywan_ratio_')) {");
   ctx.data = 'picsart_duration_20';
   await run(durationBranch);
   assert.equal(state.mode, 'picsart_i2v_wait_duration', 'Invalid duration cannot advance');
@@ -302,7 +302,7 @@ async function wizardTest(model: PublicModel, ratio: '9:16' | '16:9', duration: 
   assert.equal(state.picsartI2vImageUrl, undefined);
   assert.equal(state.picsartI2vImageUrls, undefined);
   ctx.data = ratio === '16:9' ? 'picsart_ratio_169' : 'picsart_ratio_916';
-  const ratioBranch = fragment(app, "if (data.startsWith('picsart_ratio_')) {", "if (data === 'picsart_i2v_add_photo')");
+  const ratioBranch = fragment(app, "if (data.startsWith('picsart_ratio_') || data.startsWith('happywan_ratio_')) {", "if (data === 'picsart_i2v_add_photo')");
   await run(ratioBranch);
   assert.equal(state.mode, t2v ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image');
   assert.ok(messages.at(-1)!.includes(`Rp${price}`));
