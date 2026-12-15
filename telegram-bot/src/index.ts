@@ -142,7 +142,7 @@ import {
   type HappyWan45Draft,
   type HappyWan45Job,
 } from './happywan-edan-45-bot';
-import { HAPPYWAN_EDAN_45, generateHappyWanEdan45 } from './happywan-edan-45';
+import { HAPPYWAN_ALRIZ, generateHappyWanAlriz } from './happywan-edan-45';
 import {
   createMageHappyWanBot,
   type MageHappyWanMode,
@@ -411,7 +411,7 @@ const MODEL_PRICES = {
   picsart_i2v: 3000,   // New I2V models captured from AI Playground HAR
   picsart_pixverse_v7_fusion: 3500, // PixVerse V7 Fusion, fixed 25s/480p package.
   picsart_happywan: 5000, // HappyWAN 25s, 480p; supports T2V or up to 10 image references.
-  happywan_45s: 15000, // HappyWAN 45s, native 480p; supports T2V or up to 10 image references.
+  happywan_45s: 15000, // Alriz HappyWAN, 43s/480p; supports T2V or one I2V image.
   mage_happywan_45s: 12000, // HappyWAN 45s P2 (Newtake), native 480p; supports T2V or up to 10 image references.
   picsart_creatify_boreal: 2500, // Creatify Boreal 20s, native 1080p
   picsart_ltx_pro: 2500, // LTX 2.5 Pro 10s, native 1080p
@@ -3169,7 +3169,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     ]),
     [Markup.button.callback('🌀 Wan 3.0 T2V • 30 detik • 1080p', 'mode_pi2v_wan_v3')],
     [Markup.button.callback(`🌀 HappyWAN T2V · 25 detik · 480p · ${formatRupiah(getPicsartI2vPrice('happywan'))}`, 'mode_pi2v_happywan')],
-    [Markup.button.callback(`🌀 ${HAPPYWAN_EDAN_45.label} · 45 detik · 480p · ${formatRupiah(MODEL_PRICES.happywan_45s)}`, 'mode_happywan_45s')],
+    [Markup.button.callback(`🌀 ${HAPPYWAN_ALRIZ.label} · 43 detik · 480p · ${formatRupiah(MODEL_PRICES.happywan_45s)}`, 'mode_happywan_45s')],
     [Markup.button.callback(`🌀 ${newtakeModel('happywan').label} · 45 detik · 480p · ${formatRupiah(MODEL_PRICES.mage_happywan_45s)}`, 'mode_mage_happywan_45s')],
     [Markup.button.callback('MiniMax H3 Uncensored • 15 detik • hingga 1K', 'mode_flora_minimax_h3_480')],
     [Markup.button.callback('Wan 3.0 Uncensored • 30 detik • hingga 1K', 'mode_flora_wan_v3_480')],
@@ -3832,7 +3832,7 @@ function hargaText(
     line('video_kling45_t2v', `Kling 4.5 Preview · teks saja · 25 detik · 480p draft — ${formatRupiah(MODEL_PRICES.picsart_kling45)}`),
     line('video_kling_omni', `Kling Omni (12 detik · 720p) — ${formatRupiah(MODEL_PRICES.picsart_kling_omni)}`),
     line('video_wan', `Wan 3.0 T2V (30 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_wan_v3)}`),
-    line('video_happywan_45s', `${HAPPYWAN_EDAN_45.label} (teks / maks. 10 gambar, 45 detik, 480p asli) — ${formatRupiah(MODEL_PRICES.happywan_45s)}`),
+    line('video_happywan_45s', `${HAPPYWAN_ALRIZ.label} (teks / maks. 1 gambar, 43 detik, 480p) — ${formatRupiah(MODEL_PRICES.happywan_45s)}`),
     line('video_mage_happywan_45s', `${newtakeModel('happywan').label} (teks / maks. 10 gambar, 45 detik, 480p asli) — ${formatRupiah(MODEL_PRICES.mage_happywan_45s)}`),
     line('video_pixverse', `PixVerse v6 (15 detik · 720p) — ${formatRupiah(promoPrice('pixverse_v6', MODEL_PRICES.picsart_i2v))}`),
     picsart.isPixverseV7FusionReady()
@@ -4620,13 +4620,16 @@ const seedance25Edan480Bot = createSeedance25Edan480Bot({
 const happyWan45Bot = createHappyWan45Bot({
   getSession,
   setSession,
-  available: async () => (await getAvailableEdanbotCookies()).length > 0,
+  available: async () => {
+    try { return (await alrizKeyPool.stats()).available > 0; }
+    catch { return false; }
+  },
   price: () => MODEL_PRICES.happywan_45s,
   cooldownMs: getCooldownRemainingMs,
   formatCooldown,
   download: downloadMageP2Image,
   inspect: inspectSmlP4Image,
-  run: runHappyWanEdan45,
+  run: runHappyWanAlriz,
   failed: () => console.error('[happywan-45s] operation interrupted'),
 });
 const mageHappyWanBot = createMageHappyWanBot({
@@ -12343,8 +12346,16 @@ async function runSeedance25Edan480(
   }
 }
 
-async function runHappyWanEdan45(job: HappyWan45Job) {
+async function runHappyWanAlriz(job: HappyWan45Job) {
   const price = MODEL_PRICES.happywan_45s;
+  let available = false;
+  try { available = (await alrizKeyPool.stats()).available > 0; } catch {}
+  if (!available) {
+    await bot.telegram.editMessageText(
+      job.chatId, job.statusMsgId, undefined, 'HappyWAN sedang tidak tersedia. Saldo belum dipotong.',
+    ).catch(() => {});
+    return;
+  }
   const charge = await beginCharge(job.dbUserId, price);
   if (!charge.ok) {
     await bot.telegram.editMessageText(
@@ -12356,24 +12367,24 @@ async function runHappyWanEdan45(job: HappyWan45Job) {
   let refund = true;
   let stage = 'download';
   try {
-    if (job.imageFileIds.length > HAPPYWAN_EDAN_45.maxImages
+    if (job.imageFileIds.length > HAPPYWAN_ALRIZ.maxImages
       || new Set(job.imageFileIds).size !== job.imageFileIds.length) {
-      throw Error('EDAN_HAPPYWAN_45_IMAGE_COUNT_INVALID');
+      throw Error('ALRIZ_HAPPYWAN_IMAGE_COUNT_INVALID');
     }
     const images: { buffer: Buffer; name: string; mime: string }[] = [];
     let totalBytes = 0;
     if (job.imageFileIds.length > 0) {
       await bot.telegram.editMessageText(
         job.chatId, job.statusMsgId, undefined,
-        `${HAPPYWAN_EDAN_45.label}: menyiapkan ${job.imageFileIds.length} gambar...`,
+        `${HAPPYWAN_ALRIZ.label}: menyiapkan gambar...`,
       ).catch(() => {});
       for (const [index, fileId] of job.imageFileIds.entries()) {
-        const bytes = await downloadMageP2Image(fileId, HAPPYWAN_EDAN_45.maxImageBytes);
+        const bytes = await downloadMageP2Image(fileId, HAPPYWAN_ALRIZ.maxImageBytes);
         totalBytes += bytes.length;
-        if (totalBytes > HAPPYWAN_EDAN_45.maxTotalBytes) throw Error('EDAN_HAPPYWAN_45_TOTAL_IMAGE_SIZE');
+        if (totalBytes > HAPPYWAN_ALRIZ.maxTotalBytes) throw Error('ALRIZ_HAPPYWAN_TOTAL_IMAGE_SIZE');
         await inspectSmlP4Image(bytes);
         const detected = detectMime(bytes);
-        if (!['image/jpeg', 'image/png'].includes(detected.mime)) throw Error('EDAN_HAPPYWAN_45_IMAGE_INVALID');
+        if (!['image/jpeg', 'image/png'].includes(detected.mime)) throw Error('ALRIZ_HAPPYWAN_IMAGE_INVALID');
         images.push({
           buffer: bytes,
           name: `reference-${index + 1}.${detected.ext}`,
@@ -12382,53 +12393,33 @@ async function runHappyWanEdan45(job: HappyWan45Job) {
       }
     }
 
-    const result = await generateHappyWanEdan45(job.prompt, job.aspectRatio, images, {
-      cookies: getAvailableEdanbotCookies,
-      markDead: markEdanbotCookieDead,
-      upload: async (cookie, image) => {
-        const asset = await uploadToEdanbot(cookie, image.buffer, image.name, image.mime);
-        if (asset.type !== 'image') throw Error('EDAN_HAPPYWAN_45_UPLOAD_TYPE_INVALID');
-        return asset;
-      },
-      submit: async (cookie, body) => {
-        const response = await edanbotHttp.post('https://edanbot.digital/api/generate', body, {
-          headers: { cookie, origin: 'https://edanbot.digital', referer: 'https://edanbot.digital/dashboard' },
-        });
-        const jobId = response.data?.job_id;
-        if (response.data?.ok !== true || typeof jobId !== 'string'
-          || !/^[a-zA-Z0-9_-]{1,200}$/.test(jobId)) {
-          throw Error('EDAN_HAPPYWAN_45_SUBMIT_NO_JOB_ID');
-        }
-        return jobId;
-      },
-      poll: (cookie, jobId) => pollEdanbotJob(cookie, jobId, HAPPYWAN_EDAN_45.pollTimeoutMs),
-      onStatus: current => {
-        stage = current;
-        const status = current === 'upload' ? `mengunggah ${job.imageFileIds.length} gambar referensi...`
-          : current === 'submit' ? 'mengirim permintaan...'
-          : 'video 45 detik sedang dibuat (sekitar 8–15 menit). Hasil akan dikirim otomatis.';
-        void bot.telegram.editMessageText(
-          job.chatId, job.statusMsgId, undefined, `${HAPPYWAN_EDAN_45.label}: ${status}`,
+    const result = await generateHappyWanAlriz(job.prompt, job.aspectRatio, images, {
+      pool: alrizKeyPool,
+      publish: bytes => publishMedia(bytes, false, undefined, true),
+      status: async text => {
+        stage = text.includes('mengirim') ? 'submit' : 'poll';
+        await bot.telegram.editMessageText(
+          job.chatId, job.statusMsgId, undefined, text,
         ).catch(() => {});
       },
     });
 
     stage = 'delivery';
-    const refLabel = job.imageFileIds.length > 0 ? `${job.imageFileIds.length} gambar` : 'teks saja';
+    const refLabel = job.imageFileIds.length > 0 ? '1 gambar' : 'teks saja';
     const delivered = await sendResult(
       job.chatId,
       result.url,
-      `${HAPPYWAN_EDAN_45.label} · ${refLabel} · ${job.aspectRatio} · 45 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
+      `${HAPPYWAN_ALRIZ.label} · ${refLabel} · ${job.aspectRatio} · 43 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
       true,
     );
-    if (!delivered) throw Error('EDAN_HAPPYWAN_45_DELIVERY_FAILED');
+    if (!delivered) throw Error('ALRIZ_HAPPYWAN_DELIVERY_FAILED');
     refund = false;
     markGenSuccess(job.userId);
     await incrementKlingUsage(job.dbUserId);
     await bot.telegram.deleteMessage(job.chatId, job.statusMsgId).catch(() => {});
   } catch (error: any) {
     const message = describeError(error);
-    console.error(`[happywan-45s] user=${job.userId} stage=${stage} error=${message}`);
+    console.error(`[happywan-alriz] user=${job.userId} stage=${stage} error=${message}`);
     await notifyGenerationFailure(job.chatId, job.statusMsgId, error, stage);
   } finally {
     if (refund) {

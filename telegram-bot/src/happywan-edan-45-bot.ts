@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  HAPPYWAN_EDAN_45,
+  HAPPYWAN_ALRIZ,
   validateHappyWan45Prompt,
   type HappyWan45AspectRatio,
 } from './happywan-edan-45';
@@ -28,10 +28,10 @@ export type HappyWan45Job = {
   imageFileIds: string[];
 };
 
-const MAX_IMAGE_BYTES = HAPPYWAN_EDAN_45.maxImageBytes;
-const MAX_TOTAL_IMAGE_BYTES = HAPPYWAN_EDAN_45.maxTotalBytes;
-const MAX_IMAGES = HAPPYWAN_EDAN_45.maxImages;
-const MAX_PROMPT_CHARS = HAPPYWAN_EDAN_45.maxPromptChars;
+const MAX_IMAGE_BYTES = HAPPYWAN_ALRIZ.maxImageBytes;
+const MAX_TOTAL_IMAGE_BYTES = HAPPYWAN_ALRIZ.maxTotalBytes;
+const MAX_IMAGES = HAPPYWAN_ALRIZ.maxImages;
+const MAX_PROMPT_CHARS = HAPPYWAN_ALRIZ.maxPromptChars;
 
 const RATIO_CALLBACKS: Record<string, HappyWan45AspectRatio> = {
   happywan_45s_ratio_9_16: '9:16',
@@ -129,7 +129,7 @@ export function createHappyWan45Bot(d: {
     d.setSession(userId, { mode: 'idle', happyWan45Draft: undefined });
     const refLabel = images.length > 0 ? `${images.length} gambar` : 'teks saja';
     const status = await ctx.reply(
-      `${HAPPYWAN_EDAN_45.label} sedang diproses · ${refLabel} · ${aspectRatio} · 45 detik · 480p asli.`,
+      `${HAPPYWAN_ALRIZ.label} sedang diproses · ${refLabel} · ${aspectRatio} · 43 detik · 480p.`,
     );
     job.statusMsgId = status.message_id;
     void d.run(job).catch(d.failed);
@@ -145,14 +145,14 @@ export function createHappyWan45Bot(d: {
           generationDraft: false,
           generationDraftKind: undefined,
         });
-        return ctx.reply(`${HAPPYWAN_EDAN_45.label} sedang tidak tersedia. Saldo belum dipotong.`);
+        return ctx.reply(`${HAPPYWAN_ALRIZ.label} sedang tidak tersedia. Saldo belum dipotong.`);
       }
       const draft: HappyWan45Draft = { id: randomUUID() };
       d.setSession(userId, { mode: 'happywan_45s_wait_ratio', happyWan45Draft: draft });
       return ctx.editMessageText(
-        `🌀 ${HAPPYWAN_EDAN_45.label} · 45 detik · 480p asli · audio\n` +
+        `🌀 ${HAPPYWAN_ALRIZ.label} · 43 detik · 480p · audio\n` +
         `Harga Rp${d.price().toLocaleString('id-ID')} per video.\n\n` +
-        'Mendukung teks saja atau 1–10 gambar referensi (tag @gambar1, @gambar2, ...), serta prompt teks atau file .txt (maks. 25.000 karakter).\n\n' +
+        'Mendukung teks saja atau 1 gambar referensi (tag @gambar1), serta prompt teks atau file .txt (maks. 25.000 karakter).\n\n' +
         'Langkah 1: Pilih rasio video:',
         ratioKeyboard(),
       );
@@ -170,8 +170,8 @@ export function createHappyWan45Bot(d: {
       happyWan45Draft: { ...draft, aspectRatio: ratio },
     });
     return ctx.editMessageText(
-      `🌀 ${HAPPYWAN_EDAN_45.label} · ${ratio} · 45 detik · 480p asli · Rp${d.price().toLocaleString('id-ID')}\n\n` +
-      `Opsional: kirim 1–${MAX_IMAGES} gambar JPG/PNG (maks. 10 MB/gambar) untuk referensi (gunakan tag @gambar1, @gambar2, ... di prompt).\n` +
+      `🌀 ${HAPPYWAN_ALRIZ.label} · ${ratio} · 43 detik · 480p · Rp${d.price().toLocaleString('id-ID')}\n\n` +
+      `Opsional: kirim maksimal ${MAX_IMAGES} gambar JPG/PNG (maks. 10 MB) untuk referensi (tag @gambar1).\n` +
       'Atau langsung kirim prompt teks / file .txt UTF-8 untuk mode teks saja.\n' +
       '/menu untuk batal.',
     );
@@ -247,8 +247,8 @@ export function createHappyWan45Bot(d: {
           },
         });
         return ctx.reply(
-          `✅ ${nextImages.length}/${MAX_IMAGES} gambar diterima. Kirim gambar lain atau kirim prompt teks / file .txt untuk mulai.\n` +
-          `${HAPPYWAN_EDAN_45.label} · ${current.aspectRatio} · 45 detik · 480p asli · Rp${d.price().toLocaleString('id-ID')}.`,
+          `✅ ${nextImages.length}/${MAX_IMAGES} gambar diterima. Sekarang kirim prompt teks atau file .txt untuk mulai.\n` +
+          `${HAPPYWAN_ALRIZ.label} · ${current.aspectRatio} · 43 detik · 480p · Rp${d.price().toLocaleString('id-ID')}.`,
         );
       } catch (error: any) {
         const current = active(userId, draft.id, 'happywan_45s_wait_image');
@@ -312,7 +312,7 @@ export function createHappyWan45Bot(d: {
     }
 
     if (typeof ctx.message.text !== 'string') {
-      return ctx.reply(`Kirim 1–${MAX_IMAGES} gambar JPG/PNG (opsional), lalu kirim prompt teks atau file .txt.`);
+      return ctx.reply(`Kirim maksimal ${MAX_IMAGES} gambar JPG/PNG (opsional), lalu kirim prompt teks atau file .txt.`);
     }
     if ((draft.pendingImages?.length ?? 0) > 0) {
       return ctx.reply('Gambar masih diperiksa. Tunggu sampai semua gambar diterima.');

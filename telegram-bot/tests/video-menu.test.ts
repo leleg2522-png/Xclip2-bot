@@ -15,7 +15,7 @@ import { filterModelRows, modelControlKeyForCallback } from '../src/model-availa
 import { SEEDANCE12 } from '../src/seedance12';
 import { SML_P4 } from '../src/sml-seedance25';
 import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
-import { HAPPYWAN_EDAN_45 } from '../src/happywan-edan-45';
+import { HAPPYWAN_ALRIZ } from '../src/happywan-edan-45';
 import { NEWTAKE_MODELS } from '../src/newtake-video';
 import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 
@@ -36,7 +36,7 @@ const context = vm.createContext({
   SEEDANCE12,
   SML_P4,
   SEEDANCE25_EDAN_480,
-  HAPPYWAN_EDAN_45,
+  HAPPYWAN_ALRIZ,
   MAGE_HAPPYWAN_45: NEWTAKE_MODELS.happywan,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
@@ -149,7 +149,7 @@ assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjuts
   assert.equal(modelControlKeyForCallback('mode_happywan_45s'), 'video_happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForStart('mode_happywan_45s')", context), 'happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForContinuation('happywan_45s_ratio_9_16')", context), 'happywan_45s');
-  assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_happywan_45s').text, /HappyWAN 45s.*45 detik.*480p.*Rp15\.000/);
+  assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_happywan_45s').text, /HappyWAN.*43 detik.*480p.*Rp15\.000/);
   assert.equal(videoFamilyForCallback('mode_mage_happywan_45s'), 'wan');
   assert.equal(modelControlKeyForCallback('mode_mage_happywan_45s'), 'video_mage_happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForStart('mode_mage_happywan_45s')", context), 'mage_happywan_45s');

@@ -13,7 +13,7 @@ import { isRetiredVideoCallback, retiredVideoModelsGuard } from '../src/retired-
 import { MODEL_CONTROL_ITEMS } from '../src/model-availability';
 import { seedance25P2WeekendPromoPrice, seedance25P2WeekendPromoText } from '../src/seedance25-weekend-promo';
 import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
-import { HAPPYWAN_EDAN_45 } from '../src/happywan-edan-45';
+import { HAPPYWAN_ALRIZ } from '../src/happywan-edan-45';
 import { NEWTAKE_MODELS } from '../src/newtake-video';
 import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 
@@ -25,7 +25,7 @@ const disabledPrices = new Set<string>();
 const prices = vm.createContext({
   SEEDANCE12,
   SEEDANCE25_EDAN_480,
-  HAPPYWAN_EDAN_45,
+  HAPPYWAN_ALRIZ,
   MAGE_HAPPYWAN_45: NEWTAKE_MODELS.happywan,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
@@ -53,7 +53,7 @@ assert.match(tariff, /Seedance 2\.5 P3 Hemat \(maks\. 10 gambar, 30 detik, hasil
 assert.match(tariff, /Seedance 2\.5 Teks \/ hingga 10 foto \(30s, 1080p\)/);
 assert.doesNotMatch(tariff, /Wan v2|Wan 3\.0 \(30 detik · 480p\)|Seedance 2\.0 \(15 detik · 480p\)|HappyHorse/i);
 assert.match(tariff, /Wan 3\.0 T2V \(30 detik · 1080p\)/);
-assert.match(tariff, /HappyWAN 45s \(teks \/ maks\. 10 gambar, 45 detik, 480p asli\)/);
+assert.match(tariff, /HappyWAN \(teks \/ maks\. 1 gambar, 43 detik, 480p\)/);
 assert.match(tariff, /HappyWAN 45s P2 \(teks \/ maks\. 10 gambar, 45 detik, 480p asli\)/);
 assert.match(tariff, /Seedance 2 Uncensored/);
 assert.match(tariff, /MiniMax H3 \(15 detik · hingga 1K\)/);
