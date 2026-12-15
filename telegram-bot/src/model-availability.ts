@@ -40,6 +40,8 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_kling4_t2v', label: 'Kling 4 Text-to-Video', group: 'Video', callbacks: ['mode_pi2v_kling_v4_t2v'] },
   { key: 'video_kling4_pro', label: 'Kling 4 Pro Image-to-Video', group: 'Video', callbacks: ['mode_pi2v_kling_v4_regular'] },
   { key: 'video_kling4_frames', label: 'Kling 4 Pro Start-End Frame', group: 'Video', callbacks: ['mode_pi2v_kling_v4_frames'] },
+  { key: 'video_kling45_i2v', label: 'Kling 4.5 Preview Image-to-Video', group: 'Video', callbacks: ['mode_pi2v_kling_v45_i2v'] },
+  { key: 'video_kling45_t2v', label: 'Kling 4.5 Preview Text-to-Video', group: 'Video', callbacks: ['mode_pi2v_kling_v45_t2v'] },
   { key: 'video_kling_omni', label: 'Kling Omni', group: 'Video', callbacks: ['mode_pi2v_kling_omni'] },
   { key: 'video_china_minimax', label: 'ChinaAPI MiniMax H3', group: 'Video', callbacks: ['mode_china_minimax_h3'] },
   { key: 'video_wan', label: 'Wan 3.0', group: 'Video', callbacks: ['mode_pi2v_wan_v3'] },

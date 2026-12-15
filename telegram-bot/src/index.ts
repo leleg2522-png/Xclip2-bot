@@ -419,6 +419,7 @@ const MODEL_PRICES = {
   picsart_kling4: 15000, // Kling 4 Pro/start-end 30s; non-Pro Flash offers only 10/15s
   picsart_kling4_10: 5000,
   picsart_kling4_15: 7000,
+  picsart_kling45: 5000, // Kling 4.5 Preview, 25s, 480p draft
   picsart_seedance_2_mini: 3500, // Seedance 2.0 Mini, native 480p
   picsart_seedance_2_mini_edit: 3500, // Seedance 2.0 Mini Video Edit, native 480p
   picsart_seedance_2_fast_edit: 4000, // Seedance 2.0 Fast Video Edit, native 480p
@@ -451,6 +452,7 @@ function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration?: Kling4
     if (selected === 30) return MODEL_PRICES.picsart_kling4;
     throw new Error('PICSART_KLING4_INVALID_DURATION');
   }
+  if (model === 'kling_v45_i2v' || model === 'kling_v45_t2v') return MODEL_PRICES.picsart_kling45;
   if (model === 'ltx_pro') return MODEL_PRICES.picsart_ltx_pro;
   if (model === 'ltx_fast') return MODEL_PRICES.picsart_ltx_fast;
   if (model === 'creatify_boreal') return MODEL_PRICES.picsart_creatify_boreal;
@@ -3152,6 +3154,8 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`✍️ Kling 4 720p · Text to Video · 10/15 detik · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4_t2v', 10))}`, 'mode_pi2v_kling_v4_t2v')],
     [Markup.button.callback(`🎬 Kling 4 Pro 720p · Image to Video · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4_regular', 10))}`, 'mode_pi2v_kling_v4_regular')],
     [Markup.button.callback(`🎞️ Kling 4 Pro 720p · Start–End Frame · mulai ${formatRupiah(getPicsartI2vPrice('kling_v4_frames', 10))}`, 'mode_pi2v_kling_v4_frames')],
+    [Markup.button.callback(`🎬 Kling 4.5 Preview · Gambar awal · 25 detik · 480p draft · ${formatRupiah(MODEL_PRICES.picsart_kling45)}`, 'mode_pi2v_kling_v45_i2v')],
+    [Markup.button.callback(`✍️ Kling 4.5 Preview · Teks saja · 25 detik · 480p draft · ${formatRupiah(MODEL_PRICES.picsart_kling45)}`, 'mode_pi2v_kling_v45_t2v')],
     [Markup.button.callback('🌐 Kling Omni • 12 detik • 720p', 'mode_pi2v_kling_omni')],
     ...Object.entries(CHINA_VIDEO_MODELS).filter(([key]) => !isRetiredVideoCallback(`mode_china_${key}`)).map(([key, config]) => [
       Markup.button.callback(`${config.label} • ${config.duration} detik • ${config.resolution} • ${formatRupiah(config.price)}`, `mode_china_${key}`),
@@ -3815,6 +3819,8 @@ function hargaText(
     line('video_kling4_t2v', `Kling 4 720p · Text to Video (10/15 detik) — ${picsart.kling4DurationsForModel('kling_v4_t2v').map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_t2v', duration))}`).join(' / ')}`),
     line('video_kling4_pro', `Kling 4 Pro 720p · Image to Video — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_regular', duration))}`).join(' / ')}`),
     line('video_kling4_frames', `Kling 4 Pro 720p · Start–End Frame — ${KLING4_DURATIONS.map(duration => `${duration} detik ${formatRupiah(getPicsartI2vPrice('kling_v4_frames', duration))}`).join(' / ')}`),
+    line('video_kling45_i2v', `Kling 4.5 Preview · gambar awal · 25 detik · 480p draft — ${formatRupiah(MODEL_PRICES.picsart_kling45)}`),
+    line('video_kling45_t2v', `Kling 4.5 Preview · teks saja · 25 detik · 480p draft — ${formatRupiah(MODEL_PRICES.picsart_kling45)}`),
     line('video_kling_omni', `Kling Omni (12 detik · 720p) — ${formatRupiah(MODEL_PRICES.picsart_kling_omni)}`),
     line('video_wan', `Wan 3.0 T2V (30 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_wan_v3)}`),
     line('video_happywan_45s', `${HAPPYWAN_EDAN_45.label} (teks / maks. 10 gambar, 45 detik, 480p asli) — ${formatRupiah(MODEL_PRICES.happywan_45s)}`),
@@ -6949,6 +6955,8 @@ bot.on('callback_query', async (ctx) => {
       'kling_v4_regular',
       'kling_v4_frames',
       'kling_v4_omni',
+      'kling_v45_i2v',
+      'kling_v45_t2v',
       'wan_v3',
       'happywan',
       'pixverse_v6',
@@ -6964,7 +6972,7 @@ bot.on('callback_query', async (ctx) => {
     const cfg = picsart.PICSART_I2V_MODELS[model];
     const displayLabel = session.picsartI2vDisplayLabel ?? cfg.label;
     setSession(userId, {
-      mode: model === 'kling_v4_t2v' || model === 'wan_v3' ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image',
+      mode: model === 'kling_v4_t2v' || model === 'kling_v45_t2v' || model === 'wan_v3' ? 'picsart_i2v_wait_prompt' : 'picsart_i2v_wait_image',
       picsartI2vRatio: model === 'happywan'
         ? (happyWanAspectRatio === '9:16' || happyWanAspectRatio === '16:9' ? happyWanAspectRatio : undefined)
         : ratio,
@@ -6984,7 +6992,7 @@ bot.on('callback_query', async (ctx) => {
         ? '*Langkah 1:* Kirim *gambar awal (start frame)*, lalu *gambar akhir (end frame)*. Keduanya wajib. Kirim satu per satu, bukan album.'
         : model === 'kling_v4_regular'
         ? '*Langkah 1:* Kirim *satu gambar awal (start frame)* untuk dianimasikan.'
-        : model === 'kling_v4_t2v'
+        : model === 'kling_v4_t2v' || model === 'kling_v45_t2v'
         ? '*Langkah terakhir:* Kirim *prompt teks* (deskripsi adegan). Tidak perlu foto.'
         : model === 'kling_v4' || model === 'kling_v4_omni'
         ? '*Langkah 1:* Kirim hingga *8 gambar referensi* dan/atau *1 video MP4*. Batas video bot: *19MB*. Lalu tekan *Lanjut ke Prompt*. Video dapat menjadi referensi gerakan atau bahan edit.'
@@ -7096,6 +7104,8 @@ bot.on('callback_query', async (ctx) => {
       || model === 'kling_v4_regular'
       || model === 'kling_v4_frames'
       || model === 'kling_v4_omni'
+      || model === 'kling_v45_i2v'
+      || model === 'kling_v45_t2v'
       || model === 'wan_v3'
       || model === 'happywan'
       || model === 'pixverse_v6'
@@ -8967,10 +8977,11 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
   const videoFileId = referenceModel ? activeDraft.picsartI2vVideoFileId : undefined;
   const referType = referenceModel ? activeDraft.picsartI2vVideoMode ?? 'feature' : undefined;
   if (!activeDraft.dbUserId || !model || !isPicsartI2vModelKey(model)
-    || (model !== 'kling_v4_t2v' && model !== 'wan_v3' && model !== 'happywan'
+    || (model !== 'kling_v4_t2v' && model !== 'kling_v45_t2v' && model !== 'wan_v3' && model !== 'happywan'
       && imageUrls.length === 0 && imageFileIds.length === 0 && !videoFileId)
     || (model === 'happywan' && imageUrls.length > picsart.HAPPYWAN_MAX_IMAGES)
-    || (model === 'kling_v4_t2v' && imageUrls.length > 0)
+    || ((model === 'kling_v4_t2v' || model === 'kling_v45_t2v') && imageUrls.length > 0)
+    || (model === 'kling_v45_i2v' && imageUrls.length !== 1)
     || (model === 'kling_v4_regular' && imageUrls.length !== 1)
     || (model === 'kling_v4_frames' && imageUrls.length !== 2)) {
     setSession(userId, { mode: 'idle' });
@@ -8986,11 +8997,12 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
   const happyWanAspectRatio = activeDraft.picsartI2vHappyWanAspectRatio;
   const duration = activeDraft.picsartI2vDuration;
   const kling4 = ['kling_v4', 'kling_v4_t2v', 'kling_v4_omni', 'kling_v4_regular', 'kling_v4_frames'].includes(model);
+  const kling45 = model === 'kling_v45_i2v' || model === 'kling_v45_t2v';
   if (kling4 && model !== 'kling_v4_omni' && !picsart.kling4DurationsForModel(model).includes(duration as Kling4Duration)) {
     setSession(userId, { mode: 'idle' });
     return ctx.reply('⚠️ Durasi video belum dipilih. Mulai lagi dari /menu.');
   }
-  if ((kling4 || ['wan_v3', 'ltx_pro', 'ltx_fast', 'creatify_boreal'].includes(model)) && !ratio) {
+  if ((kling4 || kling45 || ['wan_v3', 'ltx_pro', 'ltx_fast', 'creatify_boreal'].includes(model)) && !ratio) {
     setSession(userId, { mode: 'idle' });
     return ctx.reply('⚠️ Rasio video belum dipilih. Mulai lagi dari /menu.');
   }
@@ -9023,7 +9035,7 @@ async function submitPicsartI2vPrompt(ctx: any, rawPrompt: string, expectedDraft
     picsartI2vDuration: undefined, picsartI2vDisplayLabel: undefined, picsartI2vPriceKey: undefined,
   });
   const statusMsg = await ctx.reply(
-    `⏳ Memproses ${publicLabel}${model === 'wan_v3' ? ' (30 detik · 1080p)' : ''}...\nHasil dikirim otomatis (${kling4 ? 'biasanya 5–30 menit' : 'biasanya 3–10 menit'}).`,
+    `⏳ Memproses ${publicLabel}${model === 'wan_v3' ? ' (30 detik · 1080p)' : ''}...\nHasil dikirim otomatis (${kling4 || kling45 ? 'biasanya 5–30' : 'biasanya 3–10'} menit).`,
     { parse_mode: 'Markdown' }
   );
   if (model === 'wan_v3') {
@@ -9407,6 +9419,8 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string, file
       || model === 'pixverse_v6'
       || model === 'kling_v4'
       || model === 'kling_v4_omni'
+      || model === 'kling_v45_i2v'
+      || model === 'kling_v45_t2v'
     ) && session.picsartI2vRatio
       ? `${session.picsartI2vRatio} · ${cfg.settingsLabel}`
       : cfg.settingsLabel;
@@ -12870,7 +12884,8 @@ async function runPicsartI2v(
   const cfg = picsart.PICSART_I2V_MODELS[opts.model];
   const label = customerSafeModelLabel(opts.displayLabel ?? cfg.label, cfg.label);
   const seedance1080 = isSeedance2I2vModel(opts.model);
-  const kling4Native = opts.model === 'kling_v4' || opts.model === 'kling_v4_t2v' || opts.model === 'kling_v4_omni' || opts.model === 'kling_v4_regular' || opts.model === 'kling_v4_frames';
+  const kling4Native = opts.model === 'kling_v4' || opts.model === 'kling_v4_t2v' || opts.model === 'kling_v4_omni' || opts.model === 'kling_v4_regular' || opts.model === 'kling_v4_frames'
+    || opts.model === 'kling_v45_i2v' || opts.model === 'kling_v45_t2v';
   const nativeSettings = kling4Native
     ? cfg.settingsLabel.replace(/(?:10\/15|30) detik/, `${opts.duration ?? picsart.kling4DefaultDuration(opts.model)} detik`)
     : cfg.settingsLabel;

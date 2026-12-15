@@ -164,7 +164,8 @@ const expected = [
   'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan', 'mode_happywan_45s', 'mode_mage_happywan_45s',
   'mode_pi2v_creatify_boreal', 'mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast', 'mode_pi2v_pixverse_v6',
   'mode_pi2v_kling_v3_turbo', 'mode_pi2v_kling_v26_pro', 'mode_pi2v_kling_v3',
-  'mode_pi2v_kling_v4', 'mode_pi2v_kling_v4_t2v', 'mode_pi2v_kling_v4_regular',
+   'mode_pi2v_kling_v4', 'mode_pi2v_kling_v4_t2v', 'mode_pi2v_kling_v4_regular',
+   'mode_pi2v_kling_v45_i2v', 'mode_pi2v_kling_v45_t2v',
   'mode_pi2v_kling_v4_frames', 'mode_pi2v_kling_omni',
   'mode_china_minimax_h3',
   'mode_pi2v_wan_v3', 'mode_flora_minimax_h3_480',
@@ -210,7 +211,7 @@ for (const family of VIDEO_FAMILIES) {
   assert.equal(vm.runInContext(`isGenerationEntryCallback(${JSON.stringify(callback)})`, context), false);
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
-assert.deepEqual(counts, { kling: 11, seedance: 17, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
+assert.deepEqual(counts, { kling: 13, seedance: 17, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
   gemini: 3, ltx: 3, grok: 1, pixverse: 1, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);

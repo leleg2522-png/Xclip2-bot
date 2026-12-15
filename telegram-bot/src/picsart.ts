@@ -29,6 +29,10 @@ export { kling4DurationsForModel, kling4DefaultDuration } from './picsart-kling4
 import { validateKling4ReferenceVideo } from './kling4-reference-video';
 import { buildKling4RegularParams } from './picsart-kling4-regular';
 import { buildKling4OmniParams } from './picsart-kling4-omni';
+import {
+  buildKling45ModelV1OptionsRequest, buildKling45ModelV1SubmitRequest, buildKling45Params,
+  type Kling45Params,
+} from './picsart-kling45';
 import { HAR_MODELS, buildHarModelParams, harWorkflow, harResultUrl, type HarModelKey, type HarAspectRatio } from './picsart-har-models';
 import FormData from 'form-data';
 import { HttpsProxyAgent } from 'https-proxy-agent';
@@ -2497,6 +2501,8 @@ export type PicsartI2vModelKey =
   | 'kling_v4_omni'
   | 'kling_v4_regular'
   | 'kling_v4_frames'
+  | 'kling_v45_i2v'
+  | 'kling_v45_t2v'
   | 'kling_omni'
   | 'wan_v2'
   | 'wan_v3'
@@ -2693,6 +2699,20 @@ export const PICSART_I2V_MODELS: Record<PicsartI2vModelKey, PicsartI2vModelConfi
     pool: null,
     pollAttempts: 360,
   },
+  kling_v45_i2v: {
+    label: 'Kling 4.5 Preview',
+    settingsLabel: '25 detik · 480p draft',
+    workflowPath: 'v1/models',
+    pool: null,
+    pollAttempts: 360,
+  },
+  kling_v45_t2v: {
+    label: 'Kling 4.5 Preview',
+    settingsLabel: '25 detik · 480p draft',
+    workflowPath: 'v1/models',
+    pool: null,
+    pollAttempts: 360,
+  },
   wan_v2: {
     label: 'Wan v2 Image-to-Video',
     settingsLabel: '15 detik · 720p · prompt extend',
@@ -2728,6 +2748,19 @@ export function picsartI2vAccountPolicy(
   _duration?: Kling4Duration,
 ): { pool: PicsartPool | null } {
   return { pool: null };
+}
+
+function isKling45Model(model: PicsartI2vModelKey): boolean {
+  return model === 'kling_v45_i2v' || model === 'kling_v45_t2v';
+}
+
+function isKling4Model(model: PicsartI2vModelKey): boolean {
+  return model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_omni'
+    || model === 'kling_v4_regular' || model === 'kling_v4_frames';
+}
+
+function isKling4Or45Model(model: PicsartI2vModelKey): boolean {
+  return isKling4Model(model) || isKling45Model(model);
 }
 
 export function buildHappyWanModelV1OptionsRequest(params: Record<string, unknown>): Record<string, unknown> {
@@ -2804,6 +2837,14 @@ export function buildPicsartI2vParams(
         videoUrl: options?.videoUrl, referType: options?.referType,
         duration: options?.duration,
         outputName: options?.outputName,
+      });
+    case 'kling_v45_i2v':
+    case 'kling_v45_t2v':
+      return buildKling45Params({
+        mode: model === 'kling_v45_i2v' ? 'i2v' : 't2v',
+        prompt,
+        ratio: options?.ratio ?? '9:16',
+        imageUrl: imageUrl || undefined,
       });
     case 'happywan':
       return {
@@ -3242,8 +3283,9 @@ async function submitPicsartI2v(
 ): Promise<string> {
   const cfg = PICSART_I2V_MODELS[model];
   const access = await getAccessToken(credId);
-  const isKling4 = model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_omni' || model === 'kling_v4_regular' || model === 'kling_v4_frames';
-  const usesGateway = model === 'ltx_pro' || model === 'ltx_fast' || model === 'creatify_boreal' || model === 'pixverse_v6' || model === 'wan_v3' || model === 'happywan' || model === 'kling_omni' || isKling4;
+  const isKling4Or45 = isKling4Or45Model(model);
+  const isKling45 = isKling45Model(model);
+  const usesGateway = model === 'ltx_pro' || model === 'ltx_fast' || model === 'creatify_boreal' || model === 'pixverse_v6' || model === 'wan_v3' || model === 'happywan' || model === 'kling_omni' || isKling4Or45;
   const outputNamePrefix = model === 'ltx_fast'
     ? 'ltx-2-5-fast-ai-playground'
     : model === 'ltx_pro'
@@ -3258,6 +3300,8 @@ async function submitPicsartI2v(
     ? 'kling-4-omni-ai-playground'
     : model === 'kling_v4' || model === 'kling_v4_t2v'
     ? `kling-4-${model === 'kling_v4' ? 'i2v' : 't2v'}-ai-playground`
+    : isKling45
+    ? `kling-4-5-preview-${model === 'kling_v45_i2v' ? 'i2v' : 't2v'}-ai-playground`
     : model === 'kling_omni'
       ? 'storyboard-creation-kling-v3-omni-ai-playground'
       : 'pixverse-v6-image-ai-playground';
@@ -3275,6 +3319,8 @@ async function submitPicsartI2v(
   );
   const requestBody = model === 'happywan'
     ? buildHappyWanModelV1SubmitRequest(modelParams, outputName)
+    : isKling45
+    ? buildKling45ModelV1SubmitRequest(modelParams as Kling45Params, outputName)
     : { params: modelParams };
   const r = await http.post(
     `${workflowBase}/submit`,
@@ -3293,12 +3339,15 @@ async function submitPicsartI2v(
       validateStatus: () => true,
     }
   ).catch(error => {
-    if (isKling4) throw new Error('PICSART_KLING4_SUBMIT_AMBIGUOUS');
+    if (isKling4Or45) {
+      throw new Error(isKling45 ? 'PICSART_KLING45_SUBMIT_AMBIGUOUS' : 'PICSART_KLING4_SUBMIT_AMBIGUOUS');
+    }
     throw error;
   });
   const id = r.data?.response?.id;
-  if (isKling4 && (!ok2xx(r.status) || typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(id))) {
-    throw new Error(!ok2xx(r.status) ? `PICSART_KLING4_SUBMIT_HTTP_${r.status}` : 'PICSART_KLING4_SUBMIT_NO_JOB_ID');
+  if (isKling4Or45 && (!ok2xx(r.status) || typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(id))) {
+    const prefix = isKling45 ? 'PICSART_KLING45' : 'PICSART_KLING4';
+    throw new Error(!ok2xx(r.status) ? `${prefix}_SUBMIT_HTTP_${r.status}` : `${prefix}_SUBMIT_NO_JOB_ID`);
   }
   if (!ok2xx(r.status) || !id) {
     throw new Error(`PICSART_SUBMIT_FAILED status ${r.status}: ${JSON.stringify(r.data).slice(0, 300)}`);
@@ -3325,6 +3374,31 @@ export async function quoteKling4Regular(
   if (!ok2xx(result.status) || typeof required !== 'number' || !Number.isFinite(required) || required <= 0) {
     throw Error('PICSART_KLING4_REGULAR_QUOTE_UNAVAILABLE');
   }
+  return required;
+}
+
+async function quoteKling45Credits(credId: number, params: Kling45Params): Promise<number> {
+  const access = await getAccessToken(credId);
+  const quote = await http.post(
+    `${API_BASE}/gw-v2/workflows/v1/models/options`,
+    buildKling45ModelV1OptionsRequest(params),
+    {
+      headers: commonHeaders({
+        'content-type': 'application/json',
+        authorization: `Bearer ${access}`,
+        'x-app-authorization': X_APP_AUTHORIZATION,
+        'x-sub-package-id': 'subscription_pro_monthly',
+      }),
+      validateStatus: () => true,
+    },
+  );
+  const required = quote.data?.response?.credits;
+  if (!ok2xx(quote.status) || typeof required !== 'number' || !Number.isFinite(required) || required <= 0) {
+    throw Error('PICSART_KLING45_QUOTE_UNAVAILABLE');
+  }
+  const { credits } = await getCredits(credId);
+  if (!Number.isFinite(credits)) throw Error('PICSART_CREDITS_UNKNOWN');
+  if (credits < required) throw Error(ERR_INSUFFICIENT_CREDITS);
   return required;
 }
 
@@ -3494,7 +3568,7 @@ async function pollPicsartI2vResult(
   for (let i = 0; i < cfg.pollAttempts; i++) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
     opts?.onTick?.(Date.now() - start);
-    const usesGateway = model === 'ltx_pro' || model === 'ltx_fast' || model === 'creatify_boreal' || model === 'pixverse_v6' || model === 'wan_v3' || model === 'happywan' || model === 'kling_omni' || model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_omni' || model === 'kling_v4_regular' || model === 'kling_v4_frames';
+    const usesGateway = model === 'ltx_pro' || model === 'ltx_fast' || model === 'creatify_boreal' || model === 'pixverse_v6' || model === 'wan_v3' || model === 'happywan' || model === 'kling_omni' || isKling4Or45Model(model);
     const workflowBase = usesGateway
       ? `${API_BASE}/gw-v2/workflows/${cfg.pollWorkflowPath ?? cfg.workflowPath}`
       : `${API_BASE}/workflows/${cfg.pollWorkflowPath ?? cfg.workflowPath}`;
@@ -3789,8 +3863,10 @@ export async function generatePicsartI2v(input: {
   }
   const accountPolicy = picsartI2vAccountPolicy(input.model, input.duration);
   return runWithAccount(input.userId, accountPolicy.pool, async (credId) => {
-    const isKling4 = input.model === 'kling_v4' || input.model === 'kling_v4_t2v' || input.model === 'kling_v4_omni' || regularKling4;
-    const textOnly = input.model === 'kling_v4_t2v';
+    const isKling4 = isKling4Model(input.model);
+    const isKling45 = isKling45Model(input.model);
+    const isKling4Or45 = isKling4 || isKling45;
+    const textOnly = input.model === 'kling_v4_t2v' || input.model === 'kling_v45_t2v';
     const inputImages = input.images?.length
       ? input.images
       : input.imageBuffer
@@ -3798,6 +3874,9 @@ export async function generatePicsartI2v(input: {
         : [];
     if (regularKling4 && inputImages.length !== (input.model === 'kling_v4_frames' ? 2 : 1)) {
       throw Error('PICSART_KLING4_INVALID_FRAME_COUNT');
+    }
+    if (input.model === 'kling_v45_i2v' && inputImages.length !== 1) {
+      throw Error('PICSART_KLING45_IMAGE_REQUIRED');
     }
     if (referenceKling4 && inputImages.length > KLING4_MAX_REFERENCE_IMAGES) throw Error('PICSART_KLING4_TOO_MANY_IMAGES');
     const maxImages = input.model === 'happywan' ? HAPPYWAN_MAX_IMAGES : PICSART_I2V_MAX_IMAGES;
@@ -3837,7 +3916,7 @@ export async function generatePicsartI2v(input: {
           ? 'pixverse-reference.jpg'
           : (image.name || `reference-${index + 1}.jpg`),
         input.model === 'pixverse_v6' ? 'image/jpeg' : (image.mime || 'image/jpeg'),
-        { gateway: input.model === 'ltx_pro' || input.model === 'ltx_fast' || input.model === 'creatify_boreal' || input.model === 'happywan' || isKling4 }
+        { gateway: input.model === 'ltx_pro' || input.model === 'ltx_fast' || input.model === 'creatify_boreal' || input.model === 'happywan' || isKling4Or45 }
       );
       imageUrls.push(imageUrl);
       console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=upload-complete image=${index + 1}/${imagesToUpload.length}`);
@@ -3875,6 +3954,11 @@ export async function generatePicsartI2v(input: {
         imageUrls,
       }));
     }
+    if (isKling45) {
+      await quoteKling45Credits(credId, buildPicsartI2vParams(
+        input.model, input.prompt, imageUrls[0] ?? '', { ratio: input.ratio ?? '9:16' },
+      ) as Kling45Params);
+    }
     console.log(`[picsart:i2v] model=${input.model} cred=${credId} stage=submit images=${imageUrls.length} ratio=${input.model === 'happywan' ? input.happyWanAspectRatio ?? input.ratio ?? 'adaptive' : input.ratio ?? '9:16'}`);
     input.onStatus?.('submit');
     const id = await submitPicsartI2v(
@@ -3911,7 +3995,10 @@ export async function generatePicsartI2v(input: {
       }
       // Never let generic account failover interpret a post-acceptance error as
       // permission to submit a second paid Kling 4 job.
-      if (isKling4) throw new Error(`PICSART_KLING4_POST_SUBMIT_FAILED job=${id}`, { cause: e });
+      if (isKling4Or45) {
+        const prefix = isKling45 ? 'PICSART_KLING45' : 'PICSART_KLING4';
+        throw new Error(`${prefix}_POST_SUBMIT_FAILED job=${id}`, { cause: e });
+      }
       throw e;
     }
   });
