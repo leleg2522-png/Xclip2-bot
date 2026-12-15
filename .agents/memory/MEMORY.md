@@ -50,6 +50,7 @@
 - [Microdrama complete-story planning](microdrama-complete-story.md) — establish a closed story arc first; one-minute dracin uses a fast hook, reversals, and a closed payoff.
 - [Rekalume image HAR](rekalume-image-har.md) — Banana Pro edit completed at real 1K/4K; sanitized capture lacks auth, so it cannot independently replay generation.
 - [SnapGen MUSE](snapgen-muse.md) — image and video Rp500 each; verify api.snapgen.ai-specific contracts, not similarly named docs.
+- [SnapGen Nano Banana 3](snapgen-banana3.md) — user chose replacing Mage with SnapGen at Rp500/image; the official UAPI supports 8K.
 - [Video menu organization](video-menu-organization.md) — user prefers grouping by model family, not by use case; menu cleanup must preserve existing models and pricing.
 - [Workspace dependency recovery](workspace-dependency-recovery.md) — when a workspace package fetch is blocked, offline filtered installs may restore only the needed artifact dependency closure.
 - [External PostgreSQL client isolation](external-postgres-client.md) — isolate external connection parameters from inherited Replit PG settings to avoid checking the wrong database.
