@@ -142,6 +142,28 @@ async function checkSuccessfulContract() {
   assert.equal(h.calls.gets[0], 'https://picsart.test/gw-v2/workflows/v1/models/accepted-task/result');
 }
 
+async function checkAspectRatioSelection() {
+  const portrait = harness();
+  await portrait.generate('Portrait scene', { aspectRatio: '9:16' });
+  assert.equal(portrait.calls.posts[0].body.params.params.aspectRatio, '9:16');
+  assert.equal(portrait.calls.posts[1].body.params.params.aspectRatio, '9:16');
+  const metadata = JSON.parse(portrait.calls.posts[1].body.params.options.drive.attributes.aiSDKPayload);
+  assert.equal(metadata.aspectRatio, '9:16');
+
+  const edit = harness();
+  await edit.generate('Edit the source clip', {
+    aspectRatio: '9:16',
+    images: [{ buffer: Buffer.from('image'), name: 'image.jpg', mime: 'image/jpeg' }],
+    videos: [{ buffer: Buffer.from('source'), name: 'source.mp4', mime: 'video/mp4', duration: 10 }],
+  });
+  assert.equal(edit.calls.posts[0].body.params.params.aspectRatio, 'adaptive',
+    'Edit mode continues to follow the source video ratio');
+
+  const invalid = harness();
+  await assert.rejects(() => invalid.generate('Invalid ratio', { aspectRatio: '1:1' }), /INVALID_ASPECT_RATIO/);
+  assert.equal(invalid.calls.posts.length, 0, 'Invalid ratios fail before any provider request');
+}
+
 async function checkNoSubmitWhenUnaffordable() {
   const h = harness({ balance: 89 });
   await assert.rejects(() => h.generate(), /PICSART_INSUFFICIENT_CREDITS/);
@@ -377,6 +399,7 @@ async function checkBotBillingDeliveryAndRefund() {
     formatRupiah: (amount: number) => `Rp${amount}`,
     picsart: {
       SEEDANCE25_FLASH_DURATION_SECONDS: 15,
+      SEEDANCE25_FLASH_RATIO: '16:9',
       describePicsartPostSubmitCause: () => '',
       generateSeedance25Flash: async (input: any) => {
         providerCalls++;
@@ -620,9 +643,42 @@ async function checkFlashContinuationDraftGuard() {
   const continueKind = context.generationDraftKindForContinuation('seedance25_flash_refs_done');
   assert.equal(startKind, 'seedance25_flash');
   assert.equal(continueKind, startKind, 'Flash continue button must match its active draft kind');
+  assert.equal(context.generationDraftKindForContinuation('seedance25_flash_ratio_916'), startKind);
 
   assert.equal(context.generationDraftKindForStart('mode_oneover_seedance25'), 'oneover');
   assert.equal(context.generationDraftKindForContinuation('seedance25_inputs_done'), 'oneover');
+}
+
+async function checkFlashRatioCallback() {
+  const callback = fragment(
+    botSource,
+    "  if (data.startsWith('seedance25_flash_ratio_')) {",
+    "  if (data === 'seedance25_flash_refs_done') {",
+  );
+  let session: any = {
+    mode: 'seedance25_flash_wait_media',
+    seedance25FlashProvider: 'picsart',
+    seedance25FlashDraftId: 'draft',
+    seedance25FlashRatio: '16:9',
+  };
+  const edits: any[] = [];
+  const context = vm.createContext({
+    getSession: () => session,
+    setSession: (_id: number, patch: any) => { session = { ...session, ...patch }; },
+    SEEDANCE25_RATIOS: ['16:9', '9:16'],
+    seedance25FlashIntroText: (ratio: string) => `Rasio dipilih: ${ratio}`,
+    seedance25FlashInputKeyboard: (ratio: string) => ({ reply_markup: { selected: ratio } }),
+  });
+  vm.runInContext(compile(`async function chooseRatio(ctx, data) { const userId = 7; ${callback} }`), context);
+  const ctx = {
+    answerCbQuery: async (text: string) => text,
+    editMessageText: async (text: string, options: any) => { edits.push({ text, options }); },
+    reply: async () => {},
+  };
+  await context.chooseRatio(ctx, 'seedance25_flash_ratio_916');
+  assert.equal(session.seedance25FlashRatio, '9:16');
+  assert.equal(edits[0].text, 'Rasio dipilih: 9:16');
+  assert.deepEqual(edits[0].options.reply_markup, { selected: '9:16' });
 }
 
 async function checkEditRejectedBeforePromptAndCharge() {
@@ -714,6 +770,7 @@ async function checkGenjutsuIdentityPayload() {
 async function main() {
   await checkGenjutsuIdentityPayload();
   await checkSuccessfulContract();
+  await checkAspectRatioSelection();
   await checkNoSubmitWhenUnaffordable();
   await checkDocumentedReferenceSubtasks();
   await checkEditQuoteOnly();
@@ -726,6 +783,7 @@ async function main() {
   await checkBotBillingDeliveryAndRefund();
   await checkFlashMediaIntake();
   await checkFlashContinuationDraftGuard();
+  await checkFlashRatioCallback();
   await checkEditRejectedBeforePromptAndCharge();
   const flashMenuRow = botSource.split('\n').find(line => line.includes("'mode_seedance25_flash')"));
   assert.match(flashMenuRow!, /1080p/);
@@ -734,7 +792,10 @@ async function main() {
     "  if (data === 'seedance25_flash_refs_done') {");
    assert.match(entry, /p3I2v \?/);
    assert.match(entry, /seedance25_p3_i2v/);
-  assert.match(entry, /Output text-to-video: \*15 detik\* • \*1080p\* • \*16:9\*/);
+   assert.match(entry, /seedance25FlashIntroText\(picsart\.SEEDANCE25_FLASH_RATIO\)/);
+   assert.match(botSource, /function seedance25FlashInputKeyboard[\s\S]*?seedance25_flash_ratio_/);
+   assert.match(botSource, /aspectRatio: activeDraft\.seedance25FlashRatio \?\? picsart\.SEEDANCE25_FLASH_RATIO/);
+   assert.match(botSource, /Output text-to-video: \*15 detik\* • \*1080p\* • rasio \*\\?\$\{ratio\}\\?\*/);
   const flashPriceRow = botSource.split('\n').find(line => line.includes('Flash Teks / Referensi'));
   assert.match(flashPriceRow!, /1080p/);
   assert.doesNotMatch(flashPriceRow!, /upscal|renderful|480p|native/i);
