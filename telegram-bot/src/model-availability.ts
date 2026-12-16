@@ -46,7 +46,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_china_minimax', label: 'ChinaAPI MiniMax H3', group: 'Video', callbacks: ['mode_china_minimax_h3'] },
   { key: 'video_wan', label: 'Wan 3.0', group: 'Video', callbacks: ['mode_pi2v_wan_v3'] },
   { key: 'video_happywan', label: 'HappyWAN', group: 'Video', callbacks: ['mode_pi2v_happywan'] },
-  { key: 'video_happywan_45s', label: 'HappyWAN 45s', group: 'Video', callbacks: ['mode_happywan_45s'] },
+  { key: 'video_happywan_45s', label: 'HappyWAN 43s', group: 'Video', callbacks: ['mode_happywan_45s'] },
   { key: 'video_mage_happywan_45s', label: 'HappyWAN 45s P2 · Newtake', group: 'Video', callbacks: ['mode_mage_happywan_45s'] },
   { key: 'video_minimax_uncensored', label: 'MiniMax H3 Uncensored', group: 'Video', callbacks: ['mode_flora_minimax_h3_480'] },
   { key: 'video_wan_uncensored', label: 'Wan 3.0 Uncensored', group: 'Video', callbacks: ['mode_flora_wan_v3_480'] },
