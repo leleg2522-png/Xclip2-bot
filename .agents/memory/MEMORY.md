@@ -4,6 +4,7 @@
 - [Wan Uncensored provider](wan-uncensored-venice.md) — user chose Venice instead of Flora for Uncensored only; preserve photo input and keep regular Wan separate.
 - [Video delivery](picsart-i2v-1080-delivery.md) — selected Wan/MiniMax routes and Seedance 2 I2V variants use automatic finishing; Seedance 2/Mini/Fast advertise 1080p.
 - [Picsart PixVerse v6](picsart-pixverse-v6.md) — v6 requests direct 720p/15s without export; ratio is determined by the cropped source frame.
+- [Picsart PixVerse V7 Fusion](picsart-pixverse-v7-fusion.md) — API Platform requires its own bearer key; 480p/25s supported, provider pricing unpublished.
 - [Browser Use Cloud v2 proxy](browser-use-cloud-proxy.md) — "unusual activity" login block = proxy-region mismatch; set sessionSettings.proxyCountryCode to account's country (default proxy is US)
 - [Telegram bot self-hosted result links](telegram-bot-media-links.md) — big results bypass Telegram's ~50MB cap via /dl/:token on own Railway domain; storage is ephemeral tmpdir so links die on redeploy
 - [Picsart invite automation approach](picsart-invite-automation-approach.md) — cloud Browser Use proxies get "unusual activity" blocked; winning path is local-run on user's Windows PC via Surfshark + stealth Chrome

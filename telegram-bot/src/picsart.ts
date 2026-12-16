@@ -33,6 +33,11 @@ import {
   buildKling45ModelV1OptionsRequest, buildKling45ModelV1SubmitRequest, buildKling45Params,
   type Kling45Params,
 } from './picsart-kling45';
+import {
+  buildPixverseV7FusionRequest,
+  executePixverseV7Fusion,
+  PIXVERSE_V7_FUSION,
+} from './picsart-v7-fusion';
 import { HAR_MODELS, buildHarModelParams, harWorkflow, harResultUrl, type HarModelKey, type HarAspectRatio } from './picsart-har-models';
 import FormData from 'form-data';
 import { HttpsProxyAgent } from 'https-proxy-agent';
@@ -2507,12 +2512,14 @@ export type PicsartI2vModelKey =
   | 'wan_v2'
   | 'wan_v3'
   | 'happywan'
-  | 'pixverse_v6';
+  | 'pixverse_v6'
+  | 'pixverse_v7_fusion';
 
 export type WanV3AspectRatio = '9:16' | '16:9';
 export const HAPPYWAN_ASPECT_RATIOS = ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'] as const;
 export type HappyWanAspectRatio = typeof HAPPYWAN_ASPECT_RATIOS[number];
 export const PICSART_I2V_MAX_IMAGES = 5;
+export const PIXVERSE_V7_FUSION_MAX_IMAGES = PIXVERSE_V7_FUSION.maxImages;
 export const HAPPYWAN_DURATION_SECONDS = 25;
 export const HAPPYWAN_RESOLUTION = '480P';
 export const HAPPYWAN_MAX_PROMPT_CHARS = 20_000;
@@ -2741,7 +2748,18 @@ export const PICSART_I2V_MODELS: Record<PicsartI2vModelKey, PicsartI2vModelConfi
     pool: null,
     pollAttempts: 240,
   },
+  pixverse_v7_fusion: {
+    label: 'PixVerse V7 Fusion',
+    settingsLabel: '25 detik · 480p native · hingga 30 foto',
+    workflowPath: 'v1/models',
+    pool: null,
+    pollAttempts: 360,
+  },
 };
+
+export function isPixverseV7FusionReady(): boolean {
+  return Boolean(process.env.PICSART_API_KEY?.trim());
+}
 
 export function picsartI2vAccountPolicy(
   _model: PicsartI2vModelKey,
@@ -3165,6 +3183,12 @@ export function buildPicsartI2vParams(
           },
         },
       };
+    case 'pixverse_v7_fusion':
+      return buildPixverseV7FusionRequest(
+        prompt,
+        options?.imageUrls ?? (imageUrl ? [imageUrl] : []),
+        options?.ratio ?? 'auto',
+      );
   }
 }
 
@@ -3846,6 +3870,44 @@ export async function generatePicsartI2v(input: {
 }): Promise<{ url: string; credits?: number }> {
   // The public Wan route uses the separate OneOver REST adapter; fail closed here.
   if (input.model === 'wan_v3') throw Error('WAN_V3_ROUTE_REPLACED_BY_NEWTAKE');
+  if (input.model === 'pixverse_v7_fusion') {
+    const apiKey = process.env.PICSART_API_KEY?.trim();
+    if (!apiKey) throw Error('PICSART_API_PLATFORM_KEY_MISSING');
+    if (input.video || input.audios?.length) throw Error('PICSART_PIXVERSE_V7_FUSION_IMAGE_INPUT_ONLY');
+    const images = input.images?.length
+      ? input.images
+      : input.imageBuffer
+        ? [{ buffer: input.imageBuffer, name: input.imageName, mime: input.imageMime }]
+        : [];
+    if (images.length < 1 || images.length > PIXVERSE_V7_FUSION_MAX_IMAGES) {
+      throw Error('PICSART_PIXVERSE_V7_FUSION_INVALID_IMAGES');
+    }
+    const prompt = input.prompt.trim();
+    if (!prompt || prompt.length > 5000) throw Error('PICSART_PIXVERSE_V7_FUSION_INVALID_PROMPT');
+    const credId = await acquireAccount(input.userId, null, [], false, true);
+    if (credId == null) throw Error('PICSART_NO_CREDENTIAL');
+    const imageUrls: string[] = [];
+    for (const [index, image] of images.entries()) {
+      input.onStatus?.('upload');
+      imageUrls.push(await uploadFile(
+        credId,
+        image.buffer,
+        image.name || `pixverse-v7-fusion-reference-${index + 1}.jpg`,
+        image.mime || 'image/jpeg',
+      ));
+    }
+    console.log(`[picsart:i2v] model=pixverse_v7_fusion cred=${credId} stage=submit images=${imageUrls.length}`);
+    input.onStatus?.('submit');
+    return executePixverseV7Fusion({
+      apiKey,
+      prompt,
+      imageUrls,
+      aspectRatio: input.ratio ?? 'auto',
+      http,
+      onSubmitted: () => input.onStatus?.('poll'),
+      onPoll: input.onPoll,
+    });
+  }
   const cfg = PICSART_I2V_MODELS[input.model];
   if (input.audios?.length && !['seedance_2', 'seedance_2_fast', 'seedance_2_mini'].includes(input.model)) {
     throw Error('SEEDANCE2_AUDIO_UNSUPPORTED_MODEL');

@@ -409,6 +409,7 @@ const MODEL_PRICES = {
   audio: 3000,         // Semua model audio generation/transcription
   bytedance_upscale: 500, // ByteDance Upscaler 1K (Renderful AI)
   picsart_i2v: 3000,   // New I2V models captured from AI Playground HAR
+  picsart_pixverse_v7_fusion: 3500, // PixVerse V7 Fusion, fixed 25s/480p package.
   picsart_happywan: 5000, // HappyWAN 25s, 480p; supports T2V or up to 10 image references.
   happywan_45s: 3500, // Alriz HappyWAN, 43s/480p; supports T2V or one I2V image.
   mage_happywan_45s: 12000, // HappyWAN 45s P2 (Newtake), native 480p; supports T2V or up to 10 image references.
@@ -444,6 +445,7 @@ async function userModelPrice(dbUserId: number, model: string, normal: number): 
 
 function getPicsartI2vPrice(model: picsart.PicsartI2vModelKey, duration?: Kling4Duration): number {
   if (model === 'kling_v4_omni') throw new Error('MODEL_REMOVED');
+  if (model === 'pixverse_v7_fusion') return MODEL_PRICES.picsart_pixverse_v7_fusion;
   if (model === 'kling_v4' || model === 'kling_v4_t2v' || model === 'kling_v4_regular' || model === 'kling_v4_frames') {
     const selected = duration ?? picsart.kling4DefaultDuration(model);
     if (!picsart.kling4DurationsForModel(model).includes(selected)) throw new Error('PICSART_KLING4_INVALID_DURATION');
@@ -3147,6 +3149,9 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('🎬 LTX 2.5 PRO • 10 detik • 1080p', 'mode_pi2v_ltx_pro')],
     [Markup.button.callback('⚡ LTX 2.5 Fast • 20 detik • 1080p', 'mode_pi2v_ltx_fast')],
     [Markup.button.callback('🎨 PixVerse v6 • 15 detik • 720p', 'mode_pi2v_pixverse_v6')],
+    ...(picsart.isPixverseV7FusionReady()
+      ? [[Markup.button.callback(`🎨 PixVerse V7 Fusion · 25 detik · 480p · ${formatRupiah(MODEL_PRICES.picsart_pixverse_v7_fusion)}`, 'mode_pi2v_pixverse_v7_fusion')]]
+      : []),
     [Markup.button.callback('⚡ Kling v3 Turbo', 'mode_pi2v_kling_v3_turbo')],
     [Markup.button.callback('🎭 Kling v2.6 Pro', 'mode_pi2v_kling_v26_pro')],
     [Markup.button.callback(`🎞️ ${KLING_V3_PRO.label}`, 'mode_pi2v_kling_v3')],
@@ -3250,6 +3255,7 @@ function picsartI2vPublicSettings(model: picsart.PicsartI2vModelKey, settings: s
 
 function supportsMultiplePicsartI2vImages(model?: picsart.PicsartI2vModelKey): boolean {
   return model === 'kling_v3'
+    || model === 'pixverse_v7_fusion'
     || model === 'happywan'
     || model === 'seedance_2_mini'
     || model === 'seedance_2_fast'
@@ -3259,7 +3265,8 @@ function supportsMultiplePicsartI2vImages(model?: picsart.PicsartI2vModelKey): b
 }
 
 function maxPicsartI2vImages(model?: picsart.PicsartI2vModelKey): number {
-  return model === 'happywan' ? picsart.HAPPYWAN_MAX_IMAGES
+  return model === 'pixverse_v7_fusion' ? picsart.PIXVERSE_V7_FUSION_MAX_IMAGES
+    : model === 'happywan' ? picsart.HAPPYWAN_MAX_IMAGES
     : model === 'kling_v4' || model === 'kling_v4_omni' ? 8
     : model === 'kling_v3' ? KLING_V3_PRO.maxImages : picsart.PICSART_I2V_MAX_IMAGES;
 }
@@ -3826,6 +3833,9 @@ function hargaText(
     line('video_happywan_45s', `${HAPPYWAN_ALRIZ.label} (teks / maks. 1 gambar, 43 detik, 480p) — ${formatRupiah(MODEL_PRICES.happywan_45s)}`),
     line('video_mage_happywan_45s', `${newtakeModel('happywan').label} (teks / maks. 10 gambar, 45 detik, 480p asli) — ${formatRupiah(MODEL_PRICES.mage_happywan_45s)}`),
     line('video_pixverse', `PixVerse v6 (15 detik · 720p) — ${formatRupiah(promoPrice('pixverse_v6', MODEL_PRICES.picsart_i2v))}`),
+    picsart.isPixverseV7FusionReady()
+      ? line('video_pixverse_v7_fusion', `PixVerse V7 Fusion (25 detik · 480p) — ${formatRupiah(MODEL_PRICES.picsart_pixverse_v7_fusion)}`)
+      : '',
     line('video_kling21', `Kling 2.1 Pro (10 detik) — ${formatRupiah(promoPrice('kling_v21_pro', MODEL_PRICES.kling_21_pro))}`),
     line('video_kling21_p2', `Kling 2.1 P2 (10 detik) — ${formatRupiah(MODEL_PRICES.kling_21_p2)}`),
     line('video_gemini11', `Gemini Omni Flash 1.1 (10 detik · 1080p) — ${formatRupiah(MODEL_PRICES.gemini_omni_11_flora)}`),
@@ -6963,6 +6973,7 @@ bot.on('callback_query', async (ctx) => {
       'wan_v3',
       'happywan',
       'pixverse_v6',
+      'pixverse_v7_fusion',
     ];
     const happyWanAspectRatio = session.picsartI2vModel === 'happywan'
       ? happyWanRatioMap[data] ?? ratio
@@ -7112,7 +7123,11 @@ bot.on('callback_query', async (ctx) => {
       || model === 'wan_v3'
       || model === 'happywan'
       || model === 'pixverse_v6'
+      || model === 'pixverse_v7_fusion'
     ) {
+      if (model === 'pixverse_v7_fusion' && !picsart.isPixverseV7FusionReady()) {
+        return ctx.answerCbQuery('PixVerse V7 Fusion belum aktif. API key Picsart belum dikonfigurasi.', { show_alert: true });
+      }
       if (model === 'wan_v3') {
         try {
           if (!newtakeVideoReady || !newtakeVideoStore || !newtakeVideoWorker
@@ -9420,6 +9435,7 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string, file
       || model === 'wan_v3'
       || model === 'happywan'
       || model === 'pixverse_v6'
+      || model === 'pixverse_v7_fusion'
       || model === 'kling_v4'
       || model === 'kling_v4_omni'
       || model === 'kling_v45_i2v'
@@ -12882,7 +12898,7 @@ async function runPicsartI2v(
     : cfg.settingsLabel;
   const settingsLabel = opts.model === 'happywan' && opts.happyWanAspectRatio
     ? `${opts.happyWanAspectRatio === 'adaptive' ? 'rasio otomatis' : opts.happyWanAspectRatio} · ${nativeSettings}`
-    : (seedance1080 || opts.model === 'ltx_pro' || opts.model === 'ltx_fast' || opts.model === 'creatify_boreal' || opts.model === 'pixverse_v6' || kling4Native) && opts.ratio
+    : (seedance1080 || opts.model === 'ltx_pro' || opts.model === 'ltx_fast' || opts.model === 'creatify_boreal' || opts.model === 'pixverse_v6' || opts.model === 'pixverse_v7_fusion' || kling4Native) && opts.ratio
       ? `${opts.ratio} · ${nativeSettings}`
       : nativeSettings;
   const PRICE = await userModelPrice(dbUserId, opts.model,

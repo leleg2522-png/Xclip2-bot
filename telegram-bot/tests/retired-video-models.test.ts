@@ -29,7 +29,7 @@ const prices = vm.createContext({
   MAGE_HAPPYWAN_45: NEWTAKE_MODELS.happywan,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
-  picsart: { kling4DurationsForModel },
+  picsart: { kling4DurationsForModel, isPixverseV7FusionReady: () => false },
   CHINA_VIDEO_MODELS, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, GENJUTSU_PRICES,
   modelAvailability: {
     isEnabled: (key: string) => MODEL_CONTROL_ITEMS.some(item => item.key === key) && !disabledPrices.has(key),

@@ -15,6 +15,7 @@ import {
   VEO_31_LITE_MODEL,
   VEO_31_LITE_RESOLUTION,
   PICSART_I2V_MAX_IMAGES,
+  PIXVERSE_V7_FUSION_MAX_IMAGES,
   PICSART_I2V_MODELS,
   HAPPYWAN_DURATION_SECONDS,
   HAPPYWAN_RESOLUTION,
@@ -287,6 +288,7 @@ const expectedModels = [
   'wan_v3',
   'happywan',
   'pixverse_v6',
+  'pixverse_v7_fusion',
 ] as const;
 
 assert.deepEqual(Object.keys(PICSART_I2V_MODELS).sort(), [...expectedModels].sort());
@@ -297,6 +299,7 @@ assert.equal(PICSART_I2V_MODELS.kling_v26_pro.strictPool, true);
 assert.equal(PICSART_I2V_MODELS.kling_v21_pro.pool, 'p500');
 assert.equal(PICSART_I2V_MODELS.kling_v21_pro.strictPool, true);
 assert.equal(PICSART_I2V_MAX_IMAGES, 5);
+assert.equal(PIXVERSE_V7_FUSION_MAX_IMAGES, 30);
 assert.equal(PICSART_I2V_MODELS.ltx_pro.workflowPath, 'lightricks/ltx-2.5/image-to-video/pro');
 assert.equal(PICSART_I2V_MODELS.ltx_pro.pollWorkflowPath, 'lightricks/ltx-2.5/text-to-video/pro');
 assert.equal(PICSART_I2V_MODELS.ltx_pro.pool, null);
@@ -855,6 +858,22 @@ assert.deepEqual(JSON.parse(pixverseDrive.attributes.aiSDKPayload), {
   outputMegapixels: 1.032192,
 });
 assert.equal(shouldExportPicsartI2v('pixverse_v6'), false);
+assert.deepEqual(buildPicsartI2vParams('pixverse_v7_fusion', prompt, imageUrl, {
+  imageUrls: [imageUrl],
+  ratio: '9:16',
+}), {
+  params: {
+    model: 'pixverse-v7-fusion',
+    params: {
+      prompt,
+      quality: '480p',
+      duration: 25,
+      aspectRatio: '9:16',
+      generateAudio: false,
+      imageUrls: [imageUrl],
+    },
+  },
+});
 const portraitExport = getPicsartI2vExportSize('9:16');
 const landscapeExport = getPicsartI2vExportSize('16:9');
 assert.deepEqual(getPicsartExportSize('9:16', '4K'), { width: 2160, height: 3840 });

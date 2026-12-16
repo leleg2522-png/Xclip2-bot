@@ -33,6 +33,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_ltx_pro', label: 'LTX 2.5 Pro', group: 'Video', callbacks: ['mode_pi2v_ltx_pro'] },
   { key: 'video_ltx_fast', label: 'LTX 2.5 Fast', group: 'Video', callbacks: ['mode_pi2v_ltx_fast'] },
   { key: 'video_pixverse', label: 'PixVerse v6', group: 'Video', callbacks: ['mode_pi2v_pixverse_v6'] },
+  { key: 'video_pixverse_v7_fusion', label: 'PixVerse V7 Fusion', group: 'Video', callbacks: ['mode_pi2v_pixverse_v7_fusion'] },
   { key: 'video_kling_turbo', label: 'Kling v3 Turbo', group: 'Video', callbacks: ['mode_pi2v_kling_v3_turbo'] },
   { key: 'video_kling26', label: 'Kling v2.6 Pro', group: 'Video', callbacks: ['mode_pi2v_kling_v26_pro'] },
   { key: 'video_kling_v3', label: 'Kling v3 Pro', group: 'Video', callbacks: ['mode_pi2v_kling_v3'] },
