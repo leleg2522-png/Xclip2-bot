@@ -119,7 +119,7 @@ async function botWizardTests() {
       }
     },
     available: () => available,
-    price: () => 15_000,
+    price: () => 3_500,
     cooldownMs: () => 0,
     formatCooldown: () => '1 menit',
     download: async (id) => {
@@ -140,7 +140,7 @@ async function botWizardTests() {
   // Flow 1: Text-only (0 images) + 9:16
   await bot.callback(ctx(), 'mode_happywan_45s');
   assert.equal(state.mode, 'happywan_45s_wait_ratio');
-  assert.match(replies.at(-1)!, /43 detik · 480p[\s\S]*Rp15\.000/);
+  assert.match(replies.at(-1)!, /43 detik · 480p[\s\S]*Rp3\.500/);
   assert.doesNotMatch(replies.at(-1)!, /edanbot/i, 'Customer-facing copy stays model-led');
 
   await bot.callback(ctx(), 'happywan_45s_ratio_9_16');
@@ -194,7 +194,7 @@ async function runnerTests() {
     const context = vm.createContext({
       Buffer,
       HAPPYWAN_ALRIZ,
-      MODEL_PRICES: { happywan_45s: 15_000 },
+      MODEL_PRICES: { happywan_45s: 3_500 },
       beginCharge: async (_id: number, price: number) => { calls.charges.push(price); return { ok: true }; },
       chargeFailMsg: () => 'not enough saldo',
       bot: { telegram: { editMessageText: async () => {}, deleteMessage: async () => {}, sendMessage: async () => {} } },
@@ -220,7 +220,7 @@ async function runnerTests() {
       sendResult: async (...args: any[]) => {
         calls.deliveries.push(args);
         assert.equal(args[1], 'https://cdn.alrizmotion.my.id/output.mp4');
-        assert.match(args[2], /43 detik · 480p · Rp15\.000/);
+        assert.match(args[2], /43 detik · 480p · Rp3\.500/);
         assert.doesNotMatch(args[2], /alriz|edanbot/i);
         return failure !== 'delivery';
       },
@@ -242,9 +242,9 @@ async function runnerTests() {
       prompt: 'buat dia terbang keren', aspectRatio: '9:16', imageFileIds: ['img-1'],
     });
 
-    assert.deepEqual(calls.charges, [15_000]);
+    assert.deepEqual(calls.charges, [3_500]);
     assert.equal(calls.upscales, 0, 'HappyWAN 45s delivers native 480p with no Renderful upscale');
-    assert.deepEqual(calls.refunds, failure ? [15_000] : []);
+    assert.deepEqual(calls.refunds, failure ? [3_500] : []);
     assert.equal(calls.successes, failure ? 0 : 1);
     assert.equal(calls.usage, failure ? 0 : 1);
     assert.equal(calls.releases, 1);
@@ -256,7 +256,7 @@ async function main() {
   await providerContractTests();
   await botWizardTests();
   await runnerTests();
-  console.log('Alriz HappyWAN: T2V/I2V, one-image limit, .txt prompt, 6 ratios, native 480p delivery, no replay, Rp15.000 charge/refund, and menu controls passed.');
+  console.log('Alriz HappyWAN: T2V/I2V, one-image limit, .txt prompt, 6 ratios, native 480p delivery, no replay, Rp3.500 charge/refund, and menu controls passed.');
 }
 
 main().catch(error => {

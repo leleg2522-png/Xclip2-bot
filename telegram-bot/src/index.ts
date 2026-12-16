@@ -411,7 +411,7 @@ const MODEL_PRICES = {
   picsart_i2v: 3000,   // New I2V models captured from AI Playground HAR
   picsart_pixverse_v7_fusion: 3500, // PixVerse V7 Fusion, fixed 25s/480p package.
   picsart_happywan: 5000, // HappyWAN 25s, 480p; supports T2V or up to 10 image references.
-  happywan_45s: 15000, // Alriz HappyWAN, 43s/480p; supports T2V or one I2V image.
+  happywan_45s: 3500, // Alriz HappyWAN, 43s/480p; supports T2V or one I2V image.
   mage_happywan_45s: 12000, // HappyWAN 45s P2 (Newtake), native 480p; supports T2V or up to 10 image references.
   picsart_creatify_boreal: 2500, // Creatify Boreal 20s, native 1080p
   picsart_ltx_pro: 2500, // LTX 2.5 Pro 10s, native 1080p
