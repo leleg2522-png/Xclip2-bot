@@ -119,6 +119,15 @@ async function main() {
     ['10003', '10001', '10002', '10004', '10005', '10006', '10007', '10008', '10009', '10010']);
   assert.equal(auto.config.agents.length, 10);
   assert.equal(auto.config.ispAgentCount, 10);
+  const rotating = startup({ ...secrets, DECODO_PROXY_PORT: '10000' });
+  assert.equal(rotating.config.agents.length, 1, 'Port 10000 defaults to a single rotating gateway');
+  assert.equal(rotating.config.ispAgentCount, 1);
+  assert.equal(rotating.agents[0].proxy.port, '10000');
+  assert.equal(rotating.agents[0].proxy.hostname, 'isp.decodo.com');
+  assert.doesNotMatch(rotating.logs.join(' '), /fixture|password/);
+  const rotatingExplicit = startup({ ...secrets, DECODO_PROXY_PORTS: '10000,10000' });
+  assert.deepEqual(Array.from(rotatingExplicit.agents, agent => agent.proxy.port), ['10000']);
+  assert.throws(() => startup({ ...secrets, DECODO_PROXY_PORTS: '10000,10001' }), /DECODO_PROXY_PORTS_INVALID/);
   const dcSecrets = { DECODO_TEST_USERNAME: 'dc-fixture:user', DECODO_TEST_PASSWORD: 'dc-fixture@password' };
   const withDc = startup({ ...secrets, ...dcSecrets });
   assert.equal(withDc.config.agents.length, 20);
@@ -144,7 +153,7 @@ async function main() {
   assert.equal(startup({ ...dcSecrets, PICSART_PROXY_MODE: 'direct' }).agents.length, 0);
   const custom = startup({ ...secrets, DECODO_PROXY_PORTS: '10008,10005,10008' });
   assert.deepEqual(Array.from(custom.agents, agent => agent.proxy.port), ['10008', '10005']);
-  for (const ports of ['', '10000', '63001', 'bad', Array.from({ length: 11 }, (_, i) => 10001 + i).join(',')]) {
+  for (const ports of ['', '10000,10001', '63001', 'bad', Array.from({ length: 11 }, (_, i) => 10001 + i).join(',')]) {
     assert.throws(() => startup({ ...secrets, DECODO_PROXY_PORTS: ports }), /DECODO_PROXY_PORTS_INVALID/);
   }
   assert.doesNotMatch(auto.logs.join(' '), /fixture|password/);

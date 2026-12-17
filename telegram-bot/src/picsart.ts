@@ -82,16 +82,20 @@ function createDecodoProxyAgent(port: string): HttpsProxyAgent<string> {
   );
 }
 
-// Decodo static ISP ports address the purchased pool. Preserve the configured
-// primary and country/username; never use rotating port 10000 mid-workflow.
+// Static ISP ports address the purchased pool. Port 10000 is an opt-in rotating
+// gateway and must be the only ISP endpoint because its egress may change per connection.
 const decodoPrimaryPort = process.env.DECODO_PROXY_PORT || '10003';
-const decodoPorts = [...new Set((process.env.DECODO_PROXY_PORTS
-  ?? [decodoPrimaryPort, ...Array.from({ length: 10 }, (_, i) => String(10001 + i))]
-    .filter((port, index, all) => all.indexOf(port) === index).slice(0, 10).join(','))
+const defaultDecodoPorts = decodoPrimaryPort === '10000'
+  ? '10000'
+  : [decodoPrimaryPort, ...Array.from({ length: 10 }, (_, i) => String(10001 + i))]
+    .filter((port, index, all) => all.indexOf(port) === index).slice(0, 10).join(',');
+const decodoPorts = [...new Set((process.env.DECODO_PROXY_PORTS ?? defaultDecodoPorts)
   .split(/[\s,]+/).filter(Boolean))];
 if (PICSART_PROXY_MODE !== 'direct' && (!decodoPorts.length || decodoPorts.length > 10
-  || decodoPorts.some(port => !/^\d+$/.test(port) || Number(port) < 10001 || Number(port) > 63000))) {
-  throw new Error('DECODO_PROXY_PORTS_INVALID: isi 1–10 port ISP statis (10001–63000)');
+  || (decodoPorts.includes('10000') && decodoPorts.length !== 1)
+  || decodoPorts.some(port => !/^\d+$/.test(port)
+    || (port !== '10000' && (Number(port) < 10001 || Number(port) > 63000))))) {
+  throw new Error('DECODO_PROXY_PORTS_INVALID: port rotasi 10000 harus dipakai sendiri; port statis 10001–63000');
 }
 const decodoAgents = PICSART_PROXY_MODE !== 'direct'
   ? decodoPorts.map(createDecodoProxyAgent) : [];
