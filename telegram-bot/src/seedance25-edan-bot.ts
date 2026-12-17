@@ -24,7 +24,10 @@ type State = { mode: string; dbUserId?: number; seedance25P2?: P2Draft };
 type Dependencies = {
   available?(product: P2Product): boolean | Promise<boolean>;
   getSession(id: number): State;
-  setSession(id: number, patch: { mode: P2Mode | 'idle'; seedance25P2?: P2Draft }): void;
+  setSession(id: number, patch: {
+    mode: P2Mode | 'idle'; seedance25P2?: P2Draft;
+    generationDraft?: boolean; generationDraftKind?: 'seedance25_p2';
+  }): void;
   quote(dbUserId: number, product: P2Product, duration: 15 | 30): Promise<{ price: number; notice: string }>;
   cooldown(id: number): number;
   download(fileId: string, maxBytes: number): Promise<Buffer>;
@@ -48,12 +51,33 @@ export function createSeedance25P2Bot(deps: Dependencies) {
       const duration = flashSelection ? Number(flashSelection[1]) as 15 | 30 : 30;
       const label = product === 'flash' ? 'Seedance 2.5 Flash P2' : SEEDANCE25_P2.label;
       const delivery = product === 'flash' ? '1080p' : '1080p melalui upscale';
-      if (deps.available && !await deps.available(product)) {
+      const releaseDraft = () => deps.setSession(userId, {
+        mode: 'idle', seedance25P2: undefined,
+        generationDraft: false, generationDraftKind: undefined,
+      });
+      let available = true;
+      try {
+        if (deps.available) available = await deps.available(product);
+      } catch {
+        releaseDraft();
+        return ctx.reply(`${label} belum bisa diperiksa. Saldo tidak dipotong; coba lagi nanti.`);
+      }
+      if (!available) {
+        releaseDraft();
         return ctx.reply(`${label} belum siap. Coba lagi nanti atau pilih paket lain.`);
       }
       const dbUserId = deps.getSession(userId).dbUserId;
-      if (!dbUserId) return ctx.reply('Akun belum siap. Kirim /start lalu pilih model lagi.');
-      const quote = await deps.quote(dbUserId, product, duration);
+      if (!dbUserId) {
+        releaseDraft();
+        return ctx.reply('Akun belum siap. Kirim /start lalu pilih model lagi.');
+      }
+      let quote: { price: number; notice: string };
+      try {
+        quote = await deps.quote(dbUserId, product, duration);
+      } catch {
+        releaseDraft();
+        return ctx.reply(`${label} belum bisa disiapkan. Saldo tidak dipotong; coba lagi nanti.`);
+      }
       const id = randomUUID();
       deps.setSession(userId, {
         mode: 's25p2_wait_ratio',

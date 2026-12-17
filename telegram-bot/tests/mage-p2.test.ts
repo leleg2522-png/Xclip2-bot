@@ -81,7 +81,7 @@ async function provider() {
 }
 
 function harness() {
-  let state: any = { mode: 'idle', dbUserId: 7 };
+  let state: any = { mode: 'idle', dbUserId: 7, generationDraft: false };
   let bytes = Buffer.from('image'), available = true, download = async () => bytes;
   const replies: string[] = [], jobs: any[] = [], quotes: any[] = [];
   let sequence = 100;
@@ -156,7 +156,12 @@ async function wizard() {
   assert.equal(flash30.jobs[0].duration, 30);
   assert.deepEqual(flash30.quotes[0].slice(1), ['flash', 30]);
   const disabled = harness(); disabled.available(false);
-  await disabled.callback('mode_seedance25_p2'); assert.equal(disabled.state().mode, 'idle');
+  disabled.state().generationDraft = true;
+  disabled.state().generationDraftKind = 'seedance25_p2';
+  await disabled.callback('mode_seedance25_p2');
+  assert.equal(disabled.state().mode, 'idle');
+  assert.equal(disabled.state().generationDraft, false, 'Unavailable P2 must release the reserved generation draft');
+  assert.equal(disabled.state().generationDraftKind, undefined);
   const pending = harness(); await pending.start();
   let resolve!: (value: Buffer) => void;
   pending.download(() => new Promise(r => { resolve = r; }));
