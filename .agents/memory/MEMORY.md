@@ -9,7 +9,7 @@
 - [Telegram bot self-hosted result links](telegram-bot-media-links.md) — big results bypass Telegram's ~50MB cap via /dl/:token on own Railway domain; storage is ephemeral tmpdir so links die on redeploy
 - [Picsart invite automation approach](picsart-invite-automation-approach.md) — cloud Browser Use proxies get "unusual activity" blocked; winning path is local-run on user's Windows PC via Surfshark + stealth Chrome
 - [Invite-panel two-DB architecture](invite-panel-db-architecture.md) — panel state in local Replit PG; configurable Railway target DB string stored encrypted in app_settings (UI-set), masked in responses, never in .replit
-- [Telegram bot session resets](telegram-bot-session-resets.md) — in-memory logins wiped on every process crash/redeploy; keep bot.catch + process guards; never put unescaped free-text in parse_mode:Markdown
+- [Telegram bot sessions](telegram-bot-session-resets.md) — identity auto-hydrates from Telegram ID after restart, but unfinished input drafts are volatile and should release locks on every failure path
 - [Telegram rate limits](telegram-rate-limits.md) — retry explicit 429s, not ambiguous sends; avoid a second error reply and never replay generation.
 - [Botelex stream interruptions](botelex-stream-interruption.md) — an HTTP 200 may still end without complete text; retries are new quota-consuming calls, not safe replays.
 - [XclipAI saldo billing & KlikQRIS](xclip-saldo-billing.md) — pay-per-generate: charge only if delivered, any failure=full refund, no saldo→cash; QRIS credit must accept status<>'PAID' so late payments recover

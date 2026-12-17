@@ -3,27 +3,31 @@ name: Telegram bot session resets ("login mulu")
 description: Why in-memory Telegram logins kept wiping, and the guardrails that prevent it
 ---
 
-# In-memory sessions get wiped by process crashes
+# Login recovers automatically; input drafts are volatile
 
-The bot stores login/session state in an in-memory `Map` (no DB persistence). Any
-uncaught error in a command handler crashes the Node process; Railway then
-restarts it and **every** in-memory session is lost, so users are forced to
-`/login` again — perceived as "login mulu" (forced to log in repeatedly).
+The bot caches session data in an in-memory `Map`, but `requireLogin` reloads a
+user by Telegram ID from the database when that cache is empty. A restart
+therefore does **not** require users to log in again. Unsubmitted generation
+drafts and their locks are also in memory, so a restart clears those drafts.
 
-**Why:** the entrypoint called `bot.launch()` with no `bot.catch()` and no
-`process.on('unhandledRejection' | 'uncaughtException')`. A single failing reply
-took down the whole bot.
+**Why:** The user clarified on 2026-12-17 that the bot no longer requires login,
+and the current `requireLogin` implementation confirms automatic hydration from
+`users.telegram_id`. The screenshot-confirmed Seedance P2 failure also showed
+that an unavailable model can leave a draft lock set unless that failure branch
+explicitly releases it.
 
-**Trigger seen in the wild:** replying with `parse_mode: 'Markdown'` while
-interpolating free-text account labels (emails containing `_`) → Telegram 400
-"can't parse entities" → unhandled rejection → crash.
+**How to apply:** Distinguish recoverable account identity from volatile
+generation input. Prefer `/cancel` or `/menu` for a single user's draft; do not
+claim a restart requires `/login`. Before restarting, assess any in-memory
+operations separately from persisted jobs and their recovery workers.
 
-**How to apply:**
-- Keep the global guards (`bot.catch` + the two `process.on` handlers) in place.
-- Never interpolate user/free-text into a `parse_mode: 'Markdown'` reply without
-  escaping the legacy control chars `_ * [ ] ``` `` ``` (helper: `mdEscape`).
-- If forced logouts must survive legitimate redeploys too, the real fix is to
-  persist sessions in the DB keyed by Telegram user id (not yet implemented).
+Keep the global guards (`bot.catch` and process-level rejection/exception
+handlers) in place. Never interpolate user/free text into a Markdown reply
+without escaping Markdown control characters (helper: `mdEscape`).
+
+**Trigger seen in the wild:** A Markdown reply interpolated an account label
+containing `_`, causing Telegram 400 "can't parse entities"; unhandled handler
+errors can still crash the process if guards are removed.
 - Any list reply (pool, credits) must be chunked: Telegram caps a single message
   at 4096 chars and the pool is 150+ accounts. Use `replyLong()` (packs lines
   under a safe limit, sends multiple messages) instead of one `ctx.reply`.
