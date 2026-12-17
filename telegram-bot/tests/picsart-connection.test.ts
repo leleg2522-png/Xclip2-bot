@@ -4,7 +4,11 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { AxiosError, type AxiosAdapter } from 'axios';
-import { createPicsartConnection } from '../src/picsart-connection';
+import {
+  createPicsartConnection,
+  isPermanentPicsartCredentialRejection,
+  isPicsartCloudflareChallenge,
+} from '../src/picsart-connection';
 
 const source = fs.readFileSync(path.resolve(__dirname, '../src/picsart.ts'), 'utf8');
 const start = source.indexOf('const PICSART_PROXY_MODE =');
@@ -27,7 +31,7 @@ function startup(env: Record<string, string> = {}) {
   return { agents, config: configs[0], logs };
 }
 
-function harness(failure: '407' | 'reset' | 'timeout' | 'rejected407' | 'proxy503' | 'rejectedProxy503' | 'cf503' | '403' | '500' = '407') {
+function harness(failure: '407' | 'reset' | 'timeout' | 'rejected407' | 'proxy503' | 'rejectedProxy503' | 'cf503' | 'cf403' | 'rejectedCf403' | '403' | '500' = '407') {
   const agent = {}, reads: Array<{ route: string; url: string; data: any }> = [], logs: string[] = [];
   let clock = 0, probes = 0, recovered = false, directFails = false;
   const adapter: AxiosAdapter = async config => {
@@ -59,6 +63,19 @@ function harness(failure: '407' | 'reset' | 'timeout' | 'rejected407' | 'proxy50
           config,
         };
       }
+      if (failure === 'cf403' || failure === 'rejectedCf403') {
+        const response = {
+          status: 403,
+          statusText: 'Forbidden',
+          data: '<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>',
+          headers: { 'content-type': 'text/html', 'cf-ray': 'abc123-SIN' },
+          config,
+        };
+        if (failure === 'rejectedCf403') {
+          throw new AxiosError('Cloudflare challenge', 'ERR_BAD_REQUEST', config, undefined, response);
+        }
+        return response;
+      }
       const response = { status: failure === '403' ? 403 : failure === '500' ? 500 : 407,
         statusText: 'fixture', data: {}, headers: {}, config };
       if (failure === 'rejected407') throw new AxiosError('proxy rejected', 'ERR_BAD_REQUEST', config, undefined, response);
@@ -82,6 +99,16 @@ function harness(failure: '407' | 'reset' | 'timeout' | 'rejected407' | 'proxy50
 
 async function main() {
   const secrets = { DECODO_PROXY_USERNAME: 'fixture:user', DECODO_PROXY_PASSWORD: 'fixture@password' };
+  const challengeResponse = {
+    status: 403,
+    data: '<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>',
+    headers: { 'content-type': 'text/html', 'cf-ray': 'fixture-SIN' },
+  } as any;
+  assert.equal(isPicsartCloudflareChallenge(challengeResponse), true);
+  assert.equal(isPermanentPicsartCredentialRejection(challengeResponse), false);
+  assert.equal(isPermanentPicsartCredentialRejection({
+    status: 403, data: { code: 'invalid_refresh_token' }, headers: { 'content-type': 'application/json' },
+  } as any), true);
   const auto = startup(secrets);
   assert.equal(auto.config.mode, 'auto', 'ISP primary with automatic fallback is the default');
   assert.equal(auto.agents.length, 10);
@@ -151,6 +178,19 @@ async function main() {
     assert.deepEqual(h.reads.map(read => read.route), ['isp']);
     assert.equal(h.logs.length, 0);
   }
+  // Cloudflare challenge may move a free refresh to another route, but must not
+  // replay a paid submit. A subsequent poll continues on the chosen route.
+  const cfRefresh = harness('cf403');
+  assert.equal((await cfRefresh.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' })).status, 200);
+  assert.deepEqual(cfRefresh.reads.map(read => read.route), ['isp', 'direct']);
+  const rejectedCfRefresh = harness('rejectedCf403');
+  assert.equal((await rejectedCfRefresh.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' })).status, 200);
+  assert.deepEqual(rejectedCfRefresh.reads.map(read => read.route), ['isp', 'direct']);
+  const cfSubmit = harness('cf403');
+  assert.equal((await cfSubmit.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: {} })).status, 403);
+  assert.deepEqual(cfSubmit.reads.map(read => read.route), ['isp'], 'Cloudflare challenge cannot replay a paid submit');
+  await cfSubmit.client.get('https://api.picsart.com/workflows/model/accepted-job/result');
+  assert.equal(cfSubmit.reads.at(-1)!.route, 'direct', 'Continue polling the accepted job on the new route');
   // Proxy HAProxy 503 replays free /oauth2/refresh, but NEVER replays a paid /submit.
   const refresh503 = harness('proxy503');
   const refreshed = await refresh503.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' });

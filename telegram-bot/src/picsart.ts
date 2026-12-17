@@ -21,8 +21,12 @@ import { prepareGenjutsuVideo } from './genjutsu-video';
 //   4. download result.url
 // ─────────────────────────────────────────────────────────────────────────────
 
-import axios from 'axios';
-import { createPicsartConnection } from './picsart-connection';
+import axios, { type AxiosResponse } from 'axios';
+import {
+  createPicsartConnection,
+  isPermanentPicsartCredentialRejection,
+  isPicsartCloudflareChallenge,
+} from './picsart-connection';
 import { buildKling4Params, KLING4_MAX_REFERENCE_IMAGES, type Kling4Duration } from './picsart-kling4';
 import { kling4DurationsForModel, kling4DefaultDuration } from './picsart-kling4';
 export { kling4DurationsForModel, kling4DefaultDuration } from './picsart-kling4';
@@ -139,7 +143,8 @@ const ok2xx = (s: number) => s >= 200 && s < 300;
 function isTransientPicsartNetworkError(error: unknown): boolean {
   const e = error as any;
   const msg = String(e?.message ?? error ?? '');
-  return e?.code === 'ECONNABORTED'
+  return msg.includes('PICSART_REFRESH_CLOUDFLARE_CHALLENGE')
+    || e?.code === 'ECONNABORTED'
     || e?.code === 'ECONNRESET'
     || e?.code === 'ETIMEDOUT'
     || /socket hang up|before secure TLS connection|network socket disconnected|EPIPE|timeout/i.test(msg);
@@ -147,8 +152,8 @@ function isTransientPicsartNetworkError(error: unknown): boolean {
 
 // Poll diagnostics: melacak status HTTP terakhir selama polling supaya
 // PICSART_TIMEOUT membawa konteks (bukan cuma "timeout" tanpa penjelasan).
-// Juga fail-fast kalau polling terus-menerus kena 401/403 (akun/token mati)
-// daripada buang 15-30 menit lalu timeout tanpa alasan jelas.
+// Juga fail-fast kalau polling terus-menerus kena 401/403 (akun/token mati),
+// kecuali halaman challenge Cloudflare yang bukan bukti token akun invalid.
 class PollDiag {
   private lastStatus?: number;
   private lastBody?: string;
@@ -157,9 +162,13 @@ class PollDiag {
   private readonly start = Date.now();
 
   /** Catat hasil satu poll; return true kalau respons 2xx (boleh diproses). */
-  note(r: { status: number; data: unknown }): boolean {
+  note(r: Pick<AxiosResponse, 'status' | 'data' | 'headers'>): boolean {
     this.polls++;
     this.lastStatus = r.status;
+    if (isPicsartCloudflareChallenge(r)) {
+      this.lastBody = 'Cloudflare challenge page';
+      return false;
+    }
     try {
       this.lastBody = JSON.stringify(r.data ?? '').slice(0, 200);
     } catch {
@@ -670,8 +679,12 @@ async function doRefresh(credId: number, force = false): Promise<string> {
 
   const access = resp.data?.response?.access_token;
   if (!ok2xx(resp.status) || !access) {
+    if (isPicsartCloudflareChallenge(resp)) {
+      console.warn(`[picsart] Refresh blocked by Cloudflare for #${cred.id}; credential remains available`);
+      throw new Error(`PICSART_REFRESH_CLOUDFLARE_CHALLENGE status ${resp.status}`);
+    }
     const detail = `status ${resp.status}: ${JSON.stringify(resp.data).slice(0, 200)}`;
-    if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+    if (isPermanentPicsartCredentialRejection(resp)) {
       await q(
         `UPDATE picsart_credentials SET status = 'dead', dead_at = NOW(), updated_at = NOW() WHERE id = $1`,
         [cred.id]

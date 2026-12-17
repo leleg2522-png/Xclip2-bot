@@ -25,6 +25,38 @@ function isProxyUnavailable(response: AxiosResponse | undefined): boolean {
   return /no server is available to handle this request/i.test(body);
 }
 
+type PicsartResponseSummary = Pick<AxiosResponse, 'status' | 'data' | 'headers'>;
+
+function responseHeader(response: PicsartResponseSummary, name: string): string {
+  for (const [key, value] of Object.entries(response.headers ?? {})) {
+    if (key.toLowerCase() === name && value != null) return String(value);
+  }
+  return '';
+}
+
+export function isPicsartCloudflareChallenge(response: PicsartResponseSummary | undefined): boolean {
+  if (!response || response.status !== 403) return false;
+  const contentType = responseHeader(response, 'content-type').toLowerCase();
+  const server = responseHeader(response, 'server').toLowerCase();
+  const cfMitigated = responseHeader(response, 'cf-mitigated').toLowerCase();
+  const body = Buffer.isBuffer(response.data)
+    ? response.data.toString('utf8', 0, 4096)
+    : typeof response.data === 'string'
+      ? response.data.slice(0, 4096)
+      : '';
+  const isHtml = contentType.includes('text/html') || /^\s*<!doctype html|^\s*<html\b/i.test(body);
+  const hasChallengePage = /<title\b[^>]*>\s*just a moment(?:\.{1,3})?\s*<\/title>/i.test(body)
+    || /cf-chl-|__cf_chl|cdn-cgi\/challenge/i.test(body);
+  const hasCloudflareEvidence = Boolean(responseHeader(response, 'cf-ray'))
+    || server.includes('cloudflare')
+    || cfMitigated === 'challenge';
+  return cfMitigated === 'challenge' || (isHtml && hasCloudflareEvidence && hasChallengePage);
+}
+
+export function isPermanentPicsartCredentialRejection(response: PicsartResponseSummary): boolean {
+  return [400, 401, 403].includes(response.status) && !isPicsartCloudflareChallenge(response);
+}
+
 /** Switch transport only; never rerun generation orchestration or accepted jobs. */
 export function createPicsartConnection(options: {
   mode: PicsartConnectionMode;
@@ -191,18 +223,29 @@ export function createPicsartConnection(options: {
       if (isProxyUnavailable(response)) {
         return (await handleFailure(response.config as RouteConfig, false, true, 'PROXY_503')) ?? response;
       }
+      if (isPicsartCloudflareChallenge(response)) {
+        return (await handleFailure(
+          response.config as RouteConfig,
+          false,
+          true,
+          'CLOUDFLARE_CHALLENGE_403',
+        )) ?? response;
+      }
       return response;
     },
     async error => {
       const code = error?.code ?? error?.cause?.code;
       const proxy407 = error?.response?.status === 407;
       const proxy503 = isProxyUnavailable(error?.response);
-      const networkFailure = NETWORK_CODES.has(code) || proxy503;
+      const cloudflareChallenge = isPicsartCloudflareChallenge(error?.response);
+      const networkFailure = NETWORK_CODES.has(code) || proxy503 || cloudflareChallenge;
       const reason = proxy407
         ? 'PROXY_AUTH_407'
         : proxy503
           ? 'PROXY_503'
-          : NETWORK_CODES.has(code) ? code : 'NETWORK_FAILURE';
+          : cloudflareChallenge
+            ? 'CLOUDFLARE_CHALLENGE_403'
+            : NETWORK_CODES.has(code) ? code : 'NETWORK_FAILURE';
       const replay = await handleFailure(error?.config, proxy407, networkFailure, reason);
       return replay ?? Promise.reject(error);
     },

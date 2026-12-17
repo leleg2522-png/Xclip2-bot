@@ -88,3 +88,9 @@ ISP credentials with the new datacenter credentials.
 **Why:** Individual Decodo ISP ports can return HAProxy HTML 503 after ~20s instead of a socket error or 407, leaving the bot stuck on one dead port even while other ISP ports are healthy.
 
 **How to apply:** Only classify 503 as a proxy failure when `cf-ray` is absent and the HAProxy body matches; leave Cloudflare-backed 503s untouched as upstream errors, and keep `mayReplay` restricted to safe free requests (`/oauth2/refresh`, `/options`, `GET`).
+
+**Rule:** Treat a Picsart 403 HTML Cloudflare challenge as a transient request-path challenge, not proof that a refresh token is invalid. In automatic mode, try another route only for safe reads and free refreshes; preserve the credential, and never replay a paid submit.
+
+**Why:** Multiple different Picsart credentials received the same Cloudflare challenge within minutes, while the refresh handler had treated every 403 as a dead token.
+
+**How to apply:** Match Cloudflare's challenge markers specifically, keep ordinary JSON credential rejections on the existing dead-token path, and continue polling an accepted job without submitting it again.

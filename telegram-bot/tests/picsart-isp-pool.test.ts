@@ -12,6 +12,13 @@ function harness(size = 10, ispAgentCount = size) {
     const index = agents.indexOf(config.httpsAgent);
     reads.push({ index, url: config.url! });
     if (failing.has(index)) {
+      if (failure === 'cf403') {
+        return {
+          status: 403, statusText: 'Forbidden', config,
+          headers: { 'content-type': 'text/html', 'cf-ray': 'fixture-SIN' },
+          data: '<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>',
+        };
+      }
       if (failure === '407') {
         const response = { status: 407, statusText: '', config, headers: {}, data: {} };
         throw new AxiosError('fixture proxy rejection', 'ERR_BAD_REQUEST', config, undefined, response);
@@ -33,6 +40,7 @@ function harness(size = 10, ispAgentCount = size) {
     client, reads, probes, logs, failing, probeFailing,
     advance: () => { clock += 60_000; },
     rejection: () => { failure = '407'; },
+    cloudflareChallenge: () => { failure = 'cf403'; },
     holdProbes: (hold: () => Promise<void>) => { onProbe = hold; },
   };
 }
@@ -52,6 +60,12 @@ async function main() {
   assert.equal(h.reads.at(-1)!.index, 2);
   assert.equal(h.probes.filter(index => index === 0).length, 0);
   assert.ok(h.reads.slice(2).every(read => read.url.includes('accepted-job')));
+
+  // A Cloudflare challenge rotates the safe token refresh to another ISP IP.
+  const cloudflare = harness();
+  cloudflare.cloudflareChallenge();
+  assert.equal((await cloudflare.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' })).status, 200);
+  assert.deepEqual(cloudflare.reads.map(read => read.index), [0, 1]);
 
   // All ten checked before direct; later recover to any healthy ISP.
   const exhausted = harness();
@@ -81,6 +95,12 @@ async function main() {
   await paid.client.get('https://api.picsart.com/workflows/model/existing-job/result');
   assert.equal(paid.reads.at(-1)!.index, 1);
   assert.ok(paid.reads.at(-1)!.url.includes('existing-job'));
+  const paidChallenge = harness();
+  paidChallenge.cloudflareChallenge();
+  assert.equal((await paidChallenge.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: {} })).status, 403);
+  assert.deepEqual(paidChallenge.reads.map(read => read.index), [0], 'Cloudflare challenge cannot replay a paid submit');
+  await paidChallenge.client.get('https://api.picsart.com/workflows/model/accepted-job/result');
+  assert.equal(paidChallenge.reads.at(-1)!.index, 1, 'Poll the same accepted job on the healthy ISP route');
   // Explicit proxy rejection is before upstream acceptance, so replay is safe.
   const rejected = harness(); rejected.rejection();
   await rejected.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: {} });
