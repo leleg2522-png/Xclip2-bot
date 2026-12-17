@@ -11,7 +11,7 @@ const HELP = 'Tambah akun Picsart, satu token per baris:\n/addpicsartkey TOKEN [
 export function registerPicsartTokenAdmin(bot: Telegraf<any>, deps: {
   requireAdmin(ctx: any): Promise<boolean>;
   add(entry: PicsartTokenEntry): Promise<{ id: number; added: boolean }>;
-  categorize(id: number): Promise<unknown>;
+  categorize(id: number): Promise<{ credits: number; pool?: string }>;
   download(fileId: string, maxBytes: number): Promise<Buffer>;
   send?(ctx: any, text: string): Promise<any>;
   schedule?(work: () => Promise<void>): void;
@@ -41,6 +41,7 @@ export function registerPicsartTokenAdmin(bot: Telegraf<any>, deps: {
       const work = async () => {
         let added = 0, duplicate = parsed.duplicates, unconfirmed = 0, verified = 0, verificationFailed = 0;
         const ids: number[] = [];
+        const creditBalances: { id: number; credits: number; pool?: string }[] = [];
         try {
           for (const entry of parsed.entries) {
             try {
@@ -54,12 +55,27 @@ export function registerPicsartTokenAdmin(bot: Telegraf<any>, deps: {
           await Promise.all([0, 1].map(async () => {
             while (next < ids.length) {
               const id = ids[next++];
-              try { await deps.categorize(id); verified++; } catch { verificationFailed++; }
+              try {
+                const account = await deps.categorize(id);
+                verified++;
+                if (Number.isFinite(account?.credits) && account.credits >= 0) {
+                  creditBalances.push({ id, credits: account.credits, pool: account.pool });
+                }
+              } catch { verificationFailed++; }
             }
           }));
+          const creditSummary = creditBalances.length
+            ? `\nKredit saat dicek untuk akun baru:\n${creditBalances
+              .sort((a, b) => a.id - b.id)
+              .map(account => `#${account.id}: ${account.credits.toLocaleString('id-ID')} kredit` +
+                `${account.pool ? ` (${account.pool})` : ''}`)
+              .join('\n')}\nTotal terverifikasi: ${creditBalances
+                .reduce((total, account) => total + account.credits, 0).toLocaleString('id-ID')} kredit`
+            : '';
           await send(ctx, `Impor Picsart selesai.\nDitambahkan: ${added}\nDuplikat dilewati: ${duplicate}\n` +
             `Baris tidak valid: ${parsed.invalid}\nPenyimpanan belum terkonfirmasi: ${unconfirmed}\n` +
-            `Verifikasi berhasil: ${verified}\nVerifikasi gagal: ${verificationFailed}\n\n` +
+            `Verifikasi berhasil: ${verified}\nVerifikasi gagal: ${verificationFailed}\n` +
+            `${creditSummary}\n\n` +
             'Verifikasi gagal tidak otomatis menghapus akun. Cek status di /picsartpool.' +
             (unconfirmed ? '\nSebagian penyimpanan belum pasti. Kirim ulang sumber yang sama untuk rekonsiliasi tanpa menggandakan token impor.' : ''));
         } catch {

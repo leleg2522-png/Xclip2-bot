@@ -29,7 +29,7 @@ function harness() {
     categorize: async id => {
       verified.push(id);
       if (failVerify) throw Error('provider returned rt:DO-NOT-LEAK');
-      return {};
+      return { credits: 100 + id, pool: id % 2 ? 'p100' : 'p500' };
     },
     download: async (_id, maxBytes) => {
       assert.equal(deleted, true, 'Delete file message before reading token bytes');
@@ -92,6 +92,8 @@ async function main() {
   assert.match(h.replies.at(-1)!, /Ditambahkan: 2/);
   assert.match(h.replies.at(-1)!, /Duplikat dilewati: 1/);
   assert.match(h.replies.at(-1)!, /Baris tidak valid: 1/);
+  assert.match(h.replies.at(-1)!, /Kredit saat dicek untuk akun baru:\n#1: 101 kredit \(p100\)\n#2: 102 kredit \(p500\)/);
+  assert.match(h.replies.at(-1)!, /Total terverifikasi: 203 kredit/);
   await h.command('/importpicsart rt%3Afirst\nrt:third'); await h.finish();
   assert.equal(h.stored.size, 3); assert.deepEqual(h.verified, [1, 2, 3], 'Never refresh duplicate accounts');
   assert.match(h.replies.at(-1)!, /Duplikat dilewati: 1/);
@@ -139,6 +141,7 @@ async function main() {
   await failures.command('/addpicsartkey rt:VERIFY-SECRET'); await failures.finish();
   assert.equal(failures.stored.size, 1, 'Verification failure does not discard a saved account');
   assert.match(failures.replies.at(-1)!, /Verifikasi gagal: 1/);
+  assert.doesNotMatch(failures.replies.at(-1)!, /Kredit saat dicek/, 'No balance is claimed for an unverified account');
   for (const text of [...h.replies, ...blocked.replies, ...failures.replies]) {
     for (const secret of ['rt:first', 'rt:second', 'rt:third', 'rt:file-one', 'rt:STORE-SECRET',
       'rt:VERIFY-SECRET', 'rt:DO-NOT-LEAK', 'rt:no-delete', 'rt:group', 'rt:unauthorized']) {
