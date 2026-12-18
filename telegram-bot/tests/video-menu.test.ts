@@ -25,6 +25,8 @@ assert.match(source, /picsart_happywan:\s*5000/);
 assert.match(source, /if \(model === 'happywan'\) return MODEL_PRICES\.picsart_happywan/);
 assert.match(source, /line\('video_seedance25_flash_p2_15', `Seedance 2\.5 Flash P2.*MODEL_PRICES\.seedance25_flash_p2_15/);
 assert.match(source, /line\('video_seedance25_flash_p2_30', `Seedance 2\.5 Flash P2.*MODEL_PRICES\.seedance25_flash_p2_30/);
+assert.match(source, /seedance26_flash:\s*15000/);
+assert.match(source, /line\('video_seedance26_flash'.*MODEL_PRICES\.seedance26_flash/);
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true);
 const functionNames = ['isKlingMotionControlAvailable', 'videoModelRows', 'mainMenuKeyboard',
   'generationDraftKindForStart', 'generationDraftKindForContinuation', 'isGenerationEntryCallback'];
@@ -153,6 +155,7 @@ assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjuts
   assert.equal(videoFamilyForCallback('mode_mage_happywan_45s'), 'wan');
   assert.equal(modelControlKeyForCallback('mode_mage_happywan_45s'), 'video_mage_happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForStart('mode_mage_happywan_45s')", context), 'mage_happywan_45s');
+  assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance26_flash')", context), 'seedance25_flash');
   assert.equal(vm.runInContext("generationDraftKindForContinuation('mage_hw45_ratio_9_16')", context), 'mage_happywan_45s');
   assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_mage_happywan_45s').text, /HappyWAN 45s P2.*45 detik.*480p.*Rp12\.000/);
 const main = JSON.parse(JSON.stringify(vm.runInContext('mainMenuKeyboard().reply_markup.inline_keyboard', context)));
@@ -163,7 +166,7 @@ const expected = [
   'mode_bvideo_vela', 'mode_bvideo_muse', 'mode_bvideo_deapi_ltx', 'mode_bvideo_deapi_h3',
   'menu_kling_list', 'mode_har_heygen',
   'mode_pi2v_seedance_2_mini', 'mode_pi2v_seedance_2_fast', 'mode_pi2v_seedance_2',
-  'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance25_p2',
+  'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance26_flash', 'mode_seedance25_p2',
   'mode_seedance25_flash_p2_15', 'mode_seedance25_flash_p2_30',
   'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan', 'mode_happywan_45s', 'mode_mage_happywan_45s',
   'mode_pi2v_creatify_boreal', 'mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast', 'mode_pi2v_pixverse_v6', 'mode_pi2v_pixverse_v7_fusion',
@@ -215,7 +218,7 @@ for (const family of VIDEO_FAMILIES) {
   assert.equal(vm.runInContext(`isGenerationEntryCallback(${JSON.stringify(callback)})`, context), false);
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
-assert.deepEqual(counts, { kling: 13, seedance: 17, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
+assert.deepEqual(counts, { kling: 13, seedance: 18, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
   gemini: 3, ltx: 3, grok: 1, pixverse: 2, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);

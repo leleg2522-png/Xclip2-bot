@@ -38,6 +38,10 @@ import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 import * as picsart from './picsart';
+import {
+  generateApiFinderSeedance26Flash,
+  type ApiFinderSeedance26FlashRatio,
+} from './api-finder-seedance26-flash';
 import { VeniceSeedance25, VENICE_SEEDANCE25_PRICE, validateVenicePrompt, type VeniceJob } from './venice-seedance25';
 import { prepareVeniceReference, type VeniceMediaKind } from './venice-seedance25-media';
 import { executeVeniceSeedance25 } from './venice-seedance25-order';
@@ -382,6 +386,7 @@ const MODEL_PRICES = {
   seedance25_p4: SML_P4.price,
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
+  seedance26_flash: 15000, // Seedance 2.6 Flash, 30 seconds, native 720p.
   seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
   kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz MC)
@@ -2277,7 +2282,7 @@ interface Session {
   seedance25Settings?: Seedance25Settings;
   seedance25Step?: 'mode' | 'audio' | 'ratio' | 'media' | 'prompt';
   seedance25FlashDraftId?: string;
-  seedance25FlashProvider?: 'picsart' | 'p3_i2v';
+  seedance25FlashProvider?: 'picsart' | 'p3_i2v' | 'api_finder_26_flash';
   seedance25FlashRatio?: picsart.Seedance25FlashAspectRatio;
   seedance25P3Duration?: 30;
   seedance25FlashImageFileIds?: string[];
@@ -2460,6 +2465,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_flora_seedance_2_5_480: 'flora_seedance_2_5_480',
     mode_oneover_seedance25: 'oneover',
     mode_seedance25_flash: 'seedance25_flash',
+    mode_seedance26_flash: 'seedance25_flash',
     mode_seedance12: 'seedance12',
     mode_seedance25_flash_edanbot: 'seedance25_flash',
     mode_genjutsu: 'genjutsu',
@@ -2525,6 +2531,7 @@ function generationDraftKindForContinuation(data: string): GenerationDraftKind |
   if (data.startsWith('seedance_fast_edit_')) return 'picsart_i2v';
   if (data.startsWith('seedance_2_edit_')) return 'picsart_i2v';
   if (data.startsWith('seedance25_p3_i2v_')) return 'seedance25_flash';
+  if (data.startsWith('seedance26_flash_')) return 'seedance25_flash';
   // Flash has its own active draft kind; keep it ahead of the broad OneOver prefix.
   if (data.startsWith('seedance25_flash_')) return 'seedance25_flash';
   if (data.startsWith('seedance25_')) return 'oneover';
@@ -3128,6 +3135,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`🌊 Seedance 2.5 • Teks / hingga ${ONEOVER_SEEDANCE25_MAX_IMAGES} Foto Referensi`, 'mode_oneover_seedance25')],
     [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
+    [Markup.button.callback(`⚡ Seedance 2.6 Flash · Teks/gambar/video/audio · 30 detik · 720p · ${formatRupiah(MODEL_PRICES.seedance26_flash)}`, 'mode_seedance26_flash')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
     [Markup.button.callback(`${octopusxMenuModel().label} · 30 detik · 480p · ${formatRupiah(octopusxMenuModel().price)} · 1–10 gambar · Prompt/TXT`, 'mode_ntvideo_standard')],
     [Markup.button.callback(`MAGI-2 · 15 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
@@ -3804,6 +3812,7 @@ function hargaText(
     line('video_seedance25_oneover', `Seedance 2.5 Teks / hingga ${ONEOVER_SEEDANCE25_MAX_IMAGES} foto (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}`),
     line('video_seedance25_12', `${SEEDANCE12.label} (480p, 1–10 gambar) — ${formatRupiah(MODEL_PRICES.seedance25_12)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
+    line('video_seedance26_flash', `Seedance 2.6 Flash (30 detik, 720p, hingga 10 gambar/5 video/5 audio referensi) — ${formatRupiah(MODEL_PRICES.seedance26_flash)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
     line('video_seedance25_standard_30', `${octopusxMenuModel().label} Teks/TXT / 1–10 foto (30s, 480p, audio) — ${formatRupiah(octopusxMenuModel().price)}`),
     line('video_magi_30', `MAGI-2 Teks / 1–10 foto (15s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
@@ -6714,6 +6723,26 @@ bot.on('callback_query', async (ctx) => {
     );
   }
 
+  if (data === 'mode_seedance26_flash') {
+    setSession(userId, {
+      mode: 'seedance25_flash_wait_media',
+      seedance25FlashProvider: 'api_finder_26_flash',
+      seedance25FlashRatio: '9:16',
+      seedance25FlashDraftId: crypto.randomUUID(),
+      seedance25FlashImageFileIds: [],
+      seedance25FlashVideos: [],
+      seedance25FlashAudios: [],
+      seedance25FlashPendingUploads: 0,
+    });
+    return ctx.editMessageText(
+      `⚡ *Seedance 2.6 Flash*\n\n30 detik · 720p · rasio 9:16 · ${formatRupiah(MODEL_PRICES.seedance26_flash)} per video.\n\n` +
+      'Kirim prompt setelah referensi siap. Referensi opsional: hingga 10 gambar, 5 video, dan 5 audio; ukuran maksimal 19MB per file. ' +
+      'Video/audio referensi ikut menambah biaya provider. Tanpa referensi, mode teks saja.\n' +
+      'Jika memakai referensi, sebutkan berurutan `图片1`, `视频1`, atau `音频1` di prompt.',
+      { parse_mode: 'Markdown', ...seedance25FlashInputKeyboard('9:16', false) },
+    );
+  }
+
   if (data === 'mode_seedance25_flash' || data === 'mode_seedance25_flash_edanbot'
     || data === 'mode_posbot_s25_i2v') {
     const p3I2v = data !== 'mode_seedance25_flash';
@@ -6826,7 +6855,7 @@ bot.on('callback_query', async (ctx) => {
         seedance25P3I2vInputKeyboard(draft.seedance25Ratio),
       );
     }
-    if (draft.seedance25FlashProvider !== 'p3_i2v' && images > 0 && videos > 0 && !draft.seedance25FlashVideos?.some(video =>
+    if (draft.seedance25FlashProvider !== 'api_finder_26_flash' && images > 0 && videos > 0 && !draft.seedance25FlashVideos?.some(video =>
       Number.isFinite(video.duration) && video.duration >= 4 && video.duration <= (
         picsart.SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS))) {
       return ctx.reply(
@@ -6835,8 +6864,9 @@ bot.on('callback_query', async (ctx) => {
         seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart'),
       );
     }
-    const maxPromptChars = draft.seedance25FlashProvider === 'p3_i2v'
-      ? SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS : 20_000;
+    const apiFinder26 = draft.seedance25FlashProvider === 'api_finder_26_flash';
+    const maxPromptChars = draft.seedance25FlashProvider === 'p3_i2v' || apiFinder26
+      ? 5_000 : 20_000;
     setSession(userId, { mode: 'seedance25_flash_wait_prompt' });
     return ctx.editMessageText(
       (draft.seedance25FlashProvider === 'p3_i2v'
@@ -6844,7 +6874,9 @@ bot.on('callback_query', async (ctx) => {
         : `✅ Referensi siap: ${images} gambar, ${videos} video, ${audios} audio.\n`) +
       (images ? 'Urutan gambar dipertahankan sebagai urutan upload.\n' : '') +
       `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' ? ' atau file .txt UTF-8' : ''} maksimal ${maxPromptChars.toLocaleString('id-ID')} karakter.\n\n` +
-      (draft.seedance25FlashProvider === 'p3_i2v'
+      (apiFinder26
+        ? 'Paket: Seedance 2.6 Flash · 30 detik · 720p · rasio 9:16.'
+        : draft.seedance25FlashProvider === 'p3_i2v'
         ? `Mode: foto + prompt, video 30 detik, hasil 1080p, ${draft.seedance25Ratio}.`
         : images > 0 && videos > 0
         ? 'Mode edit karakter: hasil 1080p mengikuti durasi dan rasio video sumber.'
@@ -8378,8 +8410,9 @@ async function submitSeedance25FlashPrompt(
   genjutsuMaxSeconds: 15 | 30 = 30,
 ) {
   const userId = ctx.from.id;
-  const promptLimit = getSession(userId).seedance25FlashProvider === 'p3_i2v'
-    ? SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS : undefined;
+  const activeProvider = getSession(userId).seedance25FlashProvider;
+  const promptLimit = activeProvider === 'p3_i2v' || activeProvider === 'api_finder_26_flash'
+    ? 5_000 : undefined;
   let prompt: string;
   try {
     prompt = validateSeedance25Prompt(rawPrompt, promptLimit, promptLimit !== undefined);
@@ -8404,6 +8437,7 @@ async function submitSeedance25FlashPrompt(
   const dbUserId = activeDraft.dbUserId;
   const draftId = activeDraft.seedance25FlashDraftId;
   const p3I2v = activeDraft.seedance25FlashProvider === 'p3_i2v';
+  const apiFinder26 = activeDraft.seedance25FlashProvider === 'api_finder_26_flash';
   const imageFileIds = [...(activeDraft.seedance25FlashImageFileIds ?? [])];
   const videoFiles = [...(activeDraft.seedance25FlashVideos ?? [])];
   const audioFiles = [...(activeDraft.seedance25FlashAudios ?? [])];
@@ -8414,13 +8448,16 @@ async function submitSeedance25FlashPrompt(
       seedance25P3I2vInputKeyboard(activeDraft.seedance25Ratio),
     );
   }
+  if (apiFinder26 && (imageFileIds.length > 10 || videoFiles.length > 5 || audioFiles.length > 5)) {
+    return ctx.reply('Seedance 2.6 Flash menerima maksimal 10 gambar, 5 video, dan 5 audio referensi. Saldo belum dipotong.');
+  }
   // Genjutsu has 1–10 character references and exactly one performance source.
   // Never silently fall back to ordinary Flash or mix in a stale draft's media.
   if (preserveSourceAudio && (imageFileIds.length < 1 || imageFileIds.length > 10
     || new Set(imageFileIds).size !== imageFileIds.length || videoFiles.length !== 1 || audioFiles.length !== 0)) {
     return ctx.reply('Referensi Genjutsu tidak lengkap atau tercampur. Mulai lagi dari menu Genjutsu dengan 1 video dan 1–10 gambar referensi. Saldo belum dipotong.');
   }
-  if (!p3I2v && imageFileIds.length > 0 && videoFiles.length > 0 && !videoFiles.some(video =>
+  if (!p3I2v && !apiFinder26 && imageFileIds.length > 0 && videoFiles.length > 0 && !videoFiles.some(video =>
     Number.isFinite(video.duration) && video.duration >= (preserveSourceAudio ? 3 : 4)
       && video.duration <= (preserveSourceAudio ? genjutsuMaxSeconds : picsart.SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS))) {
     if (preserveSourceAudio) {
@@ -8460,6 +8497,16 @@ async function submitSeedance25FlashPrompt(
       imageFileIds,
       activeDraft.seedance25Ratio as typeof SEEDANCE25_RATIOS[number],
     ).catch((error: any) => console.error(`[${userId}] Seedance 2.5 P3 I2V error: ${describeError(error)}`));
+    return;
+  }
+  if (apiFinder26) {
+    const statusMsg = await retryTelegramRateLimit<{ message_id: number }>(() => ctx.reply(
+      '⏳ Seedance 2.6 Flash · 30 detik · 720p sedang diproses. Hasil dikirim otomatis...'
+    ));
+    runApiFinderSeedance26Flash(
+      ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt,
+      activeDraft.seedance25FlashRatio ?? '9:16', imageFileIds, videoFiles, audioFiles,
+    ).catch((error: any) => console.error(`[${userId}] Seedance 2.6 Flash error: ${describeError(error)}`));
     return;
   }
   const references: Required<Pick<Parameters<typeof picsart.generateSeedance25Flash>[0], 'images' | 'videos' | 'audios'>>
@@ -8716,7 +8763,9 @@ async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: n
   if (draft.mode !== 'seedance25_flash_wait_media' || !draft.seedance25FlashDraftId) return;
   const images = draft.seedance25FlashImageFileIds ?? [];
   const maxImages = draft.seedance25FlashProvider === 'p3_i2v'
-    ? SEEDANCE25_P3_I2V_MAX_IMAGES : picsart.SEEDANCE25_FLASH_MAX_IMAGES;
+    ? SEEDANCE25_P3_I2V_MAX_IMAGES
+    : draft.seedance25FlashProvider === 'api_finder_26_flash'
+      ? 10 : picsart.SEEDANCE25_FLASH_MAX_IMAGES;
   if (fileSize && fileSize > SEEDANCE25_MAX_MEDIA_BYTES) return ctx.reply('Maksimal 19MB per gambar referensi.');
   if (images.includes(fileId)) return ctx.reply('Gambar referensi ini sudah diterima.');
   if (images.length >= maxImages) {
@@ -8762,7 +8811,9 @@ async function handleSeedance25FlashMedia(
     );
   }
   const key = kind === 'video' ? 'seedance25FlashVideos' : 'seedance25FlashAudios';
-  const max = kind === 'video' ? picsart.SEEDANCE25_FLASH_MAX_VIDEOS : picsart.SEEDANCE25_FLASH_MAX_AUDIOS;
+  const apiFinder26 = draft.seedance25FlashProvider === 'api_finder_26_flash';
+  const max = apiFinder26 ? 5
+    : kind === 'video' ? picsart.SEEDANCE25_FLASH_MAX_VIDEOS : picsart.SEEDANCE25_FLASH_MAX_AUDIOS;
   const keyboard = draft.seedance25FlashProvider === 'p3_i2v'
     ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
     : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart');
@@ -13548,6 +13599,164 @@ async function runPicsartSeedance25(
       ).catch(() => {});
     }
     releaseGenerating(dbUserId);
+  }
+}
+
+// ─── Seedance 2.6 Flash · API Finder · native 720p ───
+
+async function runApiFinderSeedance26Flash(
+  chatId: number,
+  userId: number,
+  dbUserId: number,
+  statusMsgId: number,
+  prompt: string,
+  ratio: ApiFinderSeedance26FlashRatio,
+  imageFileIds: string[],
+  videoFiles: Seedance25Media[],
+  audioFiles: Seedance25Media[],
+) {
+  const price = MODEL_PRICES.seedance26_flash;
+  const apiKey = process.env.API_FINDER_API_KEY?.trim() ?? '';
+  if (!apiKey || !hasPublicMediaHost()) {
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined,
+      'Seedance 2.6 Flash sementara tidak tersedia. Saldo belum dipotong.',
+    ).catch(() => {});
+    return;
+  }
+
+  let charged = false;
+  let delivered = false;
+  let stage = 'charge';
+  let retainReferenceUrls = false;
+  let submitted = false;
+  let providerCompleted = false;
+  let providerFailed = false;
+  const referenceUrls: string[] = [];
+  try {
+    const charge = await beginCharge(dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER);
+    if (!charge.ok) {
+      await bot.telegram.editMessageText(chatId, statusMsgId, undefined, chargeFailMsg(charge.reason, price)).catch(() => {});
+      return;
+    }
+    charged = true;
+    let totalBytes = 0;
+    const download = async (fileId: string) => {
+      const link = await retryTelegramFileRead<{ href: string }>(() => bot.telegram.getFileLink(fileId));
+      const response = await telegramHttp.get(link.href, {
+        responseType: 'arraybuffer',
+        timeout: 60_000,
+        maxContentLength: SEEDANCE25_MAX_MEDIA_BYTES,
+      });
+      const bytes = Buffer.from(response.data);
+      totalBytes += bytes.length;
+      if (!bytes.length || bytes.length > SEEDANCE25_MAX_MEDIA_BYTES || totalBytes > SEEDANCE25_MAX_TOTAL_BYTES) {
+        throw new Error('API_FINDER_REFERENCE_SIZE_LIMIT');
+      }
+      return bytes;
+    };
+    const publish = async (bytes: Buffer, kind: 'image' | 'video' | 'audio', mime?: string) => {
+      const url = await publishMedia(bytes, kind === 'video', undefined, false, mime);
+      referenceUrls.push(url);
+      return url;
+    };
+    stage = 'reference_upload';
+    const images: string[] = [];
+    for (const fileId of imageFileIds) {
+      const bytes = await download(fileId);
+      const detected = detectMime(bytes);
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(detected.mime)) {
+        throw new Error('API_FINDER_INVALID_IMAGE');
+      }
+      images.push(await publish(bytes, 'image', detected.mime));
+    }
+    const prepareMedia = async (files: Seedance25Media[], kind: 'video' | 'audio') => {
+      const urls: string[] = [];
+      let totalDuration = 0;
+      for (const file of files) {
+        const bytes = await download(file.fileId);
+        const duration = await inspectSeedance25Media(bytes, kind);
+        totalDuration += duration;
+        if (totalDuration > SEEDANCE25_MAX_REFERENCE_SECONDS) {
+          throw new Error('API_FINDER_REFERENCE_DURATION_LIMIT');
+        }
+        urls.push(await publish(bytes, kind, file.mime));
+      }
+      return urls;
+    };
+    const videos = await prepareMedia(videoFiles, 'video');
+    const audios = await prepareMedia(audioFiles, 'audio');
+    stage = 'submit';
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined,
+      '⏳ Seedance 2.6 Flash sedang membuat video 720p. Hasil akan dikirim otomatis...',
+    ).catch(() => {});
+    const result = await generateApiFinderSeedance26Flash({
+      prompt, ratio, imageUrls: images, videoUrls: videos, audioUrls: audios,
+    }, {
+      apiKey,
+      onSubmitted: taskId => {
+        submitted = true;
+        console.log(`[seedance26-flash] accepted task=${taskId}`);
+      },
+      onPoll: (status, progress) => {
+        if (status === 'completed') { stage = 'download'; providerCompleted = true; }
+        if (status === 'failed') { stage = 'generation'; providerFailed = true; }
+        if (status === 'queued' || status === 'in_progress') {
+          const percent = Number.isFinite(progress) ? ` ${Math.max(0, Math.min(100, Math.round(progress!)))}%` : '';
+          void bot.telegram.editMessageText(
+            chatId, statusMsgId, undefined,
+            `⏳ Seedance 2.6 Flash sedang membuat video 720p${percent}...`,
+          ).catch(() => {});
+        }
+      },
+    });
+    stage = 'validation';
+    const facts = await inspectFloraUpscaleVideo(result.video);
+    if (Math.min(facts.width, facts.height) < 720
+      || facts.duration < 29 || facts.duration > 31) {
+      throw new Error('API_FINDER_OUTPUT_SPEC_MISMATCH');
+    }
+    stage = 'delivery';
+    delivered = await sendResult(
+      chatId,
+      'seedance-2.6-flash.mp4',
+      `⚡ Seedance 2.6 Flash · 720p · 30 detik · rasio ${ratio}\n\n/menu untuk buat lagi`,
+      true,
+      false,
+      result.video,
+    );
+    if (delivered) {
+      markGenSuccess(userId);
+      await bot.telegram.deleteMessage(chatId, statusMsgId).catch(() => {});
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    retainReferenceUrls = message === 'API_FINDER_SUBMIT_UNCERTAIN'
+      || message === 'API_FINDER_POLL_TIMEOUT'
+      || (submitted && !providerCompleted && !providerFailed);
+    const code = /^API_FINDER_[A-Z0-9_]+$/.test(message)
+      ? message : 'API_FINDER_REQUEST_FAILED';
+    console.error(`[seedance26-flash] user=${userId} stage=${stage} code=${code}`);
+    await notifyGenerationFailure(chatId, statusMsgId, Error(code), stage);
+  } finally {
+    if (charged && !delivered) {
+      try {
+        await addSaldo(dbUserId, price);
+        await bot.telegram.sendMessage(
+          chatId, `↩️ Saldo ${formatRupiah(price)} dikembalikan (generate tidak berhasil).`,
+        ).catch(() => {});
+      } catch {
+        console.error(`[seedance26-flash] user=${userId} refund_failed`);
+        await bot.telegram.sendMessage(
+          chatId, 'Refund otomatis belum berhasil. Jangan kirim ulang; minta admin memeriksa saldo order ini.',
+        ).catch(() => {});
+      }
+    }
+    if (!retainReferenceUrls) {
+      await Promise.all(referenceUrls.map(url => removePublishedMedia(url)));
+    }
+    if (charged) releaseGenerating(dbUserId);
   }
 }
 
