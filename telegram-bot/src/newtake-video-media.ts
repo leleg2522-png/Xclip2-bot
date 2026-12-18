@@ -5,12 +5,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { newtakeModel, type NewtakeRatio, type NewtakeVideoInput } from './newtake-video';
 export function validateNewtakeFacts(probe: any, ratio: NewtakeRatio,
-  options: { shortEdge?: number; requireAudio?: boolean; duration?: number } = {}) {
+  options: { shortEdge?: number; minShortEdge?: number; expectedAspect?: number;
+    requireAudio?: boolean; duration?: number } = {}) {
   const video = probe.streams?.find((s: any) => s.codec_type === 'video');
   const width = Number(video?.width), height = Number(video?.height), seconds = Number(probe.format?.duration);
-  const [ratioWidth, ratioHeight] = ratio.split(':').map(Number);
-  const expected = ratioWidth / ratioHeight;
-  if (!Number.isInteger(width) || !Number.isInteger(height) || Math.min(width, height) !== (options.shortEdge ?? 480)
+  const [ratioWidth, ratioHeight] = ratio === 'auto' ? [NaN, NaN] : ratio.split(':').map(Number);
+  const expected = ratio === 'auto' ? Number(options.expectedAspect) : ratioWidth / ratioHeight;
+  const shortEdge = Math.min(width, height);
+  const validShortEdge = options.minShortEdge !== undefined
+    ? shortEdge >= options.minShortEdge
+    : shortEdge === (options.shortEdge ?? 480);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || !validShortEdge
+    || !Number.isFinite(expected)
     || Math.abs(width / height / expected - 1) > 0.04 || !Number.isFinite(seconds)
     || Math.abs(seconds - (options.duration ?? 30)) > 0.5
     || ((options.requireAudio ?? true) && !probe.streams.some((s: any) => s.codec_type === 'audio'))) {
@@ -27,6 +33,14 @@ async function probeNewtakeFile(file: string) {
 /** A MAGI result is never delivered as native 1080p if finishing fails. */
 export async function prepareNewtakeDelivery(bytes: Buffer, input: NewtakeVideoInput): Promise<Buffer> {
   const config = newtakeModel(input.model);
+  if (input.model === 'kling21_p2') {
+    const image = input.images[0];
+    if (!image) throw Error('NEWTAKE_OUTPUT_SPEC_MISMATCH');
+    await inspectNewtakeVideo(bytes, 'auto', input.duration ?? config.duration, {
+      minShortEdge: 1080, expectedAspect: image.width / image.height, requireAudio: false,
+    });
+    return bytes;
+  }
   if (config.resolution.toLowerCase() === '480p') {
     await inspectNewtakeVideo(bytes, input.ratio, input.duration ?? config.duration, {
       shortEdge: 480,
@@ -58,7 +72,7 @@ export async function inspectNewtakeVideo(
   bytes: Buffer,
   ratio: NewtakeRatio,
   duration = 30,
-  options: { shortEdge?: number; requireAudio?: boolean } = {},
+  options: { shortEdge?: number; minShortEdge?: number; expectedAspect?: number; requireAudio?: boolean } = {},
 ) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'newtake-'));
   try {

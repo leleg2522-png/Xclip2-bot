@@ -32,6 +32,10 @@ export class NewtakeVideoApi {
       const uploaded = await this.send(oss, { method: 'PUT', redirect: 'error', body: bytes,
         headers: { 'content-type': 'image/jpeg' }, signal: AbortSignal.timeout(60000) });
       if (!uploaded.ok) throw Error('NEWTAKE_UPLOAD_FAILED');
+      if (input.model === 'kling21_p2') {
+        assets.push({ url: signed.cdnUrl, width: image.width, height: image.height });
+        continue;
+      }
       const asset = await this.request(auth, '/api/third_asset/create',
         { assetUrl: signed.cdnUrl, assetType: 'image', force: false, version: 1 });
       if (typeof asset.uuid !== 'string' || !asset.uuid) throw Error('NEWTAKE_ASSET_MISSING');

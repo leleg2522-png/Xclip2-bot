@@ -21,7 +21,7 @@
 - [Seedance P3 I2V Edanbot route](seedance-p3-edanbot.md) — Edanbot pool, 30s/Rp20k, one 16:9 image, no audio/video refs, required 1080p; R2V stays Posbot.
 - [Seedance 12s Picsart package](picsart-seedance12-product.md) — separate Rp4,499/12s/max-10-image product; native 480p is intentional, not mandatory 1080p finishing.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 share Edanbot primary; P4/P5 share Alriz MC and its database key pool.
-- [Kling 2.1 P2 Alriz backend](kling21-p2-alriz.md) — public P2 is single-image I2V on Alriz Kling 2.5 Turbo, selected at 720p; keep it distinct from Motion Control P2.
+- [Kling 2.1 P2 Newtake backend](kling21-p2-newtake.md) — keep the 10s single-image product and Rp3,000 tariff; only reuse per-job-safe canvas metadata.
 - [Picsart Kling 4 and Omni](picsart-kling4.md) — all Kling 4 delivers native 720p without upscale; non-Pro Flash/Flash Omni 10/15s; Pro/start–end stays regular.
 - [Picsart Kling 4.5 Preview](picsart-kling45.md) — separate 25s/480p draft package; T2V and one start image at Rp5k, with per-request credit quotes.
 - [Paid provider post-submit failover](paid-provider-post-submit-failover.md) — failover may retry only before an upstream paid job is accepted; post-submit auth loss must refund, not resubmit.

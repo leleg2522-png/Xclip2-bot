@@ -94,7 +94,6 @@ import { FreebeatBridgeQueue, type BridgeAgent, type BridgeJob } from './freebea
 import { KLING_P4, klingP4VideoError, isFloraWorkspaceSetupError } from './kling-p4-flora';
 import { KLING_V3_STANDARD, klingV3StandardVideoError } from './kling-v3-standard-flora';
 import { ALRIZ_KLING_P5, generateKlingAlrizFromPool } from './alriz-motion';
-import { generateAlrizKling25P2FromPool } from './alriz-kling-i2v';
 import {
   SEEDANCE25_RATIOS, SEEDANCE25_MAX_IMAGES, SEEDANCE25_MAX_VIDEOS, SEEDANCE25_MAX_AUDIOS,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
@@ -432,7 +431,7 @@ const MODEL_PRICES = {
   picsart_seedance_25_flash: 6000, // Seedance 2.5 Flash: native 480p → mandatory Renderful 1080p
   oneover_seedance_25: 6000, // Seedance 2.5 I2V (OneOver) — promo
   kling_21_pro: 2300,  // Kling 2.1 Pro Picsart, 10s image-to-video.
-  kling_21_p2: 3000,   // Public Kling 2.1 P2; Alriz Kling 2.5 Turbo 1080p backend
+  kling_21_p2: 3000,   // Public Kling 2.1 P2; Newtake Kling 2.5 Turbo Pro 1080p backend
 } as const;
 type ModelKey = keyof typeof MODEL_PRICES;
 
@@ -2287,7 +2286,7 @@ interface Session {
   seedance25FlashPendingUploads?: number;
   // Kling 2.1 Pro (10-second image-to-video) wizard state
   kling21ImageUrl?: string;
-  // Public Kling 2.1 P2 (Alriz Kling 2.5 Turbo, 10-second image-to-video) wizard state
+  // Public Kling 2.1 P2 (Kling 2.5 Turbo Pro, 10-second image-to-video) wizard state
   kling21P2ImageUrl?: string;
   // Flora Gemini Omni Flash 1.1 (10-second 1080p image-to-video) wizard state
   gomni11FloraRatio?: '9:16' | '16:9';
@@ -4081,12 +4080,16 @@ const newtakeVideoWorker = newtakeVideoStore ? new NewtakeVideoWorker({
       }
       const resolution = input.model === 'happywan' ? '1K'
         : input.model === 'wan3' ? '1080p'
-          : input.model === 'p3_i2v' ? '1080p' : config.resolution;
-      const caption = `${config.label} · ${config.duration} detik · ${resolution} · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
+          : input.model === 'p3_i2v' ? '1080p'
+            : input.model === 'kling21_p2' ? '1080p' : config.resolution;
+      const caption = input.model === 'kling21_p2'
+        ? `${config.label} · ${config.duration} detik · ${resolution}\nKode: ${job.id}\n/menu untuk buat lagi`
+        : `${config.label} · ${config.duration} detik · ${resolution} · ${input.ratio}\nKode: ${job.id}\n/menu untuk buat lagi`;
       // One send strategy per delivery attempt. Never fall through to a second send after a timeout.
       if (bytes.length <= 48 * 1024 * 1024) {
         await retryTelegramRateLimit(() => bot.telegram.sendVideo(chatId,
-          { source: bytes, filename: input.model === 'p3_i2v' ? 'seedance-2.5-p3-i2v-1080p.mp4'
+          { source: bytes, filename: input.model === 'kling21_p2' ? 'kling-2.1-p2-1080p.mp4'
+            : input.model === 'p3_i2v' ? 'seedance-2.5-p3-i2v-1080p.mp4'
             : input.model === 'magi' ? 'magi-2.mp4'
             : input.model === 'standard' ? 'seedance-2.5.mp4'
             : input.model === 'happywan' ? 'happywan-45s-1k.mp4'
@@ -15249,7 +15252,7 @@ async function runKling21Pro(
 
 }
 
-// ─── Background: Kling 2.1 P2 (Alriz Kling 2.5 Turbo backend) ────────────────
+// ─── Background: Kling 2.1 P2 (Newtake Kling 2.5 Turbo Pro backend) ──────────
 
 async function runKling21P2(
   chatId: number,
@@ -15260,51 +15263,71 @@ async function runKling21P2(
   prompt: string
 ) {
   const LABEL = 'Kling 2.1 P2';
-  const PRICE = MODEL_PRICES.kling_21_p2;
-  const charge = await beginCharge(dbUserId, PRICE, 3);
-  if (!charge.ok) {
-    await bot.telegram.editMessageText(chatId, statusMsgId, undefined, chargeFailMsg(charge.reason, PRICE)).catch(() => {});
+  const config = newtakeModel('kling21_p2');
+  if (!newtakeVideoReady || !newtakeVideoStore || !newtakeVideoWorker
+    || !await newtakeAccountPool.hasPower(config.maxPower).catch(() => false)) {
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined, `${LABEL} sementara tidak tersedia. Saldo belum dipotong.`,
+    ).catch(() => {});
     return;
   }
-
-  let refund = true;
+  if ((generating.get(dbUserId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined, chargeFailMsg('busy', config.price),
+    ).catch(() => {});
+    return;
+  }
+  generating.set(dbUserId, (generating.get(dbUserId) ?? 0) + 1);
+  let tracked = false;
+  const orderId = crypto.randomUUID();
   try {
-    const image = await downloadBuffer(imageUrl);
-    const normalizedImage = await sharp(image.buf)
+    const source = await downloadBuffer(imageUrl);
+    const { data, info } = await sharp(source.buf, { limitInputPixels: 25_000_000 })
       .rotate()
+      .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
-      .jpeg({ quality: 95 })
-      .toBuffer();
-
-    const resultUrl = await generateAlrizKling25P2FromPool({
-      image: normalizedImage,
+      .jpeg({ quality: 85 })
+      .toBuffer({ resolveWithObject: true });
+    if (!data.length || data.length > 2_000_000) throw Error('NEWTAKE_IMAGE_TOO_LARGE');
+    const input: NewtakeVideoInput = {
+      model: 'kling21_p2',
+      duration: 10,
       prompt,
-      publicLabel: LABEL,
-    }, {
-      pool: alrizKeyPool,
-      publish: bytes => publishMedia(bytes, false, undefined, true),
-      status: text => bot.telegram.editMessageText(chatId, statusMsgId, undefined, text).then(() => {}).catch(() => {}),
-    });
-    const delivered = await sendResult(
-      chatId,
-      resultUrl,
-      `🎬 ${LABEL} (10 detik, 1080p)\n\n/menu untuk buat lagi`,
-      true
-    );
-    if (delivered) {
-      refund = false;
-      markGenSuccess(userId);
-      await bot.telegram.deleteMessage(chatId, statusMsgId).catch(() => {});
+      ratio: 'auto',
+      images: [{ bytes: data.toString('base64'), width: info.width, height: info.height }],
+    };
+    validateNewtakeVideo(input);
+    let result: 'created' | 'existing' | 'busy' | 'insufficient' | 'error';
+    try {
+      result = await newtakeVideoStore.create(orderId, dbUserId, chatId, config.price, input);
+    } catch {
+      const saved = await newtakeVideoStore.get(orderId);
+      if (!saved || saved.user_id !== dbUserId) throw Error('KLING21_P2_ORDER_NOT_CONFIRMED');
+      result = 'existing';
     }
+    if (result !== 'created' && result !== 'existing') {
+      await bot.telegram.editMessageText(
+        chatId, statusMsgId, undefined,
+        chargeFailMsg(result === 'error' ? 'error' : result, config.price),
+      ).catch(() => {});
+      return;
+    }
+    newtakeLocalJobs.add(orderId);
+    tracked = true;
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined,
+      `${LABEL} · 10 detik · 1080p masuk antrean.\n` +
+      `Harga ${formatRupiah(config.price)}. Jika generate atau pengiriman gagal, saldo dikembalikan penuh.\n` +
+      `Kode: ${orderId}`,
+    ).catch(() => {});
+    void newtakeVideoWorker.tick().catch(() => {});
   } catch (err: any) {
-    console.error(`[${userId}] ${LABEL} outer error: ${describeError(err)}`);
-    await notifyGenerationFailure(chatId, statusMsgId, err);
+    console.error(`[kling21-p2] user=${userId} queue failed; details withheld`);
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined, `${LABEL} belum berhasil disiapkan. Saldo belum dipotong.`,
+    ).catch(() => {});
   } finally {
-    if (refund) {
-      await addSaldo(dbUserId, PRICE).catch(() => {});
-      await bot.telegram.sendMessage(chatId, `↩️ Saldo ${formatRupiah(PRICE)} dikembalikan (generate tidak berhasil).`).catch(() => {});
-    }
-    releaseGenerating(dbUserId);
+    if (!tracked) releaseGenerating(dbUserId);
   }
 }
 

@@ -56,7 +56,7 @@
     "test:kling4": "tsx tests/picsart-kling4.test.ts && tsx tests/kling4-pro-prompt.test.ts && tsx tests/kling4-references.test.ts",
     "test:kling45": "tsx tests/picsart-kling45.test.ts",
     "test:kling21": "tsx tests/kling21-flora.test.ts",
-    "test:kling21p2": "tsx tests/kling21-p2-flora.test.ts",
+    "test:kling21p2": "tsx tests/kling21-p2-newtake.test.ts",
     "test:gomni11flora": "tsx tests/gemini-omni-11-flora.test.ts",
     "test:klingp2": "tsx tests/kling-p2-s4.test.ts && tsx tests/kling-picsart-p23.test.ts && tsx tests/kling-motion-edan.test.ts",
     "test:klingp4": "tsx tests/kling-p4-flora.test.ts",

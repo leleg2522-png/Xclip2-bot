@@ -19,23 +19,27 @@ export const NEWTAKE_MODELS = {
   p3_i2v: { label: 'Seedance 2.5 P3 I2V', price: 20_000, maxPower: 600,
     provider: 'star-video2.5', model: 'star-video2.5', resolution: '480p', maxPrompt: 5_000,
     audio: true, duration: 30, maxImages: 10, aspectRatios: ['16:9', '9:16'] as const },
+  kling21_p2: { label: 'Kling 2.1 P2', price: 3_000, maxPower: 50,
+    provider: 'Kling', model: 'kling-v2-5-turbo-pro', resolution: '1080p', quality: 'high',
+    maxPrompt: 30_000, audio: false, duration: 10, maxImages: 1 },
 } as const;
 export type NewtakeModel = keyof typeof NEWTAKE_MODELS;
 export function newtakeModel(model: 'happywan'): typeof NEWTAKE_MODELS.happywan;
 export function newtakeModel(model: 'wan3'): typeof NEWTAKE_MODELS.wan3;
+export function newtakeModel(model: 'kling21_p2'): typeof NEWTAKE_MODELS.kling21_p2;
 export function newtakeModel(model?: unknown): (typeof NEWTAKE_MODELS)[NewtakeModel];
 export function newtakeModel(model: unknown = 'flash') {
   // Old encrypted orders have no model field and MUST remain Flash on recovery.
   if (model !== 'flash' && model !== 'magi' && model !== 'standard' && model !== 'happywan'
-    && model !== 'wan3' && model !== 'p3_i2v') {
+    && model !== 'wan3' && model !== 'p3_i2v' && model !== 'kling21_p2') {
     throw Error('NEWTAKE_INVALID_MODEL');
   }
   return NEWTAKE_MODELS[model];
 }
-export type NewtakeRatio = '16:9' | '9:16' | '1:1' | '4:3' | '3:4' | '21:9';
+export type NewtakeRatio = '16:9' | '9:16' | '1:1' | '4:3' | '3:4' | '21:9' | 'auto';
 export interface NewtakeImage { bytes: string; width: number; height: number }
-export interface NewtakeVideoInput { model?: NewtakeModel; duration?: 15 | 30 | 45; prompt: string; ratio: NewtakeRatio; images: NewtakeImage[] }
-export interface NewtakeAsset { url: string; id: string; width: number; height: number }
+export interface NewtakeVideoInput { model?: NewtakeModel; duration?: 10 | 15 | 30 | 45; prompt: string; ratio: NewtakeRatio; images: NewtakeImage[] }
+export interface NewtakeAsset { url: string; id?: string; width: number; height: number }
 export function newtakePrice(raw = String(NEWTAKE_PRICE)): number | null {
   const value = Number(raw);
   return /^\d+$/.test(raw ?? '') && Number.isSafeInteger(value) && value > 0 && value <= 1_000_000 ? value : null;
@@ -48,13 +52,18 @@ export function validateNewtakeVideo(input: NewtakeVideoInput) {
       ? NEWTAKE_MODELS.wan3.aspectRatios
       : input?.model === 'p3_i2v'
         ? NEWTAKE_MODELS.p3_i2v.aspectRatios
-    : ['16:9', '9:16', '1:1'];
+        : input?.model === 'kling21_p2'
+          ? ['auto']
+          : ['16:9', '9:16', '1:1'];
   if (!input || typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > config.maxPrompt
     || (input.duration !== undefined && input.duration !== config.duration && !(input.model === 'magi' && input.duration === 30))
     || !(allowedRatios as readonly string[]).includes(input.ratio)
     || !Array.isArray(input.images)
     || input.images.length > (input.model === 'happywan' ? NEWTAKE_MODELS.happywan.maxImages
-      : input.model === 'p3_i2v' ? NEWTAKE_MODELS.p3_i2v.maxImages : input.model === 'wan3' ? 0 : 10)
+      : input.model === 'p3_i2v' ? NEWTAKE_MODELS.p3_i2v.maxImages
+        : input.model === 'kling21_p2' ? NEWTAKE_MODELS.kling21_p2.maxImages
+          : input.model === 'wan3' ? 0 : 10)
+    || (input.model === 'kling21_p2' && input.images.length !== 1)
     || (input.model === 'p3_i2v' && input.images.length < 1)) {
     throw Error('NEWTAKE_INVALID_VIDEO');
   }
@@ -68,13 +77,20 @@ export function validateNewtakeVideo(input: NewtakeVideoInput) {
 export function newtakeProposal(input: NewtakeVideoInput, assets: NewtakeAsset[], requestId: string = randomUUID()) {
   validateNewtakeVideo(input);
   const config = newtakeModel(input.model);
-  if (assets.length !== input.images.length || assets.some(a => !a.id || !a.url)) throw Error('NEWTAKE_ASSETS_INCOMPLETE');
+  const singleImageKling = input.model === 'kling21_p2';
+  if (assets.length !== input.images.length
+    || assets.some(a => !a.url || (!singleImageKling && !a.id))) throw Error('NEWTAKE_ASSETS_INCOMPLETE');
   return {
     provider: config.provider, model: config.model, taskType: 'video', requestId, metadata: {},
     params: {
-      prompt: input.prompt.trim(), model: config.model, modeType: assets.length ? 'mixed2video' : 'text2video',
-      count: 1, ratio: input.ratio, resolution: config.resolution, duration: input.duration ?? config.duration,
-      ...(input.model === 'magi' ? {} : input.model === 'happywan' ? {
+      prompt: input.prompt.trim(), model: config.model,
+      modeType: singleImageKling ? 'singleImage2video' : assets.length ? 'mixed2video' : 'text2video',
+      count: 1, ratio: input.ratio,
+      ...(singleImageKling
+        ? { quality: NEWTAKE_MODELS.kling21_p2.quality }
+        : { resolution: config.resolution }),
+      duration: input.duration ?? config.duration,
+      ...(singleImageKling ? { infiniteSwitch: 0 } : input.model === 'magi' ? {} : input.model === 'happywan' ? {
         enableSound: 'on',
       } : input.model === 'wan3' ? {
         enableSound: 'off', extendPrompt: 1,
@@ -83,9 +99,14 @@ export function newtakeProposal(input: NewtakeVideoInput, assets: NewtakeAsset[]
          ...(input.model === 'standard' || input.model === 'p3_i2v'
            ? {} : { enablePortraitCheck: 1, infiniteSwitch: 0 }),
       }),
-      textList: [], imageList: [], imageLabelList: [], videoList: [], audioList: [],
-      imageListV2: assets.map(a => ({ url: a.url, actualUrl: a.url, assetId: `asset://${a.id}`, width: a.width, height: a.height })),
-      mixedList: assets.map(a => ({ url: `asset://${a.id}`, type: 'image', actualUrl: a.url })),
+      textList: [],
+      imageList: singleImageKling ? assets.map(a => a.url) : [],
+      imageLabelList: singleImageKling ? assets.map(() => requestId) : [],
+      videoList: [], audioList: [],
+      imageListV2: assets.map(a => singleImageKling
+        ? { url: a.url, width: a.width, height: a.height }
+        : { url: a.url, actualUrl: a.url, assetId: `asset://${a.id}`, width: a.width, height: a.height }),
+      mixedList: singleImageKling ? [] : assets.map(a => ({ url: `asset://${a.id}`, type: 'image', actualUrl: a.url })),
     },
   };
 }
