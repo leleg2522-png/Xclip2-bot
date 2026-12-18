@@ -14,7 +14,7 @@ const sourceUrl = 'https://tv-res.newtake.cloud/upload-images/acct/image.jpg';
 async function main() {
   const config = newtakeModel('kling21_p2');
   assert.equal(config.label, 'Kling 2.1 P2');
-  assert.equal(config.price, 3_000);
+  assert.equal(config.price, 1_500);
   assert.equal(config.maxPower, 50);
   assert.equal(config.model, 'kling-v2-5-turbo-pro');
   assert.equal(config.duration, 10);
@@ -108,7 +108,7 @@ async function main() {
   }), /NEWTAKE_OUTPUT_SPEC_MISMATCH/);
 
   const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
-  assert.match(source, /kling_21_p2:\s*3000/);
+  assert.match(source, /kling_21_p2:\s*1500/);
   assert.match(source, /Newtake Kling 2\.5 Turbo Pro 1080p backend/);
   assert.doesNotMatch(source, /generateAlrizKling25P2FromPool/);
   const runnerStart = source.indexOf('async function runKling21P2');

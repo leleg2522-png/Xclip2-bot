@@ -19,7 +19,7 @@ export const NEWTAKE_MODELS = {
   p3_i2v: { label: 'Seedance 2.5 P3 I2V', price: 20_000, maxPower: 600,
     provider: 'star-video2.5', model: 'star-video2.5', resolution: '480p', maxPrompt: 5_000,
     audio: true, duration: 30, maxImages: 10, aspectRatios: ['16:9', '9:16'] as const },
-  kling21_p2: { label: 'Kling 2.1 P2', price: 3_000, maxPower: 50,
+  kling21_p2: { label: 'Kling 2.1 P2', price: 1_500, maxPower: 50,
     provider: 'Kling', model: 'kling-v2-5-turbo-pro', resolution: '1080p', quality: 'high',
     maxPrompt: 30_000, audio: false, duration: 10, maxImages: 1 },
 } as const;
