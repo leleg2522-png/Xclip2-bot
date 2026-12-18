@@ -96,7 +96,7 @@ async function main() {
     fetchImpl: async () => { submitCalls++; throw new Error('connection lost'); },
   }), /API_FINDER_SUBMIT_UNCERTAIN/);
   assert.equal(submitCalls, 1, 'ambiguous paid submission is never replayed');
-  console.log('API Finder Seedance 2.6 Flash request, refs, polling, and no-replay tests passed.');
+  console.log('API Finder Seedance 2.6 request, refs, polling, and no-replay tests passed.');
 }
 
 main().catch(error => {

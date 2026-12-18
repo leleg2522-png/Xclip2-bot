@@ -1,9 +1,9 @@
 ---
-name: API Finder Seedance 2.6 Flash
-description: User-selected product settings and provider constraints for the Seedance 2.6 Flash package.
+name: Seedance 2.6 package
+description: User-selected customer label, package settings, and provider constraints for Seedance 2.6.
 ---
 
-Seedance 2.6 Flash is a separate API Finder package at Rp15,000, native 720p, 30 seconds, default ratio 9:16. The user enabled text-only, image references, and video/audio references.
+Seedance 2.6 is the customer-facing name for the separate API Finder package at Rp15,000, native 720p, 30 seconds, default ratio 9:16. The underlying model ID remains `seedance-2.6-flash`. The user enabled text-only, image references, and video/audio references.
 
 **Why:** The user selected those input modes and price after confirming the API Finder model ID `seedance-2.6-flash` and the 720p/30-second configuration.
 

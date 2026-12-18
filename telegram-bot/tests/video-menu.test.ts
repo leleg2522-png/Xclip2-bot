@@ -159,6 +159,9 @@ assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjuts
   assert.equal(vm.runInContext("generationDraftKindForContinuation('mage_hw45_ratio_9_16')", context), 'mage_happywan_45s');
   assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_mage_happywan_45s').text, /HappyWAN 45s P2.*45 detik.*480p.*Rp12\.000/);
 const main = JSON.parse(JSON.stringify(vm.runInContext('mainMenuKeyboard().reply_markup.inline_keyboard', context)));
+const seedance26 = modelRows.flat().find((button: any) => button.callback_data === 'mode_seedance26_flash');
+assert.match(seedance26.text, /^⚡ Seedance 2\.6\b/);
+assert.doesNotMatch(seedance26.text, /Flash/);
 const expected = [
   'mode_seedance12',
   'mode_ntvideo', 'mode_ntvideo_magi', 'mode_ntvideo_standard',

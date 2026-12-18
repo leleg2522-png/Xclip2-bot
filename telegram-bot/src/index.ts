@@ -387,7 +387,7 @@ const MODEL_PRICES = {
   seedance25_p4: SML_P4.price,
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
-  seedance26_flash: 15000, // Seedance 2.6 Flash, 30 seconds, native 720p.
+  seedance26_flash: 15000, // Seedance 2.6, 30 seconds, native 720p.
   seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
   kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz MC)
@@ -3136,7 +3136,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`🌊 Seedance 2.5 • Teks / hingga ${ONEOVER_SEEDANCE25_MAX_IMAGES} Foto Referensi`, 'mode_oneover_seedance25')],
     [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
-    [Markup.button.callback(`⚡ Seedance 2.6 Flash · Teks/gambar/video/audio · 30 detik · 720p · ${formatRupiah(MODEL_PRICES.seedance26_flash)}`, 'mode_seedance26_flash')],
+    [Markup.button.callback(`⚡ Seedance 2.6 · Teks/gambar/video/audio · 30 detik · 720p · ${formatRupiah(MODEL_PRICES.seedance26_flash)}`, 'mode_seedance26_flash')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
     [Markup.button.callback(`${octopusxMenuModel().label} · 30 detik · 480p · ${formatRupiah(octopusxMenuModel().price)} · 1–10 gambar · Prompt/TXT`, 'mode_ntvideo_standard')],
     [Markup.button.callback(`MAGI-2 · 15 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
@@ -3813,7 +3813,7 @@ function hargaText(
     line('video_seedance25_oneover', `Seedance 2.5 Teks / hingga ${ONEOVER_SEEDANCE25_MAX_IMAGES} foto (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}`),
     line('video_seedance25_12', `${SEEDANCE12.label} (480p, 1–10 gambar) — ${formatRupiah(MODEL_PRICES.seedance25_12)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
-    line('video_seedance26_flash', `Seedance 2.6 Flash (30 detik, 720p, hingga 10 gambar/5 video/5 audio referensi) — ${formatRupiah(MODEL_PRICES.seedance26_flash)}`),
+    line('video_seedance26_flash', `Seedance 2.6 (30 detik, 720p, hingga 10 gambar/5 video/5 audio referensi) — ${formatRupiah(MODEL_PRICES.seedance26_flash)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
     line('video_seedance25_standard_30', `${octopusxMenuModel().label} Teks/TXT / 1–10 foto (30s, 480p, audio) — ${formatRupiah(octopusxMenuModel().price)}`),
     line('video_magi_30', `MAGI-2 Teks / 1–10 foto (15s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
@@ -6736,7 +6736,7 @@ bot.on('callback_query', async (ctx) => {
       seedance25FlashPendingUploads: 0,
     });
     return ctx.editMessageText(
-      `⚡ *Seedance 2.6 Flash*\n\n30 detik · 720p · rasio 9:16 · ${formatRupiah(MODEL_PRICES.seedance26_flash)} per video.\n\n` +
+      `⚡ *Seedance 2.6*\n\n30 detik · 720p · rasio 9:16 · ${formatRupiah(MODEL_PRICES.seedance26_flash)} per video.\n\n` +
       'Kirim prompt setelah referensi siap. Referensi opsional: hingga 10 gambar, 5 video, dan 5 audio; ukuran maksimal 19MB per file. ' +
       'Video/audio referensi ikut menambah biaya provider. Tanpa referensi, mode teks saja.\n' +
       'Jika memakai referensi, sebutkan berurutan `图片1`, `视频1`, atau `音频1` di prompt.',
@@ -6876,7 +6876,7 @@ bot.on('callback_query', async (ctx) => {
       (images ? 'Urutan gambar dipertahankan sebagai urutan upload.\n' : '') +
       `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' || apiFinder26 ? ' atau file .txt UTF-8' : ''} maksimal ${maxPromptChars.toLocaleString('id-ID')} karakter.\n\n` +
       (apiFinder26
-        ? 'Paket: Seedance 2.6 Flash · 30 detik · 720p · rasio 9:16.'
+        ? 'Paket: Seedance 2.6 · 30 detik · 720p · rasio 9:16.'
         : draft.seedance25FlashProvider === 'p3_i2v'
         ? `Mode: foto + prompt, video 30 detik, hasil 1080p, ${draft.seedance25Ratio}.`
         : images > 0 && videos > 0
@@ -8450,7 +8450,7 @@ async function submitSeedance25FlashPrompt(
     );
   }
   if (apiFinder26 && (imageFileIds.length > 10 || videoFiles.length > 5 || audioFiles.length > 5)) {
-    return ctx.reply('Seedance 2.6 Flash menerima maksimal 10 gambar, 5 video, dan 5 audio referensi. Saldo belum dipotong.');
+    return ctx.reply('Seedance 2.6 menerima maksimal 10 gambar, 5 video, dan 5 audio referensi. Saldo belum dipotong.');
   }
   // Genjutsu has 1–10 character references and exactly one performance source.
   // Never silently fall back to ordinary Flash or mix in a stale draft's media.
@@ -8502,12 +8502,12 @@ async function submitSeedance25FlashPrompt(
   }
   if (apiFinder26) {
     const statusMsg = await retryTelegramRateLimit<{ message_id: number }>(() => ctx.reply(
-      '⏳ Seedance 2.6 Flash · 30 detik · 720p sedang diproses. Hasil dikirim otomatis...'
+      '⏳ Seedance 2.6 · 30 detik · 720p sedang diproses. Hasil dikirim otomatis...'
     ));
     runApiFinderSeedance26Flash(
       ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt,
       activeDraft.seedance25FlashRatio ?? '9:16', imageFileIds, videoFiles, audioFiles,
-    ).catch((error: any) => console.error(`[${userId}] Seedance 2.6 Flash error: ${describeError(error)}`));
+    ).catch((error: any) => console.error(`[${userId}] Seedance 2.6 error: ${describeError(error)}`));
     return;
   }
   const references: Required<Pick<Parameters<typeof picsart.generateSeedance25Flash>[0], 'images' | 'videos' | 'audios'>>
@@ -8800,7 +8800,7 @@ async function handleSeedance26FlashTxt(ctx: any) {
   } catch (error: any) {
     return ctx.reply(error.message);
   }
-  return submitSeedance25FlashPrompt(ctx, prompt, 'Seedance 2.6 Flash');
+  return submitSeedance25FlashPrompt(ctx, prompt, 'Seedance 2.6');
 }
 
 async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: number) {
@@ -10739,7 +10739,7 @@ bot.on('text', async (ctx) => {
     return submitSeedance25FlashPrompt(
       ctx,
       ctx.message.text,
-      session.seedance25FlashProvider === 'api_finder_26_flash' ? 'Seedance 2.6 Flash' : 'Seedance 2.5 Flash',
+      session.seedance25FlashProvider === 'api_finder_26_flash' ? 'Seedance 2.6' : 'Seedance 2.5 Flash',
     );
   }
 
@@ -13655,7 +13655,7 @@ async function runPicsartSeedance25(
   }
 }
 
-// ─── Seedance 2.6 Flash · API Finder · native 720p ───
+// ─── Seedance 2.6 · API Finder · native 720p ───
 
 async function runApiFinderSeedance26Flash(
   chatId: number,
@@ -13673,7 +13673,7 @@ async function runApiFinderSeedance26Flash(
   if (!apiKey || !hasPublicMediaHost()) {
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
-      'Seedance 2.6 Flash sementara tidak tersedia. Saldo belum dipotong.',
+      'Seedance 2.6 sementara tidak tersedia. Saldo belum dipotong.',
     ).catch(() => {});
     return;
   }
@@ -13742,7 +13742,7 @@ async function runApiFinderSeedance26Flash(
     stage = 'submit';
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
-      '⏳ Seedance 2.6 Flash sedang membuat video 720p. Hasil akan dikirim otomatis...',
+      '⏳ Seedance 2.6 sedang membuat video 720p. Hasil akan dikirim otomatis...',
     ).catch(() => {});
     const result = await generateApiFinderSeedance26Flash({
       prompt, ratio, imageUrls: images, videoUrls: videos, audioUrls: audios,
@@ -13759,7 +13759,7 @@ async function runApiFinderSeedance26Flash(
           const percent = Number.isFinite(progress) ? ` ${Math.max(0, Math.min(100, Math.round(progress!)))}%` : '';
           void bot.telegram.editMessageText(
             chatId, statusMsgId, undefined,
-            `⏳ Seedance 2.6 Flash sedang membuat video 720p${percent}...`,
+            `⏳ Seedance 2.6 sedang membuat video 720p${percent}...`,
           ).catch(() => {});
         }
       },
@@ -13774,7 +13774,7 @@ async function runApiFinderSeedance26Flash(
     delivered = await sendResult(
       chatId,
       'seedance-2.6-flash.mp4',
-      `⚡ Seedance 2.6 Flash · 720p · 30 detik · rasio ${ratio}\n\n/menu untuk buat lagi`,
+      `⚡ Seedance 2.6 · 720p · 30 detik · rasio ${ratio}\n\n/menu untuk buat lagi`,
       true,
       false,
       result.video,

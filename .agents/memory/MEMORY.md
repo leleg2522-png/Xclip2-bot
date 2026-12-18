@@ -18,7 +18,7 @@
 - [XclipAI referral scheme](xclip-referral-scheme.md) — 5% dari SETIAP top-up undangan masuk saldo utama pengundang; bonus cair hanya saat order PAID, idempotent via UNIQUE(order_id)
 - [Picsart account pools](picsart-account-pools.md) — reserve actual balances still exactly 500 for Seedance 2.5; leftovers remain usable by other models regardless of p500 tag.
 - [Seedance 2.5 routes](seedance-api.md) — P2 uses Mage; P3 I2V uses Edanbot at Rp20k/30s; P3 R2V remains Posbot; preserve Flash/MAGI.
-- [API Finder Seedance 2.6 Flash](api-finder-seedance26-flash.md) — Rp15k, native 720p/30s, text/images/video/audio; video reference duration adds upstream charges.
+- [Seedance 2.6 package](api-finder-seedance26-flash.md) — customer label omits “Flash”; Rp15k, native 720p/30s, references, with extra upstream billing for video references.
 - [Seedance P3 I2V Edanbot route](seedance-p3-edanbot.md) — Edanbot pool, 30s/Rp20k, one 16:9 image, no audio/video refs, required 1080p; R2V stays Posbot.
 - [Seedance 12s Picsart package](picsart-seedance12-product.md) — separate Rp4,499/12s/max-10-image product; native 480p is intentional, not mandatory 1080p finishing.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 share Edanbot primary; P4/P5 share Alriz MC and its database key pool.

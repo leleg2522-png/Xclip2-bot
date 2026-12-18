@@ -123,7 +123,7 @@ async function checkSeedance26FlashTxt() {
   await invoke();
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0][1], prompt);
-  assert.equal(submissions[0][2], 'Seedance 2.6 Flash');
+  assert.equal(submissions[0][2], 'Seedance 2.6');
   assert.equal(downloads[0].options.maxContentLength, API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS * 4 + 3);
 
   body = Buffer.from('x'.repeat(API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS + 1));
