@@ -41,6 +41,7 @@ import * as picsart from './picsart';
 import {
   generateApiFinderSeedance26Flash,
   type ApiFinderSeedance26FlashRatio,
+  API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS,
 } from './api-finder-seedance26-flash';
 import { VeniceSeedance25, VENICE_SEEDANCE25_PRICE, validateVenicePrompt, type VeniceJob } from './venice-seedance25';
 import { prepareVeniceReference, type VeniceMediaKind } from './venice-seedance25-media';
@@ -6873,7 +6874,7 @@ bot.on('callback_query', async (ctx) => {
         ? `✅ ${images} foto referensi siap.\n`
         : `✅ Referensi siap: ${images} gambar, ${videos} video, ${audios} audio.\n`) +
       (images ? 'Urutan gambar dipertahankan sebagai urutan upload.\n' : '') +
-      `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' ? ' atau file .txt UTF-8' : ''} maksimal ${maxPromptChars.toLocaleString('id-ID')} karakter.\n\n` +
+      `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' || apiFinder26 ? ' atau file .txt UTF-8' : ''} maksimal ${maxPromptChars.toLocaleString('id-ID')} karakter.\n\n` +
       (apiFinder26
         ? 'Paket: Seedance 2.6 Flash · 30 detik · 720p · rasio 9:16.'
         : draft.seedance25FlashProvider === 'p3_i2v'
@@ -8755,6 +8756,51 @@ async function handleSeedance25P3I2vTxt(ctx: any) {
     return ctx.reply(error.message);
   }
   return submitSeedance25FlashPrompt(ctx, prompt);
+}
+
+async function handleSeedance26FlashTxt(ctx: any) {
+  const userId = ctx.from.id;
+  const draft = getSession(userId);
+  if (draft.mode !== 'seedance25_flash_wait_prompt'
+    || draft.seedance25FlashProvider !== 'api_finder_26_flash'
+    || !draft.seedance25FlashDraftId) return;
+  const maxChars = API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS;
+  const doc = ctx.message.document;
+  try {
+    validateSeedance25TxtDocument(doc, maxChars);
+  } catch (error: any) {
+    return ctx.reply(error.message);
+  }
+  const draftId = draft.seedance25FlashDraftId;
+  let buffer: Buffer;
+  try {
+    const link = await retryTelegramFileRead<{ href: string }>(() => ctx.telegram.getFileLink(doc.file_id));
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer',
+      timeout: 30_000,
+      maxContentLength: maxChars * 4 + 3,
+    });
+    buffer = Buffer.from(response.data);
+  } catch {
+    const current = getSession(userId);
+    if (current.mode === 'seedance25_flash_wait_prompt'
+      && current.seedance25FlashDraftId === draftId
+      && current.seedance25FlashProvider === 'api_finder_26_flash') {
+      return ctx.reply(`File .txt tidak bisa diunduh atau terlalu besar. Kirim ulang UTF-8, maksimal ${maxChars.toLocaleString('id-ID')} karakter.`);
+    }
+    return;
+  }
+  const current = getSession(userId);
+  if (current.mode !== 'seedance25_flash_wait_prompt'
+    || current.seedance25FlashDraftId !== draftId
+    || current.seedance25FlashProvider !== 'api_finder_26_flash') return;
+  let prompt: string;
+  try {
+    prompt = decodeSeedance25Txt(buffer, maxChars, true);
+  } catch (error: any) {
+    return ctx.reply(error.message);
+  }
+  return submitSeedance25FlashPrompt(ctx, prompt, 'Seedance 2.6 Flash');
 }
 
 async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: number) {
@@ -10690,7 +10736,11 @@ bot.on('text', async (ctx) => {
   }
 
   if (session.mode === 'seedance25_flash_wait_prompt') {
-    return submitSeedance25FlashPrompt(ctx, ctx.message.text);
+    return submitSeedance25FlashPrompt(
+      ctx,
+      ctx.message.text,
+      session.seedance25FlashProvider === 'api_finder_26_flash' ? 'Seedance 2.6 Flash' : 'Seedance 2.5 Flash',
+    );
   }
 
   // ── Picsart Seedance 2.5 prompt (legacy callback/session IDs retained) ──
@@ -11572,6 +11622,9 @@ bot.on('document', async (ctx) => {
   if (session.mode === 'picsart_i2v_wait_image' && ['kling_v4', 'kling_v4_omni'].includes(session.picsartI2vModel ?? '')
     && doc.mime_type?.startsWith('image/')) return handleKling4ReferencePhoto(ctx, doc.file_id);
 
+  if (session.mode === 'seedance25_flash_wait_prompt' && session.seedance25FlashProvider === 'api_finder_26_flash') {
+    return handleSeedance26FlashTxt(ctx);
+  }
   if (session.mode === 'seedance25_flash_wait_prompt' && session.seedance25FlashProvider === 'p3_i2v') {
     return handleSeedance25P3I2vTxt(ctx);
   }

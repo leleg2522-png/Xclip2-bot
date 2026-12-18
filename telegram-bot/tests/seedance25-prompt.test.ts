@@ -12,6 +12,7 @@ import {
   validateSeedance25TxtDocument, decodeSeedance25Txt,
 } from '../src/seedance25-prompt';
 import { validateSeedance25Request, type Seedance25Settings } from '../src/seedance25-picsart';
+import { API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS } from '../src/api-finder-seedance26-flash';
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true);
@@ -79,6 +80,67 @@ async function checkP3PlainTextLimit() {
   }, 'x'.repeat(SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS + 1));
   assert.equal(replies.length, 1);
   assert.match(replies[0], /Prompt maksimal 5\.000 karakter/);
+}
+
+async function checkSeedance26FlashTxt() {
+  let session: any = {
+    mode: 'seedance25_flash_wait_prompt',
+    seedance25FlashProvider: 'api_finder_26_flash',
+    seedance25FlashDraftId: 'draft-26',
+  };
+  let body = Buffer.from(' ');
+  const replies: string[] = [];
+  const submissions: any[][] = [];
+  const downloads: any[] = [];
+  let replaceDraftDuringDownload = false;
+  const context = vm.createContext({
+    Buffer,
+    API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS,
+    getSession: () => session,
+    validateSeedance25TxtDocument,
+    decodeSeedance25Txt,
+    retryTelegramFileRead: async (fn: any) => fn(),
+    telegramHttp: { get: async (url: string, options: any) => {
+      downloads.push({ url, options });
+      if (replaceDraftDuringDownload) {
+        session = { ...session, seedance25FlashDraftId: 'new-draft' };
+        replaceDraftDuringDownload = false;
+      }
+      return { data: body };
+    } },
+    submitSeedance25FlashPrompt: async (...args: any[]) => { submissions.push(args); },
+  });
+  vm.runInContext(functionCode('handleSeedance26FlashTxt'), context);
+  const invoke = (file: any = {}) => context.handleSeedance26FlashTxt({
+    from: { id: 99 },
+    message: { document: { file_id: 'txt-1', file_name: 'prompt.txt', file_size: 3, ...file } },
+    telegram: { getFileLink: async (fileId: string) => ({ href: `https://telegram.test/${fileId}` }) },
+    reply: async (message: string) => { replies.push(message); },
+  });
+
+  const prompt = '😀'.repeat(API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS);
+  body = Buffer.from(prompt);
+  await invoke();
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0][1], prompt);
+  assert.equal(submissions[0][2], 'Seedance 2.6 Flash');
+  assert.equal(downloads[0].options.maxContentLength, API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS * 4 + 3);
+
+  body = Buffer.from('x'.repeat(API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS + 1));
+  await invoke();
+  assert.equal(submissions.length, 1, 'Reject more than 5,000 Unicode characters');
+  assert.match(replies.at(-1)!, /5\.000 karakter/);
+  const downloadsBeforeInvalid = downloads.length;
+  await invoke({ file_name: 'prompt.pdf' });
+  await invoke({ file_size: API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS * 4 + 4 });
+  assert.equal(downloads.length, downloadsBeforeInvalid, 'Reject non-TXT and oversized files before downloading');
+
+  session = { ...session, seedance25FlashDraftId: 'old-draft' };
+  replaceDraftDuringDownload = true;
+  body = Buffer.from('stale prompt');
+  await invoke();
+  assert.equal(submissions.length, 1, 'Do not submit a file for a replaced draft');
+  assert.match(source, /session\.seedance25FlashProvider === 'api_finder_26_flash'\)\s*\{\s*return handleSeedance26FlashTxt\(ctx\);/);
 }
 
 function harness() {
@@ -305,7 +367,7 @@ async function main() {
   assert.deepEqual(invalid.waits, [8000]);
   assert.equal(invalid.jobs.length, 0, 'No paid generate after reference failure');
   assert.match(invalid.messages[0], /Referensi tidak bisa dibaca/);
-  checkDecoding(); await checkP3PlainTextLimit(); await checkFlow(); await checkDocumentToProviderPayload();
+  checkDecoding(); await checkP3PlainTextLimit(); await checkSeedance26FlashTxt(); await checkFlow(); await checkDocumentToProviderPayload();
   console.log('PASS Seedance 2.5 TXT: strict UTF-8, full long prompt, bounds, retry, references, shared text/TXT claim, cancellation and isolation.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
