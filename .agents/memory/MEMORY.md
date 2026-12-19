@@ -35,7 +35,7 @@
 - [Picsart MiniMax H3](picsart-minimax-h3.md) — H3 Max delivers native 768p directly; first frame is image_url and optional last frame is end_image_url.
 - [Picsart Kling Omni](picsart-kling-omni.md) — verified I2V contract is Kling v3 Omni Standard, 9:16, 12s, native 720p with audio; completion uses result.url.
 - [Renderful ByteDance Upscaler](renderful-bytedance-upscaler.md) — public 1K/Rp500 tool uses a Railway DB key pool; rotate only before submit and refund every failed delivery.
-- [Picsart Decodo ISP egress](picsart-vps-egress-proxy.md) — ISP stays primary; user wants automatic direct failover during outages and automatic ISP recovery, not disabling it.
+- [Picsart Decodo ISP egress](picsart-vps-egress-proxy.md) — direct Railway is currently default after all Decodo ISP IPs hit Cloudflare 403; auto mode keeps ISP->direct fallback.
 - [Picsart AI Clipper](picsart-ai-clipper.md) — bot credentials live-verified for clip analysis via ISP proxy; completion has no rendered MP4, so export needs a separate solution.
 - [HappyWAN character reference](happywan-character-reference.md) — image conditioning retains broad design but does not lock exact character identity or details.
 - [Heygen and Banana 2.1](picsart-heygen-banana.md) — Xclip Motion: Wan 480p → mandatory Renderful 1080p, 15s reference cap; Heygen and Banana remain independent.
