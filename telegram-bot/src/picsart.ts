@@ -59,12 +59,21 @@ const DEVICE_ID = process.env.PICSART_DEVICE_ID || "a.c.mq6gtspz.7f0f162c-5ab2-4
 const USER_AGENT = process.env.PICSART_UA ||
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36';
 
-// Direct Railway egress is default after Decodo ISP ranges were challenged by Cloudflare.
-// Set PICSART_PROXY_MODE=auto (ISP -> direct fallback) or isp (ISP only) to re-enable Decodo.
+// Picsart transport selection:
+// - If PICSART_RELAY_URL is set and PICSART_PROXY_MODE is unset -> defaults to 'relay-auto' (Relay -> direct fallback).
+// - Set PICSART_PROXY_MODE=relay for strict relay-only mode (no direct Railway egress).
+// - Otherwise defaults to 'direct' Railway egress (or 'auto'/'isp' to re-enable Decodo).
 // Accepted/ambiguous paid jobs are never replayed.
-const PICSART_PROXY_MODE = (process.env.PICSART_PROXY_MODE ?? 'direct').trim().toLowerCase();
-if (!['auto', 'direct', 'isp'].includes(PICSART_PROXY_MODE)) {
-  throw new Error('PICSART_PROXY_MODE_INVALID: gunakan direct, auto, atau isp');
+const PICSART_PROXY_MODE = (
+  process.env.PICSART_PROXY_MODE ?? (process.env.PICSART_RELAY_URL?.trim() ? 'relay-auto' : 'direct')
+).trim().toLowerCase();
+const PICSART_RELAY_URLS = (process.env.PICSART_RELAY_URL ?? '')
+  .split(/[\s,]+/)
+  .map(u => u.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const PICSART_RELAY_SECRET = process.env.PICSART_RELAY_SECRET?.trim() ?? '';
+if (!['auto', 'direct', 'isp', 'relay', 'relay-auto'].includes(PICSART_PROXY_MODE)) {
+  throw new Error('PICSART_PROXY_MODE_INVALID: gunakan direct, relay, relay-auto, auto, atau isp');
 }
 
 let decodoAgents: HttpsProxyAgent<string>[] = [];
@@ -72,6 +81,29 @@ let usesRotatingGateway = false;
 
 if (PICSART_PROXY_MODE === 'direct') {
   console.log('[picsart:proxy] Direct Railway egress active (mode=direct); Decodo proxy disabled');
+} else if (PICSART_PROXY_MODE === 'relay' || PICSART_PROXY_MODE === 'relay-auto') {
+  if (!PICSART_RELAY_URLS.length || !PICSART_RELAY_SECRET) {
+    throw new Error(
+      'PICSART_RELAY_CONFIG_MISSING: PICSART_RELAY_URL dan PICSART_RELAY_SECRET wajib diisi untuk mode relay/relay-auto'
+    );
+  }
+  const relayHosts = PICSART_RELAY_URLS.map(raw => {
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new Error('PICSART_RELAY_URL_INVALID: gunakan URL https:// yang valid');
+    }
+    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+      throw new Error('PICSART_RELAY_URL_INVALID: PICSART_RELAY_URL wajib https://');
+    }
+    return parsed.host;
+  });
+  console.log(
+    `[picsart:proxy] Relay active (mode=${PICSART_PROXY_MODE}); relays=${relayHosts.length} (${relayHosts.join(', ')}); ` +
+    (PICSART_PROXY_MODE === 'relay-auto' ? 'direct fallback enabled' : 'direct egress disabled')
+  );
 } else {
   const DECODO_PROXY_USERNAME = process.env.DECODO_PROXY_USERNAME?.trim();
   const DECODO_PROXY_PASSWORD = process.env.DECODO_PROXY_PASSWORD?.trim();
@@ -133,10 +165,12 @@ if (PICSART_PROXY_MODE === 'direct') {
 }
 
 const http = createPicsartConnection({
-  mode: PICSART_PROXY_MODE as 'auto' | 'isp' | 'direct',
+  mode: PICSART_PROXY_MODE as 'auto' | 'isp' | 'direct' | 'relay' | 'relay-auto',
   agent: decodoAgents[0],
   agents: decodoAgents,
   ispAgentCount: decodoAgents.length,
+  relayUrls: PICSART_RELAY_URLS,
+  relaySecret: PICSART_RELAY_SECRET,
   rotatingIspGateway: usesRotatingGateway,
   rotateIspRequests: usesRotatingGateway,
 });
