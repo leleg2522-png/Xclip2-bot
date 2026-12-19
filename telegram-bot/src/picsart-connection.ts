@@ -69,6 +69,7 @@ export function createPicsartConnection(options: {
   now?: () => number;
   log?: (message: string) => void;
   recoveryDelayMs?: number;
+  cloudflareChallengeCooldownMs?: number;
 }): AxiosInstance {
   const agents = options.agents?.length ? [...options.agents] : options.agent ? [options.agent] : [];
   const ispCount = options.ispAgentCount ?? agents.length;
@@ -79,6 +80,10 @@ export function createPicsartConnection(options: {
   const now = options.now ?? Date.now;
   const log = options.log ?? console.log;
   const recoveryDelay = options.recoveryDelayMs ?? 60_000;
+  const cloudflareChallengeCooldown = Math.max(
+    recoveryDelay,
+    options.cloudflareChallengeCooldownMs ?? 5 * 60_000,
+  );
   const probe = options.probe ?? (async (agent: unknown) => {
     const response = await probeClient.get('https://api.picsart.com/', {
       httpAgent: agent, httpsAgent: agent, validateStatus: () => true,
@@ -93,11 +98,20 @@ export function createPicsartConnection(options: {
   let lastFailoverSummaryAt = Number.NEGATIVE_INFINITY;
   let suppressedFailoverEvents = 0;
 
+  function nextRecoveryDelay(): number {
+    const current = now();
+    const nextAvailableAt = Math.min(...unavailableUntil.filter(until => until > current));
+    return Number.isFinite(nextAvailableAt)
+      ? Math.max(recoveryDelay, nextAvailableAt - current)
+      : recoveryDelay;
+  }
+
   function fallback() {
     if (route === 'direct') return;
     route = 'direct';
-    probeAt = now() + recoveryDelay;
-    log('[picsart:proxy] No healthy ISP/datacenter endpoint available; switching to DIRECT; hosting IP visible to Picsart; proxy recovery check after 60s on next request');
+    const retryAfterMs = nextRecoveryDelay();
+    probeAt = now() + retryAfterMs;
+    log(`[picsart:proxy] No healthy ISP/datacenter endpoint available; switching to DIRECT; hosting IP visible to Picsart; proxy recovery check after ${Math.ceil(retryAfterMs / 1000)}s on next request`);
   }
 
   function endpointLabel(index: number): string {
@@ -145,7 +159,10 @@ export function createPicsartConnection(options: {
   }
 
   async function switchAfterFailure(failedProxy: number, reason: string) {
-    unavailableUntil[failedProxy] = now() + recoveryDelay;
+    const cooldown = reason === 'CLOUDFLARE_CHALLENGE_403'
+      ? cloudflareChallengeCooldown
+      : recoveryDelay;
+    unavailableUntil[failedProxy] = Math.max(unavailableUntil[failedProxy], now() + cooldown);
     // Late failures from an older endpoint must not displace a healthy one.
     if (route === 'isp' && activeProxy !== failedProxy && unavailableUntil[activeProxy] <= now()) return;
     if (!probing) {
@@ -179,7 +196,7 @@ export function createPicsartConnection(options: {
             log(`[picsart:proxy] Proxy connectivity recovered; switching back to ${endpointLabel(next)}`);
           }
         } catch { /* Stay direct; never log proxy credentials or request configs. */ }
-        finally { probeAt = now() + recoveryDelay; }
+        finally { probeAt = now() + nextRecoveryDelay(); }
       })().finally(() => { probing = undefined; });
     }
     await probing;

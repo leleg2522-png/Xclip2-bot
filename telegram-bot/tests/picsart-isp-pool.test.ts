@@ -38,7 +38,7 @@ function harness(size = 10, ispAgentCount = size) {
   });
   return {
     client, reads, probes, logs, failing, probeFailing,
-    advance: () => { clock += 60_000; },
+    advance: (ms = 60_000) => { clock += ms; },
     rejection: () => { failure = '407'; },
     cloudflareChallenge: () => { failure = 'cf403'; },
     holdProbes: (hold: () => Promise<void>) => { onProbe = hold; },
@@ -66,6 +66,25 @@ async function main() {
   cloudflare.cloudflareChallenge();
   assert.equal((await cloudflare.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' })).status, 200);
   assert.deepEqual(cloudflare.reads.map(read => read.index), [0, 1]);
+
+  // A homepage probe cannot immediately reactivate an endpoint after a
+  // Cloudflare challenge; keep it in cooldown until the longer retry window.
+  const challengedGateway = harness(1, 1);
+  challengedGateway.cloudflareChallenge();
+  await challengedGateway.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' });
+  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0, -1]);
+  for (let minute = 0; minute < 4; minute++) {
+    challengedGateway.advance();
+    await challengedGateway.client.get('https://api.picsart.com/guard/credits');
+    assert.equal(challengedGateway.reads.at(-1)!.index, -1, 'Stay on the existing direct fallback during challenge cooldown');
+    assert.equal(challengedGateway.probes.length, 0, 'Do not use the homepage probe before the challenge cooldown expires');
+  }
+  challengedGateway.advance();
+  challengedGateway.failing.delete(0);
+  challengedGateway.probeFailing.delete(0);
+  await challengedGateway.client.get('https://api.picsart.com/guard/credits');
+  assert.equal(challengedGateway.reads.at(-1)!.index, 0, 'Recheck ISP only after the challenge cooldown');
+  assert.equal(challengedGateway.probes.length, 1);
 
   // All ten checked before direct; later recover to any healthy ISP.
   const exhausted = harness();
