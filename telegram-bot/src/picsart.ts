@@ -139,6 +139,7 @@ const http = createPicsartConnection({
   agent: decodoPrimaryAgent,
   agents: [...decodoAgents, ...dcAgents],
   ispAgentCount: decodoAgents.length,
+  rotatingIspGateway: decodoPorts.includes('10000'),
 });
 
 // Picsart returns any 2xx (e.g. 200 OK or 201 Created) on success.

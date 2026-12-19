@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { AxiosError, type AxiosAdapter } from 'axios';
 import { createPicsartConnection } from '../src/picsart-connection';
 
-function harness(size = 10, ispAgentCount = size) {
+function harness(size = 10, ispAgentCount = size, rotatingIspGateway = false) {
   const agents = Array.from({ length: size }, (_, index) => ({ index }));
   const reads: Array<{ index: number; url: string }> = [], probes: number[] = [], logs: string[] = [];
   const failing = new Set([0]);
@@ -28,7 +28,7 @@ function harness(size = 10, ispAgentCount = size) {
     return { status: 200, statusText: 'OK', config, headers: {}, data: {} };
   };
   const client = createPicsartConnection({
-    mode: 'auto', agents, ispAgentCount, adapter, now: () => clock, log: text => logs.push(text),
+    mode: 'auto', agents, ispAgentCount, rotatingIspGateway, adapter, now: () => clock, log: text => logs.push(text),
     probe: async (agent, index) => {
       assert.equal(agent, agents[index]);
       probes.push(index);
@@ -67,24 +67,18 @@ async function main() {
   assert.equal((await cloudflare.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' })).status, 200);
   assert.deepEqual(cloudflare.reads.map(read => read.index), [0, 1]);
 
-  // A homepage probe cannot immediately reactivate an endpoint after a
-  // Cloudflare challenge; keep it in cooldown until the longer retry window.
-  const challengedGateway = harness(1, 1);
+  // A Cloudflare challenge is not an outage for a provider-managed rotating
+  // gateway. Keep the gateway active instead of quarantining all its exit IPs.
+  const challengedGateway = harness(1, 1, true);
   challengedGateway.cloudflareChallenge();
-  await challengedGateway.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' });
-  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0, -1]);
-  for (let minute = 0; minute < 4; minute++) {
-    challengedGateway.advance();
-    await challengedGateway.client.get('https://api.picsart.com/guard/credits');
-    assert.equal(challengedGateway.reads.at(-1)!.index, -1, 'Stay on the existing direct fallback during challenge cooldown');
-    assert.equal(challengedGateway.probes.length, 0, 'Do not use the homepage probe before the challenge cooldown expires');
-  }
-  challengedGateway.advance();
+  assert.equal((await challengedGateway.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' })).status, 403);
+  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0], 'Do not retry the challenged refresh through another route');
+  assert.equal(challengedGateway.probes.length, 0, 'Do not health-probe or quarantine the rotating gateway');
+  assert.ok(challengedGateway.logs.some(text => text.includes('keeping the gateway active')));
   challengedGateway.failing.delete(0);
-  challengedGateway.probeFailing.delete(0);
   await challengedGateway.client.get('https://api.picsart.com/guard/credits');
-  assert.equal(challengedGateway.reads.at(-1)!.index, 0, 'Recheck ISP only after the challenge cooldown');
-  assert.equal(challengedGateway.probes.length, 1);
+  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0, 0], 'Next request stays on the rotating gateway');
+  assert.ok(!challengedGateway.logs.some(text => text.includes('switching to DIRECT')));
 
   // All ten checked before direct; later recover to any healthy ISP.
   const exhausted = harness();
