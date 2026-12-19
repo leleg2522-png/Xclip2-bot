@@ -31,6 +31,7 @@ export function videoFamilyForCallback(data: string): VideoFamilyId | undefined 
   if (data === 'mode_seedance12') return 'seedance';
   if (data === 'mode_vgenv_h3') return 'xclip';
   if (data === 'mode_genjutsu') return 'genjutsu';
+  if (data === 'mode_api_finder_kling45') return 'kling';
   if (data === 'mode_bvideo_vela') return 'vela';
   if (data === 'mode_bvideo_muse') return 'muse';
   if (data === 'mode_bvideo_deapi_ltx') return 'ltx';

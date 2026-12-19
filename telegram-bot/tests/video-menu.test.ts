@@ -55,6 +55,7 @@ const context = vm.createContext({
     picsart_seedance_25_flash: 6000,
     picsart_pixverse_v7_fusion: 3500,
       seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 3500, mage_happywan_45s: 12000, posbot_seedance25: 20000,
+    kling45_api_finder: 16000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
@@ -162,6 +163,11 @@ const main = JSON.parse(JSON.stringify(vm.runInContext('mainMenuKeyboard().reply
 const seedance26 = modelRows.flat().find((button: any) => button.callback_data === 'mode_seedance26_flash');
 assert.match(seedance26.text, /^⚡ Seedance 2\.6\b/);
 assert.doesNotMatch(seedance26.text, /Flash/);
+const kling45ApiFinder = modelRows.flat().find((button: any) => button.callback_data === 'mode_api_finder_kling45');
+assert.match(kling45ApiFinder.text, /^🎬 Kling 4\.5 API Finder · 45 detik · 1080p · Rp16\.000$/);
+assert.equal(videoFamilyForCallback('mode_api_finder_kling45'), 'kling');
+assert.equal(modelControlKeyForCallback('mode_api_finder_kling45'), 'video_kling45_api_finder');
+assert.equal(vm.runInContext("generationDraftKindForStart('mode_api_finder_kling45')", context), 'seedance25_flash');
 const expected = [
   'mode_seedance12',
   'mode_ntvideo', 'mode_ntvideo_magi', 'mode_ntvideo_standard',
@@ -169,7 +175,7 @@ const expected = [
   'mode_bvideo_vela', 'mode_bvideo_muse', 'mode_bvideo_deapi_ltx', 'mode_bvideo_deapi_h3',
   'menu_kling_list', 'mode_har_heygen',
   'mode_pi2v_seedance_2_mini', 'mode_pi2v_seedance_2_fast', 'mode_pi2v_seedance_2',
-  'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance26_flash', 'mode_seedance25_p2',
+  'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance26_flash', 'mode_api_finder_kling45', 'mode_seedance25_p2',
   'mode_seedance25_flash_p2_15', 'mode_seedance25_flash_p2_30',
   'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan', 'mode_happywan_45s', 'mode_mage_happywan_45s',
   'mode_pi2v_creatify_boreal', 'mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast', 'mode_pi2v_pixverse_v6', 'mode_pi2v_pixverse_v7_fusion',
@@ -221,7 +227,7 @@ for (const family of VIDEO_FAMILIES) {
   assert.equal(vm.runInContext(`isGenerationEntryCallback(${JSON.stringify(callback)})`, context), false);
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
-assert.deepEqual(counts, { kling: 13, seedance: 18, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
+assert.deepEqual(counts, { kling: 14, seedance: 18, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
   gemini: 3, ltx: 3, grok: 1, pixverse: 2, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);

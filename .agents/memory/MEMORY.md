@@ -53,6 +53,7 @@
 - [Rekalume image HAR](rekalume-image-har.md) — Banana Pro edit completed at real 1K/4K; sanitized capture lacks auth, so it cannot independently replay generation.
 - [SnapGen MUSE](snapgen-muse.md) — image and video Rp500 each; verify api.snapgen.ai-specific contracts, not similarly named docs.
 - [SnapGen Nano Banana 3](snapgen-banana3.md) — user chose replacing Mage with SnapGen at Rp500/image; the official UAPI supports 8K.
+- [API Finder Kling 4.5 route](api-finder-kling45.md) — for 45s/1080p use the per-video model `kling-4.5-mo-MF`, not the per-second variant.
 - [Video menu organization](video-menu-organization.md) — user prefers grouping by model family, not by use case; menu cleanup must preserve existing models and pricing.
 - [Workspace dependency recovery](workspace-dependency-recovery.md) — when a workspace package fetch is blocked, offline filtered installs may restore only the needed artifact dependency closure.
 - [External PostgreSQL client isolation](external-postgres-client.md) — isolate external connection parameters from inherited Replit PG settings to avoid checking the wrong database.
