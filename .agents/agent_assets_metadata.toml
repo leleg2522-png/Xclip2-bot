@@ -2098,3 +2098,17 @@ mtime_ms = 1797181142431
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/774ad10f-b122-4204-aa7c-a0cda88d4188/69dde751-6876-4a5c-89f6-6123108b815f"
 storage_version_token = "1797181168048390"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "iJCwRwsug0BEJkMZM2CAQ"
+uri = "file://generated-artifacts/newtake-pool-grabber.zip"
+type = "unspecified"
+title = "Newtake Pool Grabber (Chrome Extension)"
+description = "Ekstrak ZIP lalu Load unpacked di chrome://extensions untuk ambil refreshToken, webid, fpRequestId dan kirim 1-klik ke Newtake pool Railway."
+logical_id = "4c01c1fc-1591-447f-a7a2-a63f1382b19b"
+content_hash = "sha256:785f44fb97d85ece906f49ac0ca104b35bd60324e6b0085308c125b9d75131ce"
+size = 5488
+mtime_ms = 1797695314067
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/4c01c1fc-1591-447f-a7a2-a63f1382b19b/e374cd4d-5c12-4f82-be78-d44ca6c7de27"
+storage_version_token = "1797695374450055"
+content_type = "application/octet-stream"
