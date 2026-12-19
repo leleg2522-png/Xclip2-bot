@@ -5,22 +5,26 @@ description: Rules for hiding Railway behind static Decodo ISP proxy endpoints
 
 # Picsart Decodo ISP egress
 
-**Current rule:** Keep Decodo ISP primary. The user says there are ten ISP IPs
-and requests that they be used in turn when a connection fails. Try the other
-ISP endpoints, then the separately supplied datacenter pool, before direct
-Railway egress; recover ISP automatically.
+**Current rule:** Keep Decodo ISP primary. The user's selected rotating ISP
+gateway uses the same `isp.decodo.com:10000` endpoint for requests; Decodo
+rotates the egress IP behind that gateway. `pool=1` means one configured
+gateway endpoint, not one ISP egress IP. Keep the separate datacenter pool as
+backup, then direct egress only when both proxy paths fail; recover ISP
+automatically.
 
-**Critical distinction:** When the user says to rotate between ISP proxies, they
-mean the bot should fail over across the user's distinct ISP static ports. Do
-not treat Decodo's single port `10000` rotating gateway as equivalent; that is
-one configured endpoint, not bot-side rotation across the ISP pool.
+**Critical distinction:** The user means provider-side IP rotation through the
+rotating gateway, not bot-side round-robin across distinct static ISP ports.
+Do not ask for a list of different ports or replace port `10000` with static
+ports unless the user explicitly requests static endpoints.
 
-**Why:** Production was configured with only port `10000` (`pool=1`) even though
-the user had asked to rotate between ISP endpoints.
+**Why:** The user clarified that the rotating endpoint uses the same port for
+all requests; the earlier interpretation of `pool=1` as a single ISP IP was
+wrong.
 
-**How to apply:** Confirm the distinct purchased ports before changing Railway.
-The repeated `isp.decodo.com:10000` lines are the same gateway and do not reveal
-the user's static port list. Never invent ports or overwrite credentials.
+**How to apply:** Preserve `isp.decodo.com:10000` as the ISP rotating gateway.
+Country usage reports show aggregate past traffic only; they do not identify
+the current egress IP, which IP received a Cloudflare challenge, or whether an
+IP is permanently blocked.
 
 Do not disable ISP globally as the outage workaround.
 
@@ -43,7 +47,7 @@ only after a successful connectivity probe, not merely because a cooldown
 expired. Preserve existing country targeting and credentials.
 
 **Normal ISP rule (when restored):** Route every Picsart refresh, upload, submit,
-and poll through the static Decodo ISP proxy. In ISP mode fail closed when
+and poll through the selected Decodo ISP proxy. In ISP mode fail closed when
 credentials are missing; do not silently fall back to direct egress.
 
 **Why:** Self-hosted VPS CONNECT tunnels were intermittently reset, while direct Railway egress exposed the hosting IP. Decodo's ISP endpoints provide managed intermediary IPs without the VPS tunnel dependency.
