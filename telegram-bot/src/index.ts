@@ -17050,7 +17050,7 @@ app.listen(PORT, () => {
   } catch {
     console.error('Model availability storage failed; model starts are disabled until status is available.');
   }
-  bot.launch({ allowedUpdates: ['message', 'callback_query'] });
+  void launchBotWithConflictRetry();
   console.log('✅ Bot berjalan...');
   await refundExpiredBridgeJobs();
   setInterval(() => { void refundExpiredBridgeJobs().catch((e: any) => console.error('Bridge refund recovery error:', e?.message ?? e)); }, 60_000);
@@ -17109,11 +17109,38 @@ process.on('uncaughtException', (err) => {
   console.error('⚠️ Uncaught exception:', err);
 });
 
+let botShuttingDown = false;
+
+async function launchBotWithConflictRetry() {
+  let attempt = 0;
+  while (!botShuttingDown) {
+    attempt++;
+    try {
+      await bot.launch({ allowedUpdates: ['message', 'callback_query'] });
+      return;
+    } catch (err: any) {
+      if (botShuttingDown) return;
+      const code = err?.response?.error_code;
+      const isConflict = code === 409 || /409:\s*Conflict/i.test(String(err?.message ?? ''));
+      const isTransient = isTransientNetworkError(err);
+      if (isConflict || isTransient) {
+        const delayMs = isConflict ? 4000 : Math.min(15_000, 2000 * attempt);
+        console.warn(`⚠️ Telegram polling berhenti (${isConflict ? '409 Conflict saat swap deploy' : 'network blip'}), retry #${attempt} dalam ${delayMs / 1000}s...`);
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+        continue;
+      }
+      console.error('⚠️ bot.launch gagal:', err);
+      await new Promise(resolve => setTimeout(resolve, 10_000));
+    }
+  }
+}
+
 // Telegraf's bot.stop() throws "Bot is not running!" if launch never fully
 // completed (e.g. startup was delayed by a network/DB outage) or if it was
 // already stopped. Thrown from inside a signal handler that becomes an
 // uncaughtException, so guard it — a shutdown attempt must never crash noisily.
 function stopBot(signal: string) {
+  botShuttingDown = true;
   try {
     bot.stop(signal);
   } catch (e: any) {
