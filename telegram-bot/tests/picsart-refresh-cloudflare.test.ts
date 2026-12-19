@@ -62,6 +62,15 @@ async function main() {
     '[picsart] Refresh blocked by Cloudflare for #14431; credential remains available',
   ]);
 
+  const empty400 = refreshContext({
+    status: 400,
+    data: '',
+    headers: {},
+  });
+  await assert.rejects(empty400.context.doRefresh(14431), /PICSART_REFRESH_FAILED status 400/);
+  assert.deepEqual(empty400.writes, [], 'Empty-body HTTP 400 (e.g. proxy error) does not mark the credential dead');
+  assert.deepEqual(empty400.notices, [], 'Empty-body HTTP 400 does not notify owner of a dead token');
+
   const invalid = refreshContext({
     status: 403,
     data: { error: 'invalid_refresh_token' },

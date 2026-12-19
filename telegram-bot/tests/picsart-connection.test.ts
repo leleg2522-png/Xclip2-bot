@@ -127,7 +127,10 @@ async function main() {
   assert.equal(rotating.agents[0].proxy.port, '10000');
   assert.equal(rotating.agents[0].proxy.hostname, 'isp.decodo.com');
   assert.deepEqual(Array.from(rotating.agents, agent => decodeURIComponent(agent.proxy.username)),
-    ['fixture:user-country-hk', 'fixture:user-country-sg', 'fixture:user-country-de']);
+    ['user-fixture:user-country-hk', 'user-fixture:user-country-sg', 'user-fixture:user-country-de']);
+  const rotatingPrefixed = startup({ ...secrets, DECODO_PROXY_USERNAME: 'user-fixture:user-country-us', DECODO_PROXY_PORT: '10000' });
+  assert.deepEqual(Array.from(rotatingPrefixed.agents, agent => decodeURIComponent(agent.proxy.username)),
+    ['user-fixture:user-country-hk', 'user-fixture:user-country-sg', 'user-fixture:user-country-de']);
   assert.ok(rotating.agents.every(agent => agent.proxy.port === '10000'));
   assert.doesNotMatch(rotating.logs.join(' '), /fixture|password/);
   const rotatingExplicit = startup({ ...secrets, DECODO_PROXY_PORTS: '10000,10000' });

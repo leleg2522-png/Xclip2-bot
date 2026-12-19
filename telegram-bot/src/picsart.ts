@@ -102,9 +102,10 @@ if (!decodoPorts.length || decodoPorts.length > 10
 }
 const DECODO_ROTATING_COUNTRIES = ['hk', 'sg', 'de'] as const;
 const usesRotatingGateway = decodoPorts.includes('10000');
+const decodoBaseUsername = DECODO_PROXY_USERNAME!.replace(/^user-/i, '').replace(/-country-[a-z]{2}$/i, '');
 const decodoAgents = usesRotatingGateway
   ? DECODO_ROTATING_COUNTRIES.map(country => {
-    const username = `${DECODO_PROXY_USERNAME!.replace(/-country-[a-z]{2}$/i, '')}-country-${country}`;
+    const username = `user-${decodoBaseUsername}-country-${country}`;
     return new HttpsProxyAgent(
       `http://${encodeURIComponent(username)}:${encodeURIComponent(DECODO_PROXY_PASSWORD!)}@` +
       `${process.env.DECODO_PROXY_HOST || 'isp.decodo.com'}:10000`

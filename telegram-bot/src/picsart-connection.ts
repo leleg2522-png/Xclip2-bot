@@ -52,8 +52,18 @@ export function isPicsartCloudflareChallenge(response: PicsartResponseSummary | 
   return cfMitigated === 'challenge' || (isHtml && hasCloudflareEvidence && hasChallengePage);
 }
 
+function hasNonEmptyResponseBody(data: unknown): boolean {
+  if (data === null || data === undefined) return false;
+  if (Buffer.isBuffer(data)) return data.length > 0 && data.toString('utf8', 0, 256).trim().length > 0;
+  if (typeof data === 'string') return data.trim().length > 0;
+  if (typeof data === 'object') return Object.keys(data as Record<string, unknown>).length > 0;
+  return true;
+}
+
 export function isPermanentPicsartCredentialRejection(response: PicsartResponseSummary): boolean {
-  return [400, 401, 403].includes(response.status) && !isPicsartCloudflareChallenge(response);
+  if (![400, 401, 403].includes(response.status) || isPicsartCloudflareChallenge(response)) return false;
+  if (response.status === 400 && !hasNonEmptyResponseBody(response.data)) return false;
+  return true;
 }
 
 /** Switch transport only; never rerun generation orchestration or accepted jobs. */
