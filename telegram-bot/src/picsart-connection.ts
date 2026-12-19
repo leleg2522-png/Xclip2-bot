@@ -2,8 +2,7 @@ import axios, { type AxiosAdapter, type AxiosInstance, type AxiosResponse, type 
 
 export type PicsartConnectionMode = 'auto' | 'isp' | 'direct';
 type RouteConfig = InternalAxiosRequestConfig & {
-  _picsartRoute?: 'isp' | 'direct';
-  _picsartDirectRetry?: boolean;
+  _picsartRoute?: 'isp' | 'blocked';
   _picsartProxyIndex?: number;
   _picsartTriedProxies?: number[];
 };
@@ -71,10 +70,11 @@ export function createPicsartConnection(options: {
   recoveryDelayMs?: number;
   rotatingIspGateway?: boolean;
 }): AxiosInstance {
+  if (options.mode === 'direct') throw new Error('PICSART_DIRECT_EGRESS_DISABLED');
   const agents = options.agents?.length ? [...options.agents] : options.agent ? [options.agent] : [];
   const ispCount = options.ispAgentCount ?? agents.length;
   if (!Number.isInteger(ispCount) || ispCount < 0 || ispCount > agents.length) throw Error('PROXY_POOL_ORDER_INVALID');
-  if (options.mode !== 'direct' && !agents.length) throw new Error('DECODO_PROXY_CONFIG_MISSING');
+  if (!agents.length) throw new Error('DECODO_PROXY_CONFIG_MISSING');
   const client = axios.create({ timeout: 120_000, proxy: false, ...(options.adapter ? { adapter: options.adapter } : {}) });
   const probeClient = axios.create({ timeout: 10_000, proxy: false });
   const now = options.now ?? Date.now;
@@ -86,7 +86,7 @@ export function createPicsartConnection(options: {
     });
     return response.status >= 200 && response.status < 400;
   });
-  let route: 'isp' | 'direct' = options.mode === 'direct' ? 'direct' : 'isp';
+  let route: 'isp' | 'blocked' = 'isp';
   let activeProxy = 0;
   const unavailableUntil = agents.map(() => 0);
   let probeAt = 0;
@@ -95,10 +95,10 @@ export function createPicsartConnection(options: {
   let suppressedFailoverEvents = 0;
 
   function fallback() {
-    if (route === 'direct') return;
-    route = 'direct';
+    if (route === 'blocked') return;
+    route = 'blocked';
     probeAt = now() + recoveryDelay;
-    log('[picsart:proxy] No healthy ISP/datacenter endpoint available; switching to DIRECT; hosting IP visible to Picsart; proxy recovery check after 60s on next request');
+    log('[picsart:proxy] No healthy ISP/datacenter endpoint available; blocking Picsart requests; direct Railway egress is disabled; retry proxy recovery after 60s');
   }
 
   function endpointLabel(index: number): string {
@@ -125,7 +125,7 @@ export function createPicsartConnection(options: {
   }
 
   function logFailoverSummary(reason: string) {
-    const activeRoute = route === 'direct' ? 'DIRECT' : endpointLabel(activeProxy);
+    const activeRoute = route === 'blocked' ? 'BLOCKED' : endpointLabel(activeProxy);
     logProxySummary(`Failover to ${activeRoute} after ${reason}`);
   }
 
@@ -177,7 +177,7 @@ export function createPicsartConnection(options: {
 
   async function recover() {
     const recoverIsp = route === 'isp' && activeProxy >= ispCount && ispCount > 0;
-    if (options.mode !== 'auto' || (route !== 'direct' && !recoverIsp) || now() < probeAt) return;
+    if (options.mode !== 'auto' || (route !== 'blocked' && !recoverIsp) || now() < probeAt) return;
     if (!probing) {
       probing = (async () => {
         // Only free connectivity probes go through ISP. No paid job is replayed.
@@ -197,14 +197,13 @@ export function createPicsartConnection(options: {
   }
 
   client.interceptors.request.use(async (config: RouteConfig) => {
-    if (!config._picsartDirectRetry) await recover();
-    config._picsartRoute = config._picsartDirectRetry ? 'direct' : route;
-    config._picsartProxyIndex = config._picsartRoute === 'isp' ? activeProxy : undefined;
-    if (config._picsartProxyIndex !== undefined) {
-      config._picsartTriedProxies = [...(config._picsartTriedProxies ?? []), config._picsartProxyIndex];
-    }
+    await recover();
+    if (route === 'blocked') throw new Error('PICSART_PROXY_UNAVAILABLE: all configured proxy routes failed; direct Railway egress is disabled');
+    config._picsartRoute = 'isp';
+    config._picsartProxyIndex = activeProxy;
+    config._picsartTriedProxies = [...(config._picsartTriedProxies ?? []), activeProxy];
     config.proxy = false;
-    config.httpAgent = config._picsartRoute === 'isp' ? agents[activeProxy] : undefined;
+    config.httpAgent = agents[activeProxy];
     config.httpsAgent = config.httpAgent;
     return config;
   });
@@ -235,8 +234,9 @@ export function createPicsartConnection(options: {
     return (async () => {
       await switchAfterFailure(config._picsartProxyIndex ?? 0, reason);
       if (!mayReplay(config, proxyRejected)) return;
+      if (route === 'blocked') return;
       if (route === 'isp' && config._picsartTriedProxies?.includes(activeProxy)) return;
-      return client.request({ ...config, _picsartDirectRetry: route === 'direct' } as RouteConfig);
+      return client.request({ ...config } as RouteConfig);
     })();
   }
 

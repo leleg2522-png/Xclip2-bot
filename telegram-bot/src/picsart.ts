@@ -63,11 +63,14 @@ const USER_AGENT = process.env.PICSART_UA ||
 // automatically. Accepted/ambiguous paid jobs are never replayed.
 const PICSART_PROXY_MODE = (process.env.PICSART_PROXY_MODE ?? 'auto').trim().toLowerCase();
 if (!['auto', 'direct', 'isp'].includes(PICSART_PROXY_MODE)) {
-  throw new Error('PICSART_PROXY_MODE_INVALID: gunakan auto, direct atau isp');
+  throw new Error('PICSART_PROXY_MODE_INVALID: gunakan auto atau isp');
+}
+if (PICSART_PROXY_MODE === 'direct') {
+  throw new Error('PICSART_DIRECT_EGRESS_DISABLED: Picsart wajib memakai proxy');
 }
 const DECODO_PROXY_USERNAME = process.env.DECODO_PROXY_USERNAME?.trim();
 const DECODO_PROXY_PASSWORD = process.env.DECODO_PROXY_PASSWORD?.trim();
-if (PICSART_PROXY_MODE !== 'direct' && (!DECODO_PROXY_USERNAME || !DECODO_PROXY_PASSWORD)) {
+if (!DECODO_PROXY_USERNAME || !DECODO_PROXY_PASSWORD) {
   throw new Error(
     'DECODO_PROXY_CONFIG_MISSING: DECODO_PROXY_USERNAME dan DECODO_PROXY_PASSWORD wajib diisi; ' +
     'Picsart direct egress sengaja dinonaktifkan'
@@ -91,14 +94,13 @@ const defaultDecodoPorts = decodoPrimaryPort === '10000'
     .filter((port, index, all) => all.indexOf(port) === index).slice(0, 10).join(',');
 const decodoPorts = [...new Set((process.env.DECODO_PROXY_PORTS ?? defaultDecodoPorts)
   .split(/[\s,]+/).filter(Boolean))];
-if (PICSART_PROXY_MODE !== 'direct' && (!decodoPorts.length || decodoPorts.length > 10
+if (!decodoPorts.length || decodoPorts.length > 10
   || (decodoPorts.includes('10000') && decodoPorts.length !== 1)
   || decodoPorts.some(port => !/^\d+$/.test(port)
-    || (port !== '10000' && (Number(port) < 10001 || Number(port) > 63000))))) {
+    || (port !== '10000' && (Number(port) < 10001 || Number(port) > 63000)))) {
   throw new Error('DECODO_PROXY_PORTS_INVALID: port rotasi 10000 harus dipakai sendiri; port statis 10001–63000');
 }
-const decodoAgents = PICSART_PROXY_MODE !== 'direct'
-  ? decodoPorts.map(createDecodoProxyAgent) : [];
+const decodoAgents = decodoPorts.map(createDecodoProxyAgent);
 const decodoPrimaryAgent = decodoAgents[0];
 // Separate product and credentials: never overwrite or reuse the ISP password.
 // Existing securely supplied test credentials are a supported migration alias.
@@ -123,14 +125,14 @@ if (decodoPrimaryAgent) {
   console.log(
     `[picsart:proxy] Decodo ISP active host=${decodoPrimaryAgent.proxy.hostname} ` +
     `port=${decodoPrimaryAgent.proxy.port}; pool=${decodoAgents.length}; mode=${PICSART_PROXY_MODE}; ` +
-    (PICSART_PROXY_MODE === 'auto' ? 'direct fallback enabled' : 'direct egress disabled')
+    'direct egress disabled'
   );
 } else {
-  console.log('[picsart:proxy] DIRECT forced; hosting IP visible to Picsart');
+  throw new Error('DECODO_PROXY_CONFIG_MISSING: no ISP proxy endpoints configured');
 }
 if (PICSART_PROXY_MODE === 'auto') {
   console.log(dcAgents.length
-    ? `[picsart:proxy] DATACENTER backup ready host=${dcAgents[0].proxy.hostname}; pool=${dcAgents.length}; order=ISP->DATACENTER->DIRECT`
+    ? `[picsart:proxy] DATACENTER backup ready host=${dcAgents[0].proxy.hostname}; pool=${dcAgents.length}; order=ISP->DATACENTER; direct=disabled`
     : '[picsart:proxy] DATACENTER backup not configured; set datacenter credentials to enable');
 }
 
