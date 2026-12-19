@@ -9,6 +9,19 @@ description: Rules for hiding Railway behind static Decodo ISP proxy endpoints
 and requests that they be used in turn when a connection fails. Try the other
 ISP endpoints, then the separately supplied datacenter pool, before direct
 Railway egress; recover ISP automatically.
+
+**Critical distinction:** When the user says to rotate between ISP proxies, they
+mean the bot should fail over across the user's distinct ISP static ports. Do
+not treat Decodo's single port `10000` rotating gateway as equivalent; that is
+one configured endpoint, not bot-side rotation across the ISP pool.
+
+**Why:** Production was configured with only port `10000` (`pool=1`) even though
+the user had asked to rotate between ISP endpoints.
+
+**How to apply:** Confirm the distinct purchased ports before changing Railway.
+The repeated `isp.decodo.com:10000` lines are the same gateway and do not reveal
+the user's static port list. Never invent ports or overwrite credentials.
+
 Do not disable ISP globally as the outage workaround.
 
 **Why:** After being told Picsart would see Railway's IP during fallback, the
