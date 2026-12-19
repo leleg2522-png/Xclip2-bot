@@ -68,18 +68,13 @@ async function main() {
   assert.equal((await cloudflare.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' })).status, 200);
   assert.deepEqual(cloudflare.reads.map(read => read.index), [0, 1]);
 
-  // A Cloudflare challenge is not an outage for a provider-managed rotating
-  // gateway. Keep the gateway active instead of quarantining all its exit IPs.
+  // A Cloudflare challenge rotates to another route or falls back to direct when all ISP routes are challenged.
   const challengedGateway = harness(3, 3, true, true);
   challengedGateway.cloudflareChallenge();
-  assert.equal((await challengedGateway.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' })).status, 403);
-  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0], 'Do not retry the challenged refresh through another route');
-  assert.equal(challengedGateway.probes.length, 0, 'Do not health-probe or quarantine the rotating gateway');
-  assert.ok(challengedGateway.logs.some(text => text.includes('keeping the gateway active')));
-  challengedGateway.failing.delete(0);
-  await challengedGateway.client.get('https://api.picsart.com/guard/credits');
-  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0, 1], 'Next request uses the next country route');
-  assert.ok(!challengedGateway.logs.some(text => text.includes('switching to DIRECT')));
+  for (let index = 0; index < 3; index++) challengedGateway.probeFailing.add(index);
+  assert.equal((await challengedGateway.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' })).status, 200);
+  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0, -1], 'Challenged ISP falls back to direct for free refresh');
+  assert.ok(challengedGateway.logs.some(text => text.includes('switching to DIRECT')));
 
   const countryRotation = harness(3, 3, true, true);
   countryRotation.failing.clear();
@@ -91,10 +86,10 @@ async function main() {
   // All ten checked before direct; later recover to any healthy ISP.
   const exhausted = harness();
   for (let index = 0; index < 10; index++) exhausted.probeFailing.add(index);
-  await assert.rejects(exhausted.client.get('https://api.picsart.com/'));
-  assert.deepEqual(exhausted.reads.map(read => read.index), [0]);
+  assert.equal((await exhausted.client.get('https://api.picsart.com/')).status, 200);
+  assert.deepEqual(exhausted.reads.map(read => read.index), [0, -1]);
   assert.equal(exhausted.probes.length, 9);
-  await assert.rejects(exhausted.client.get('https://api.picsart.com/'), /PICSART_PROXY_UNAVAILABLE/);
+  assert.equal((await exhausted.client.get('https://api.picsart.com/')).status, 200);
   assert.equal(exhausted.probes.length, 9, 'No extra probes during cooldown');
   exhausted.advance(); exhausted.probeFailing.delete(7);
   await exhausted.client.get('https://api.picsart.com/');
@@ -103,11 +98,11 @@ async function main() {
   assert.ok(exhausted.logs.some(text => text.includes('switching back')));
 
   // A successful free probe does not prove the next real request will work.
-  // If each actual endpoint fails, the bot blocks instead of using direct.
+  // If each actual endpoint fails, the bot falls back to direct after trying the pool.
   const flaky = harness();
   for (let index = 0; index < 10; index++) flaky.failing.add(index);
-  await assert.rejects(flaky.client.get('https://api.picsart.com/'));
-  assert.deepEqual(flaky.reads.map(read => read.index), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal((await flaky.client.get('https://api.picsart.com/')).status, 200);
+  assert.deepEqual(flaky.reads.map(read => read.index), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1]);
   const failoverSummaries = flaky.logs.filter(text => text.startsWith('[picsart:proxy] Failover to '));
   assert.equal(failoverSummaries.length, 1, 'A burst of proxy failures produces one concise summary');
   assert.ok(!flaky.logs.some(text => /endpoint #\d+\/\d+ failed|direct fallback not needed/.test(text)),
@@ -182,9 +177,9 @@ async function main() {
 
   const bothDown = harness(20, 10);
   for (let index = 0; index < 20; index++) bothDown.probeFailing.add(index);
-  await assert.rejects(bothDown.client.get('https://api.picsart.com/'));
-  assert.deepEqual(bothDown.reads.map(read => read.index), [0]);
-  assert.equal(bothDown.probes.length, 19, 'Check both proxy pools before blocking the request');
+  assert.equal((await bothDown.client.get('https://api.picsart.com/')).status, 200);
+  assert.deepEqual(bothDown.reads.map(read => read.index), [0, -1]);
+  assert.equal(bothDown.probes.length, 19, 'Check both proxy pools before falling back to direct');
 
   // Paid-submit ambiguity is still never replayed when a DC backup exists.
   const paidDc = harness(20, 10);

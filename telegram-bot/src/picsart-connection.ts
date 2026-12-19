@@ -2,7 +2,7 @@ import axios, { type AxiosAdapter, type AxiosInstance, type AxiosResponse, type 
 
 export type PicsartConnectionMode = 'auto' | 'isp' | 'direct';
 type RouteConfig = InternalAxiosRequestConfig & {
-  _picsartRoute?: 'isp' | 'blocked';
+  _picsartRoute?: 'isp' | 'direct';
   _picsartProxyIndex?: number;
   _picsartTriedProxies?: number[];
 };
@@ -81,7 +81,17 @@ export function createPicsartConnection(options: {
   rotatingIspGateway?: boolean;
   rotateIspRequests?: boolean;
 }): AxiosInstance {
-  if (options.mode === 'direct') throw new Error('PICSART_DIRECT_EGRESS_DISABLED');
+  if (options.mode === 'direct') {
+    const client = axios.create({ timeout: 120_000, proxy: false, ...(options.adapter ? { adapter: options.adapter } : {}) });
+    client.interceptors.request.use((config: RouteConfig) => {
+      config._picsartRoute = 'direct';
+      config.proxy = false;
+      config.httpAgent = undefined;
+      config.httpsAgent = undefined;
+      return config;
+    });
+    return client;
+  }
   const agents = options.agents?.length ? [...options.agents] : options.agent ? [options.agent] : [];
   const ispCount = options.ispAgentCount ?? agents.length;
   if (!Number.isInteger(ispCount) || ispCount < 0 || ispCount > agents.length) throw Error('PROXY_POOL_ORDER_INVALID');
@@ -97,7 +107,7 @@ export function createPicsartConnection(options: {
     });
     return response.status >= 200 && response.status < 400;
   });
-  let route: 'isp' | 'blocked' = 'isp';
+  let route: 'isp' | 'direct' = 'isp';
   let activeProxy = 0;
   let ispRotationCursor = 0;
   const unavailableUntil = agents.map(() => 0);
@@ -107,10 +117,10 @@ export function createPicsartConnection(options: {
   let suppressedFailoverEvents = 0;
 
   function fallback() {
-    if (route === 'blocked') return;
-    route = 'blocked';
+    if (route === 'direct') return;
+    route = 'direct';
     probeAt = now() + recoveryDelay;
-    log('[picsart:proxy] No healthy ISP/datacenter endpoint available; blocking Picsart requests; direct Railway egress is disabled; retry proxy recovery after 60s');
+    log('[picsart:proxy] No healthy ISP endpoint available; switching to DIRECT; hosting IP visible to Picsart; proxy recovery check after 60s on next request');
   }
 
   function endpointLabel(index: number): string {
@@ -148,7 +158,7 @@ export function createPicsartConnection(options: {
   }
 
   function logFailoverSummary(reason: string) {
-    const activeRoute = route === 'blocked' ? 'BLOCKED' : endpointLabel(activeProxy);
+    const activeRoute = route === 'direct' ? 'DIRECT' : endpointLabel(activeProxy);
     logProxySummary(`Failover to ${activeRoute} after ${reason}`);
   }
 
@@ -173,12 +183,6 @@ export function createPicsartConnection(options: {
   }
 
   async function switchAfterFailure(failedProxy: number, reason: string) {
-    if (reason === 'CLOUDFLARE_CHALLENGE_403' && options.rotatingIspGateway && failedProxy < ispCount) {
-      // This endpoint fronts a provider-managed pool of exit IPs. A challenge
-      // against one exit must not quarantine the whole rotating gateway.
-      logProxySummary('Cloudflare challenged a request on the rotating ISP gateway; keeping the gateway active for provider-side rotation');
-      return;
-    }
     unavailableUntil[failedProxy] = now() + recoveryDelay;
     // Late failures from an older endpoint must not displace a healthy one.
     if (route === 'isp' && activeProxy !== failedProxy && unavailableUntil[activeProxy] <= now()) return;
@@ -200,7 +204,7 @@ export function createPicsartConnection(options: {
 
   async function recover() {
     const recoverIsp = route === 'isp' && activeProxy >= ispCount && ispCount > 0;
-    if (options.mode !== 'auto' || (route !== 'blocked' && !recoverIsp) || now() < probeAt) return;
+    if (options.mode !== 'auto' || (route !== 'direct' && !recoverIsp) || now() < probeAt) return;
     if (!probing) {
       probing = (async () => {
         // Only free connectivity probes go through ISP. No paid job is replayed.
@@ -221,7 +225,13 @@ export function createPicsartConnection(options: {
 
   client.interceptors.request.use(async (config: RouteConfig) => {
     await recover();
-    if (route === 'blocked') throw new Error('PICSART_PROXY_UNAVAILABLE: all configured proxy routes failed; direct Railway egress is disabled');
+    if (route === 'direct') {
+      config._picsartRoute = 'direct';
+      config.proxy = false;
+      config.httpAgent = undefined;
+      config.httpsAgent = undefined;
+      return config;
+    }
     if (options.rotateIspRequests && activeProxy < ispCount) {
       const next = nextIspRequestProxy();
       if (next !== undefined) activeProxy = next;
@@ -261,7 +271,6 @@ export function createPicsartConnection(options: {
     return (async () => {
       await switchAfterFailure(config._picsartProxyIndex ?? 0, reason);
       if (!mayReplay(config, proxyRejected)) return;
-      if (route === 'blocked') return;
       if (route === 'isp' && config._picsartTriedProxies?.includes(activeProxy)) return;
       return client.request({ ...config } as RouteConfig);
     })();

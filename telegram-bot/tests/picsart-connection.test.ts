@@ -109,8 +109,13 @@ async function main() {
   assert.equal(isPermanentPicsartCredentialRejection({
     status: 403, data: { code: 'invalid_refresh_token' }, headers: { 'content-type': 'application/json' },
   } as any), true);
-  const auto = startup(secrets);
-  assert.equal(auto.config.mode, 'auto', 'ISP primary with proxy-only failover is the default');
+  const directDefault = startup();
+  assert.equal(directDefault.config.mode, 'direct', 'Direct Railway egress is the default');
+  assert.equal(directDefault.agents.length, 0);
+  assert.ok(directDefault.logs.some(text => text.includes('Direct Railway egress active')));
+
+  const auto = startup({ ...secrets, PICSART_PROXY_MODE: 'auto' });
+  assert.equal(auto.config.mode, 'auto', 'Auto mode uses ISP with direct fallback');
   assert.equal(auto.agents.length, 10);
   assert.equal(auto.agents[0].proxy.hostname, 'isp.decodo.com');
   assert.equal(auto.agents[0].proxy.port, '10003');
@@ -119,7 +124,7 @@ async function main() {
     ['10003', '10001', '10002', '10004', '10005', '10006', '10007', '10008', '10009', '10010']);
   assert.equal(auto.config.agents.length, 10);
   assert.equal(auto.config.ispAgentCount, 10);
-  const rotating = startup({ ...secrets, DECODO_PROXY_PORT: '10000' });
+  const rotating = startup({ ...secrets, PICSART_PROXY_MODE: 'auto', DECODO_PROXY_PORT: '10000' });
   assert.equal(rotating.config.agents.length, 3, 'One rotating gateway gets one route per selected country');
   assert.equal(rotating.config.ispAgentCount, 3);
   assert.equal(rotating.config.rotatingIspGateway, true);
@@ -128,61 +133,58 @@ async function main() {
   assert.equal(rotating.agents[0].proxy.hostname, 'isp.decodo.com');
   assert.deepEqual(Array.from(rotating.agents, agent => decodeURIComponent(agent.proxy.username)),
     ['user-fixture:user-country-hk', 'user-fixture:user-country-sg', 'user-fixture:user-country-de']);
-  const rotatingPrefixed = startup({ ...secrets, DECODO_PROXY_USERNAME: 'user-fixture:user-country-us', DECODO_PROXY_PORT: '10000' });
+  const rotatingPrefixed = startup({ ...secrets, PICSART_PROXY_MODE: 'auto', DECODO_PROXY_USERNAME: 'user-fixture:user-country-us', DECODO_PROXY_PORT: '10000' });
   assert.deepEqual(Array.from(rotatingPrefixed.agents, agent => decodeURIComponent(agent.proxy.username)),
     ['user-fixture:user-country-hk', 'user-fixture:user-country-sg', 'user-fixture:user-country-de']);
   assert.ok(rotating.agents.every(agent => agent.proxy.port === '10000'));
   assert.doesNotMatch(rotating.logs.join(' '), /fixture|password/);
-  const rotatingExplicit = startup({ ...secrets, DECODO_PROXY_PORTS: '10000,10000' });
+  const rotatingExplicit = startup({ ...secrets, PICSART_PROXY_MODE: 'auto', DECODO_PROXY_PORTS: '10000,10000' });
   assert.deepEqual(Array.from(rotatingExplicit.agents, agent => agent.proxy.port), ['10000', '10000', '10000']);
-  assert.throws(() => startup({ ...secrets, DECODO_PROXY_PORTS: '10000,10001' }), /DECODO_PROXY_PORTS_INVALID/);
+  assert.throws(() => startup({ ...secrets, PICSART_PROXY_MODE: 'auto', DECODO_PROXY_PORTS: '10000,10001' }), /DECODO_PROXY_PORTS_INVALID/);
   const dcSecrets = { DECODO_TEST_USERNAME: 'dc-fixture:user', DECODO_TEST_PASSWORD: 'dc-fixture@password' };
-  const withDc = startup({ ...secrets, ...dcSecrets });
+  const withDc = startup({ ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'auto' });
   assert.equal(withDc.config.agents.length, 10, 'Datacenter credentials must never create routes');
   assert.equal(withDc.config.ispAgentCount, 10);
   assert.ok(withDc.agents.every(agent => agent.proxy.hostname === 'isp.decodo.com'));
   assert.doesNotMatch(withDc.logs.join(' '), /fixture|password/);
   assert.ok(withDc.logs.some(text => text.includes('DATACENTER backup disabled')));
   const dedicated = startup({
-    ...secrets, ...dcSecrets, DECODO_DC_PROXY_USERNAME: 'production-fixture',
+    ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'auto', DECODO_DC_PROXY_USERNAME: 'production-fixture',
     DECODO_DC_PROXY_PASSWORD: 'production-password', DECODO_DC_PROXY_PORTS: '10006,10009',
   });
   assert.equal(dedicated.config.agents.length, 10, 'Dedicated datacenter credentials are ignored too');
   assert.ok(dedicated.agents.every(agent => agent.proxy.hostname === 'isp.decodo.com'));
-  assert.equal(startup({ ...secrets, DECODO_TEST_USERNAME: 'incomplete' }).config.agents.length, 10);
+  assert.equal(startup({ ...secrets, PICSART_PROXY_MODE: 'auto', DECODO_TEST_USERNAME: 'incomplete' }).config.agents.length, 10);
   assert.equal(startup({
-    ...secrets, ...dcSecrets, DECODO_DC_PROXY_USERNAME: 'incomplete',
+    ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'auto', DECODO_DC_PROXY_USERNAME: 'incomplete',
   }).config.agents.length, 10);
-  assert.equal(startup({ ...secrets, ...dcSecrets, DECODO_DC_PROXY_PORTS: '10000' }).config.agents.length, 10);
+  assert.equal(startup({ ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'auto', DECODO_DC_PROXY_PORTS: '10000' }).config.agents.length, 10);
   assert.equal(startup({ ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'isp' }).config.agents.length, 10);
-  assert.throws(() => startup({ ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'direct' }), /PICSART_DIRECT_EGRESS_DISABLED/);
-  const custom = startup({ ...secrets, DECODO_PROXY_PORTS: '10008,10005,10008' });
+  assert.equal(startup({ ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'direct' }).config.mode, 'direct');
+  const custom = startup({ ...secrets, PICSART_PROXY_MODE: 'auto', DECODO_PROXY_PORTS: '10008,10005,10008' });
   assert.deepEqual(Array.from(custom.agents, agent => agent.proxy.port), ['10008', '10005']);
   for (const ports of ['', '10000,10001', '63001', 'bad', Array.from({ length: 11 }, (_, i) => 10001 + i).join(',')]) {
-    assert.throws(() => startup({ ...secrets, DECODO_PROXY_PORTS: ports }), /DECODO_PROXY_PORTS_INVALID/);
+    assert.throws(() => startup({ ...secrets, PICSART_PROXY_MODE: 'auto', DECODO_PROXY_PORTS: ports }), /DECODO_PROXY_PORTS_INVALID/);
   }
   assert.doesNotMatch(auto.logs.join(' '), /fixture|password/);
   assert.equal(startup({ ...secrets, PICSART_PROXY_MODE: 'isp' }).config.mode, 'isp');
-  assert.throws(() => startup({ PICSART_PROXY_MODE: 'direct' }), /PICSART_DIRECT_EGRESS_DISABLED/);
-  assert.throws(() => startup(), /DECODO_PROXY_CONFIG_MISSING/);
+  assert.equal(startup({ PICSART_PROXY_MODE: 'direct' }).config.mode, 'direct');
+  assert.throws(() => startup({ PICSART_PROXY_MODE: 'auto' }), /DECODO_PROXY_CONFIG_MISSING/);
   assert.throws(() => startup({ PICSART_PROXY_MODE: 'invalid' }), /PICSART_PROXY_MODE_INVALID/);
 
   for (const failure of ['407', 'reset', 'timeout', 'rejected407', 'proxy503', 'rejectedProxy503'] as const) {
     const h = harness(failure);
-    if (failure === '407' || failure === 'proxy503') {
-      const result = await h.client.get('https://api.picsart.com/guard/credits');
-      assert.equal(result.status, failure === '407' ? 407 : 503);
-    } else {
-      await assert.rejects(h.client.get('https://api.picsart.com/guard/credits'));
-    }
-    assert.deepEqual(h.reads.map(read => read.route), ['isp'], 'Never fall back to direct Railway egress');
-    await assert.rejects(h.client.get('https://api.picsart.com/workflows/model/job-id/result'), /PICSART_PROXY_UNAVAILABLE/);
-    assert.equal(h.reads.length, 1, 'Blocked requests never reach the adapter without a proxy');
+    const result = await h.client.get('https://api.picsart.com/guard/credits');
+    assert.equal(result.status, 200);
+    assert.deepEqual(h.reads.map(read => read.route), ['isp', 'direct'], 'Auto mode falls back to direct when ISP fails');
+    const poll = await h.client.get('https://api.picsart.com/workflows/model/job-id/result');
+    assert.equal(poll.status, 200);
+    assert.equal(h.reads.at(-1)!.route, 'direct');
     h.advance(); h.recover();
     const recovered = await h.client.get('https://api.picsart.com/guard/credits');
     assert.equal(recovered.status, 200);
-    assert.equal(h.probes(), 1, 'Recovery checks a proxy before resuming requests');
-    assert.ok(h.reads.every(read => read.route === 'isp'));
+    assert.equal(h.probes(), 1, 'Recovery checks a proxy before resuming ISP');
+    assert.equal(h.reads.at(-1)!.route, 'isp');
     assert.ok(h.logs.some(text => text.includes('switching back')));
   }
   // Destination errors (including Cloudflare-backed 503s) do not cause network switching or replay.
@@ -192,49 +194,46 @@ async function main() {
     assert.deepEqual(h.reads.map(read => read.route), ['isp']);
     assert.equal(h.logs.length, 0);
   }
-  // Cloudflare challenge never causes direct fallback when no proxy backup exists.
+  // Cloudflare challenge falls back to direct for safe free calls, never replays a paid submit.
   const cfRefresh = harness('cf403');
-  assert.equal((await cfRefresh.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' })).status, 403);
-  assert.deepEqual(cfRefresh.reads.map(read => read.route), ['isp']);
+  assert.equal((await cfRefresh.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' })).status, 200);
+  assert.deepEqual(cfRefresh.reads.map(read => read.route), ['isp', 'direct']);
   const rejectedCfRefresh = harness('rejectedCf403');
-  await assert.rejects(rejectedCfRefresh.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' }));
-  assert.deepEqual(rejectedCfRefresh.reads.map(read => read.route), ['isp']);
+  assert.equal((await rejectedCfRefresh.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' })).status, 200);
+  assert.deepEqual(rejectedCfRefresh.reads.map(read => read.route), ['isp', 'direct']);
   const cfSubmit = harness('cf403');
   assert.equal((await cfSubmit.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: {} })).status, 403);
   assert.deepEqual(cfSubmit.reads.map(read => read.route), ['isp'], 'Cloudflare challenge cannot replay a paid submit');
-  await assert.rejects(cfSubmit.client.get('https://api.picsart.com/workflows/model/accepted-job/result'), /PICSART_PROXY_UNAVAILABLE/);
-  assert.equal(cfSubmit.reads.length, 1, 'Do not use direct egress for polling the accepted job');
-  // Proxy HAProxy 503 never exposes direct egress or replays a paid /submit.
+  const cfPoll = await cfSubmit.client.get('https://api.picsart.com/workflows/model/accepted-job/result');
+  assert.equal(cfPoll.status, 200);
+  assert.equal(cfSubmit.reads.at(-1)!.route, 'direct', 'Polling an already accepted job uses the active direct fallback');
+  // Proxy HAProxy 503 falls back to direct for free refresh, never replays a paid /submit.
   const refresh503 = harness('proxy503');
   const refreshed = await refresh503.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'rt:fixture' });
-  assert.equal(refreshed.status, 503);
-  assert.deepEqual(refresh503.reads.map(read => read.route), ['isp']);
+  assert.equal(refreshed.status, 200);
+  assert.deepEqual(refresh503.reads.map(read => read.route), ['isp', 'direct']);
   const submit503 = harness('proxy503');
   const submitResp = await submit503.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: {} });
   assert.equal(submitResp.status, 503);
   assert.equal(submit503.reads.length, 1, 'Never replay paid /submit on proxy 503');
-  await assert.rejects(submit503.client.get('https://api.picsart.com/guard/credits'), /PICSART_PROXY_UNAVAILABLE/);
-  // Explicit proxy rejection is safe to replay: it never reached the provider.
+  assert.equal((await submit503.client.get('https://api.picsart.com/guard/credits')).status, 200);
+  // Explicit proxy rejection is safe to replay on direct: it never reached the provider.
   const rejected = harness('407');
-  assert.equal((await rejected.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: { prompt: 'test' } })).status, 407);
-  assert.deepEqual(rejected.reads.map(read => read.route), ['isp'], 'No alternate route is available in this fixture');
-  // An ambiguous paid POST must NEVER be replayed, even if another proxy exists.
+  assert.equal((await rejected.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: { prompt: 'test' } })).status, 200);
+  assert.deepEqual(rejected.reads.map(read => read.route), ['isp', 'direct']);
+  // An ambiguous paid POST must NEVER be replayed, even when direct fallback activates.
   for (const failure of ['reset', 'timeout'] as const) {
     const h = harness(failure);
     await assert.rejects(h.client.post('https://api.picsart.com/gw-v2/workflows/model/submit', { params: {} }));
     assert.equal(h.reads.length, 1);
-    await assert.rejects(h.client.get('https://api.picsart.com/gw-v2/workflows/model/accepted-job/result'), /PICSART_PROXY_UNAVAILABLE/);
-    assert.equal(h.reads.length, 1);
-    assert.ok(h.reads.at(-1)!.url.includes('/submit'), 'Only the original paid submit reached the adapter');
+    assert.equal((await h.client.get('https://api.picsart.com/gw-v2/workflows/model/accepted-job/result')).status, 200);
+    assert.equal(h.reads.at(-1)!.route, 'direct');
   }
   for (const url of ['/oauth2/refresh', '/gw-v2/workflows/model/options']) {
     const h = harness('reset');
-    await assert.rejects(h.client.post(`https://api.picsart.com${url}`, {}));
-    assert.deepEqual(h.reads.map(read => read.route), ['isp']);
+    assert.equal((await h.client.post(`https://api.picsart.com${url}`, {})).status, 200);
+    assert.deepEqual(h.reads.map(read => read.route), ['isp', 'direct']);
   }
-  const failed = harness('reset');
-  await assert.rejects(failed.client.get('https://api.picsart.com/'));
-  assert.equal(failed.reads.length, 1, 'No direct request is ever attempted');
 
   // Multipart bodies cannot be reused. The caller must rebuild the stream.
   const multipart = harness('407');
@@ -242,10 +241,10 @@ async function main() {
   const response = await multipart.client.post('https://upload.picsart.com/v2/files', stream, { transformRequest: [data => data] });
   assert.equal(response.status, 407);
   assert.equal(multipart.reads.length, 1);
-  await assert.rejects(multipart.client.post('https://upload.picsart.com/v2/files', 'fresh-upload'), /PICSART_PROXY_UNAVAILABLE/);
-  assert.equal(multipart.reads.length, 1);
+  assert.equal((await multipart.client.post('https://upload.picsart.com/v2/files', 'fresh-upload')).status, 200);
+  assert.equal(multipart.reads.at(-1)!.route, 'direct');
 
-  // ISP-only mode and auto mode both forbid direct egress.
+  // ISP-only mode never falls back to direct; direct mode always routes directly.
   let calls = 0;
   const ispOnly = createPicsartConnection({
     mode: 'isp', agent: {}, probe: async () => { assert.fail('ISP-only mode does not probe'); },
@@ -257,7 +256,19 @@ async function main() {
   });
   assert.equal((await ispOnly.get('https://api.picsart.com/')).status, 407);
   assert.equal(calls, 1);
-  assert.throws(() => createPicsartConnection({ mode: 'direct' }), /PICSART_DIRECT_EGRESS_DISABLED/);
-  console.log('Picsart connection: proxy-only fail-closed routing, shared recovery probes, no direct egress, no paid replay, stream safety and secret-safe startup passed.');
+
+  let directCalls = 0;
+  const directOnly = createPicsartConnection({
+    mode: 'direct',
+    adapter: async config => {
+      directCalls++;
+      assert.equal(config.httpsAgent, undefined);
+      assert.equal(config.httpAgent, undefined);
+      return { status: 200, statusText: 'OK', headers: {}, data: { ok: true }, config };
+    },
+  });
+  assert.equal((await directOnly.get('https://api.picsart.com/guard/credits')).status, 200);
+  assert.equal(directCalls, 1);
+  console.log('Picsart connection: direct default, auto ISP->direct fallback, shared recovery probes, no paid replay, stream safety and secret-safe startup passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

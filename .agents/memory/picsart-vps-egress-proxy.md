@@ -5,7 +5,13 @@ description: Rules for hiding Railway behind static Decodo ISP proxy endpoints
 
 # Picsart Decodo ISP egress
 
-**Current rule:** Keep Decodo ISP primary. The user's selected rotating ISP
+**Latest user decision (2026-12-19):** Direct Railway egress is now the default for Picsart (`PICSART_PROXY_MODE` defaults to `direct`; `auto` keeps ISP-to-direct fallback).
+
+**Why:** On 2026-12-19, all 10 shared Decodo ISP IPs (DE/HK/SG) and 3 newly purchased dedicated Decodo ISP IPs (DE/SG/US) received Cloudflare 403 `cf-mitigated: challenge` on `/oauth2/refresh`, while direct Railway egress completed 3 Picsart jobs (03:13–03:46 UTC). The user explicitly approved switching to direct Railway.
+
+**How to apply:** Keep `direct` as the default mode for Picsart unless the user asks to re-enable proxy routing (`auto` or `isp`). Never bypass Cloudflare or replay ambiguous paid `/submit` calls.
+
+**Historical Decodo ISP rules (when proxy mode is re-enabled):** Keep Decodo ISP primary. The user's selected rotating ISP
 gateway uses the same `isp.decodo.com:10000` endpoint for requests; the user
 has ten ISP IPs intended to rotate provider-side, with varying egress
 countries. `pool=1` means one configured gateway endpoint, not one ISP egress

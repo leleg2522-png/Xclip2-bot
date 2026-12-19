@@ -59,79 +59,82 @@ const DEVICE_ID = process.env.PICSART_DEVICE_ID || "a.c.mq6gtspz.7f0f162c-5ab2-4
 const USER_AGENT = process.env.PICSART_UA ||
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36';
 
-// ISP country routes are the only proxy path; failures fail closed.
-// Direct Railway egress is forbidden. Accepted/ambiguous paid jobs are never replayed.
-const PICSART_PROXY_MODE = (process.env.PICSART_PROXY_MODE ?? 'auto').trim().toLowerCase();
+// Direct Railway egress is default after Decodo ISP ranges were challenged by Cloudflare.
+// Set PICSART_PROXY_MODE=auto (ISP -> direct fallback) or isp (ISP only) to re-enable Decodo.
+// Accepted/ambiguous paid jobs are never replayed.
+const PICSART_PROXY_MODE = (process.env.PICSART_PROXY_MODE ?? 'direct').trim().toLowerCase();
 if (!['auto', 'direct', 'isp'].includes(PICSART_PROXY_MODE)) {
-  throw new Error('PICSART_PROXY_MODE_INVALID: gunakan auto atau isp');
-}
-if (PICSART_PROXY_MODE === 'direct') {
-  throw new Error('PICSART_DIRECT_EGRESS_DISABLED: Picsart wajib memakai proxy');
-}
-const DECODO_PROXY_USERNAME = process.env.DECODO_PROXY_USERNAME?.trim();
-const DECODO_PROXY_PASSWORD = process.env.DECODO_PROXY_PASSWORD?.trim();
-if (!DECODO_PROXY_USERNAME || !DECODO_PROXY_PASSWORD) {
-  throw new Error(
-    'DECODO_PROXY_CONFIG_MISSING: DECODO_PROXY_USERNAME dan DECODO_PROXY_PASSWORD wajib diisi; ' +
-    'Picsart direct egress sengaja dinonaktifkan'
-  );
+  throw new Error('PICSART_PROXY_MODE_INVALID: gunakan direct, auto, atau isp');
 }
 
-function createDecodoProxyAgent(port: string): HttpsProxyAgent<string> {
-  return new HttpsProxyAgent(
-    `http://${encodeURIComponent(DECODO_PROXY_USERNAME!)}:` +
-    `${encodeURIComponent(DECODO_PROXY_PASSWORD!)}@` +
+let decodoAgents: HttpsProxyAgent<string>[] = [];
+let usesRotatingGateway = false;
+
+if (PICSART_PROXY_MODE === 'direct') {
+  console.log('[picsart:proxy] Direct Railway egress active (mode=direct); Decodo proxy disabled');
+} else {
+  const DECODO_PROXY_USERNAME = process.env.DECODO_PROXY_USERNAME?.trim();
+  const DECODO_PROXY_PASSWORD = process.env.DECODO_PROXY_PASSWORD?.trim();
+  if (!DECODO_PROXY_USERNAME || !DECODO_PROXY_PASSWORD) {
+    throw new Error(
+      'DECODO_PROXY_CONFIG_MISSING: DECODO_PROXY_USERNAME dan DECODO_PROXY_PASSWORD wajib diisi untuk mode auto/isp'
+    );
+  }
+
+  const createDecodoProxyAgent = (port: string): HttpsProxyAgent<string> => new HttpsProxyAgent(
+    `http://${encodeURIComponent(DECODO_PROXY_USERNAME)}:` +
+    `${encodeURIComponent(DECODO_PROXY_PASSWORD)}@` +
     `${process.env.DECODO_PROXY_HOST || 'isp.decodo.com'}:${port}`
   );
-}
 
-// Static ISP ports address the purchased pool. Port 10000 is an opt-in rotating
-// gateway and must be the only ISP endpoint because its egress may change per connection.
-const decodoPrimaryPort = process.env.DECODO_PROXY_PORT || '10003';
-const defaultDecodoPorts = decodoPrimaryPort === '10000'
-  ? '10000'
-  : [decodoPrimaryPort, ...Array.from({ length: 10 }, (_, i) => String(10001 + i))]
-    .filter((port, index, all) => all.indexOf(port) === index).slice(0, 10).join(',');
-const decodoPorts = [...new Set((process.env.DECODO_PROXY_PORTS ?? defaultDecodoPorts)
-  .split(/[\s,]+/).filter(Boolean))];
-if (!decodoPorts.length || decodoPorts.length > 10
-  || (decodoPorts.includes('10000') && decodoPorts.length !== 1)
-  || decodoPorts.some(port => !/^\d+$/.test(port)
-    || (port !== '10000' && (Number(port) < 10001 || Number(port) > 63000)))) {
-  throw new Error('DECODO_PROXY_PORTS_INVALID: port rotasi 10000 harus dipakai sendiri; port statis 10001–63000');
-}
-const DECODO_ROTATING_COUNTRIES = ['hk', 'sg', 'de'] as const;
-const usesRotatingGateway = decodoPorts.includes('10000');
-const decodoBaseUsername = DECODO_PROXY_USERNAME!.replace(/^user-/i, '').replace(/-country-[a-z]{2}$/i, '');
-const decodoAgents = usesRotatingGateway
-  ? DECODO_ROTATING_COUNTRIES.map(country => {
-    const username = `user-${decodoBaseUsername}-country-${country}`;
-    return new HttpsProxyAgent(
-      `http://${encodeURIComponent(username)}:${encodeURIComponent(DECODO_PROXY_PASSWORD!)}@` +
-      `${process.env.DECODO_PROXY_HOST || 'isp.decodo.com'}:10000`
+  // Static ISP ports address the purchased pool. Port 10000 is an opt-in rotating
+  // gateway and must be the only ISP endpoint because its egress may change per connection.
+  const decodoPrimaryPort = process.env.DECODO_PROXY_PORT || '10003';
+  const defaultDecodoPorts = decodoPrimaryPort === '10000'
+    ? '10000'
+    : [decodoPrimaryPort, ...Array.from({ length: 10 }, (_, i) => String(10001 + i))]
+      .filter((port, index, all) => all.indexOf(port) === index).slice(0, 10).join(',');
+  const decodoPorts = [...new Set((process.env.DECODO_PROXY_PORTS ?? defaultDecodoPorts)
+    .split(/[\s,]+/).filter(Boolean))];
+  if (!decodoPorts.length || decodoPorts.length > 10
+    || (decodoPorts.includes('10000') && decodoPorts.length !== 1)
+    || decodoPorts.some(port => !/^\d+$/.test(port)
+      || (port !== '10000' && (Number(port) < 10001 || Number(port) > 63000)))) {
+    throw new Error('DECODO_PROXY_PORTS_INVALID: port rotasi 10000 harus dipakai sendiri; port statis 10001–63000');
+  }
+  const DECODO_ROTATING_COUNTRIES = ['hk', 'sg', 'de'] as const;
+  usesRotatingGateway = decodoPorts.includes('10000');
+  const decodoBaseUsername = DECODO_PROXY_USERNAME.replace(/^user-/i, '').replace(/-country-[a-z]{2}$/i, '');
+  decodoAgents = usesRotatingGateway
+    ? DECODO_ROTATING_COUNTRIES.map(country => {
+      const username = `user-${decodoBaseUsername}-country-${country}`;
+      return new HttpsProxyAgent(
+        `http://${encodeURIComponent(username)}:${encodeURIComponent(DECODO_PROXY_PASSWORD)}@` +
+        `${process.env.DECODO_PROXY_HOST || 'isp.decodo.com'}:10000`
+      );
+    })
+    : decodoPorts.map(port => createDecodoProxyAgent(port));
+  const decodoPrimaryAgent = decodoAgents[0];
+  // Datacenter proxy credentials may remain in Railway, but this client never reads or uses them.
+  if (decodoPrimaryAgent) {
+    console.log(
+      `[picsart:proxy] Decodo ISP active host=${decodoPrimaryAgent.proxy.hostname} ` +
+      `port=${decodoPrimaryAgent.proxy.port}; routes=${decodoAgents.length}; ` +
+      (usesRotatingGateway ? 'country rotation=HK->SG->DE; ' : '') +
+      `mode=${PICSART_PROXY_MODE}; ` +
+      (PICSART_PROXY_MODE === 'auto' ? 'direct fallback enabled' : 'direct egress disabled')
     );
-  })
-  : decodoPorts.map(port => createDecodoProxyAgent(port));
-const decodoPrimaryAgent = decodoAgents[0];
-// Datacenter proxy credentials may remain in Railway, but this client never reads or uses them.
-if (decodoPrimaryAgent) {
-  console.log(
-    `[picsart:proxy] Decodo ISP active host=${decodoPrimaryAgent.proxy.hostname} ` +
-    `port=${decodoPrimaryAgent.proxy.port}; routes=${decodoAgents.length}; ` +
-    (usesRotatingGateway ? 'country rotation=HK->SG->DE; ' : '') +
-    `mode=${PICSART_PROXY_MODE}; ` +
-    'direct egress disabled'
-  );
-} else {
-  throw new Error('DECODO_PROXY_CONFIG_MISSING: no ISP proxy endpoints configured');
-}
-if (PICSART_PROXY_MODE === 'auto') {
-  console.log('[picsart:proxy] DATACENTER backup disabled; order=ISP country routes->BLOCKED; direct=disabled');
+  } else {
+    throw new Error('DECODO_PROXY_CONFIG_MISSING: no ISP proxy endpoints configured');
+  }
+  if (PICSART_PROXY_MODE === 'auto') {
+    console.log('[picsart:proxy] DATACENTER backup disabled; order=ISP country routes->DIRECT');
+  }
 }
 
 const http = createPicsartConnection({
   mode: PICSART_PROXY_MODE as 'auto' | 'isp' | 'direct',
-  agent: decodoPrimaryAgent,
+  agent: decodoAgents[0],
   agents: decodoAgents,
   ispAgentCount: decodoAgents.length,
   rotatingIspGateway: usesRotatingGateway,
