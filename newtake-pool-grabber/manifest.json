@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Newtake Pool Grabber (XclipAI)",
+  "version": "1.0.0",
+  "description": "Tangkap refreshToken, webid, dan fpRequestId dari Newtake lalu kirim 1-klik ke Newtake Pool Railway.",
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "webRequest",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://www.newtake.ai/*",
+    "https://newtake.ai/*",
+    "https://api2.newtake.tv/*",
+    "https://xclip2-bot-production.up.railway.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Newtake Pool Grabber"
+  }
+}

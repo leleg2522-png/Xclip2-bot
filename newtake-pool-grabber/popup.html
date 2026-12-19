@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Newtake Pool Grabber</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 14px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .title { font-weight: 700; font-size: 15px; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #1e293b; color: #94a3b8; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+    .label { color: #94a3b8; font-size: 12px; }
+    .val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .ok { color: #4ade80; }
+    .warn { color: #fbbf24; }
+    .err { color: #f87171; }
+    input {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    button {
+      width: 100%;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #22c55e; color: #052e16; margin-bottom: 7px; }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-link {
+      background: transparent;
+      color: #94a3b8;
+      font-size: 11px;
+      padding: 4px;
+      width: auto;
+      text-decoration: underline;
+    }
+    .status {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      display: none;
+    }
+    .status.show { display: block; }
+    .status.success { background: #052e16; border: 1px solid #166534; color: #86efac; }
+    .status.error { background: #450a0a; border: 1px solid #991b1b; color: #fca5a5; }
+    .status.info { background: #172554; border: 1px solid #1d4ed8; color: #bfdbfe; }
+    .settings { display: none; margin-top: 8px; }
+    .settings.show { display: block; }
+    .pool-stats { font-size: 11px; color: #94a3b8; text-align: center; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">Newtake Pool Grabber</div>
+    <button id="toggleSettings" class="btn-link">Pengaturan</button>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">refreshToken</span>
+      <span id="rtVal" class="val warn">Mendeteksi...</span>
+    </div>
+    <div class="row">
+      <span class="label">webid</span>
+      <span id="webidVal" class="val warn">Mendeteksi...</span>
+    </div>
+    <div class="row">
+      <span class="label">fpRequestId</span>
+      <span id="fpVal" class="val warn">Mendeteksi...</span>
+    </div>
+  </div>
+
+  <div id="settingsBox" class="card settings">
+    <div class="label">URL Bot Railway</div>
+    <input id="serverUrl" type="text" placeholder="https://xclip2-bot-production.up.railway.app" />
+    <div class="label" style="margin-top:8px;">Token Admin Import (sekali isi)</div>
+    <input id="importToken" type="password" placeholder="Paste NEWTAKE_IMPORT_TOKEN di sini" />
+    <button id="saveSettings" class="btn-secondary" style="margin-top:8px;">Simpan Pengaturan</button>
+  </div>
+
+  <button id="sendBtn" class="btn-primary" disabled>Tambah ke Newtake Pool (1-Klik)</button>
+  <button id="copyBtn" class="btn-secondary" disabled>Copy JSON</button>
+
+  <div id="statusBox" class="status"></div>
+  <div id="poolStats" class="pool-stats"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

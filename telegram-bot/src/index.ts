@@ -58,6 +58,7 @@ import { NewtakeMcpStore } from './newtake-mcp-store';
 import { NewtakeMcpOAuth } from './newtake-mcp-oauth';
 import { registerNewtakeMcpAdmin } from './newtake-mcp-admin';
 import { registerNewtakeMcpRoutes } from './newtake-mcp-routes';
+import { registerNewtakePoolImportRoute } from './newtake-pool-import-route';
 import { VGENV_PRICE, VGENV_LABEL } from './vgenv';
 import { createVgenvBot, type VgenvMode, type VgenvDraft } from './vgenv-bot';
 import { inspectVgenv } from './vgenv-media';
@@ -16706,6 +16707,7 @@ app.get('/ref/sd25/:token/:image', async (req, res) => {
   } catch { res.status(404).end(); }
 });
 app.use(express.json({ limit: '32kb' }));
+registerNewtakePoolImportRoute(app, newtakeAccountPool, db);
 
 app.get('/', (_req, res) => res.send('OK'));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
