@@ -69,6 +69,7 @@ export function createPicsartConnection(options: {
   log?: (message: string) => void;
   recoveryDelayMs?: number;
   rotatingIspGateway?: boolean;
+  rotateIspRequests?: boolean;
 }): AxiosInstance {
   if (options.mode === 'direct') throw new Error('PICSART_DIRECT_EGRESS_DISABLED');
   const agents = options.agents?.length ? [...options.agents] : options.agent ? [options.agent] : [];
@@ -88,6 +89,7 @@ export function createPicsartConnection(options: {
   });
   let route: 'isp' | 'blocked' = 'isp';
   let activeProxy = 0;
+  let ispRotationCursor = 0;
   const unavailableUntil = agents.map(() => 0);
   let probeAt = 0;
   let probing: Promise<void> | undefined;
@@ -110,6 +112,17 @@ export function createPicsartConnection(options: {
   function candidatesAfter(index: number): number[] {
     return agents.map((_, offset) => (index + offset + 1) % agents.length)
       .filter(candidate => unavailableUntil[candidate] <= now());
+  }
+
+  function nextIspRequestProxy(): number | undefined {
+    for (let offset = 0; offset < ispCount; offset++) {
+      const candidate = (ispRotationCursor + offset) % ispCount;
+      if (unavailableUntil[candidate] <= now()) {
+        ispRotationCursor = (candidate + 1) % ispCount;
+        return candidate;
+      }
+    }
+    return undefined;
   }
 
   function logProxySummary(message: string) {
@@ -199,6 +212,10 @@ export function createPicsartConnection(options: {
   client.interceptors.request.use(async (config: RouteConfig) => {
     await recover();
     if (route === 'blocked') throw new Error('PICSART_PROXY_UNAVAILABLE: all configured proxy routes failed; direct Railway egress is disabled');
+    if (options.rotateIspRequests && activeProxy < ispCount) {
+      const next = nextIspRequestProxy();
+      if (next !== undefined) activeProxy = next;
+    }
     config._picsartRoute = 'isp';
     config._picsartProxyIndex = activeProxy;
     config._picsartTriedProxies = [...(config._picsartTriedProxies ?? []), activeProxy];

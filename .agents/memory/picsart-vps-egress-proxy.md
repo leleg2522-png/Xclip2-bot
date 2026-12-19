@@ -27,6 +27,18 @@ Country usage reports show aggregate past traffic only; they do not identify
 the current egress IP, prove all ten IPs were used, or identify which IP was
 challenged.
 
+**Country preference:** The user selected Hong Kong, Singapore, and Germany
+for intentional per-request egress-country rotation; omit the US from that
+rotation.
+
+**Why:** The Decodo country report showed 99.64% US traffic while the user
+requested that the ten purchased ISP IPs and their varied countries be used.
+
+**How to apply:** Use Decodo's country username parameter for each target
+country, round-robin new requests among the selected countries, and never retry
+the same Cloudflare-challenged request through another country. Direct Railway
+egress remains disabled.
+
 Do not disable ISP globally as the outage workaround.
 
 **Why:** After being told Picsart would see Railway's IP during fallback, the

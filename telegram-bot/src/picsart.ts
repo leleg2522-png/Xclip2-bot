@@ -100,7 +100,17 @@ if (!decodoPorts.length || decodoPorts.length > 10
     || (port !== '10000' && (Number(port) < 10001 || Number(port) > 63000)))) {
   throw new Error('DECODO_PROXY_PORTS_INVALID: port rotasi 10000 harus dipakai sendiri; port statis 10001–63000');
 }
-const decodoAgents = decodoPorts.map(createDecodoProxyAgent);
+const DECODO_ROTATING_COUNTRIES = ['hk', 'sg', 'de'] as const;
+const usesRotatingGateway = decodoPorts.includes('10000');
+const decodoAgents = usesRotatingGateway
+  ? DECODO_ROTATING_COUNTRIES.map(country => {
+    const username = `${DECODO_PROXY_USERNAME!.replace(/-country-[a-z]{2}$/i, '')}-country-${country}`;
+    return new HttpsProxyAgent(
+      `http://${encodeURIComponent(username)}:${encodeURIComponent(DECODO_PROXY_PASSWORD!)}@` +
+      `${process.env.DECODO_PROXY_HOST || 'isp.decodo.com'}:10000`
+    );
+  })
+  : decodoPorts.map(port => createDecodoProxyAgent(port));
 const decodoPrimaryAgent = decodoAgents[0];
 // Separate product and credentials: never overwrite or reuse the ISP password.
 // Existing securely supplied test credentials are a supported migration alias.
@@ -124,7 +134,9 @@ const dcAgents = dcEnabled ? dcPorts.map(port => new HttpsProxyAgent(
 if (decodoPrimaryAgent) {
   console.log(
     `[picsart:proxy] Decodo ISP active host=${decodoPrimaryAgent.proxy.hostname} ` +
-    `port=${decodoPrimaryAgent.proxy.port}; pool=${decodoAgents.length}; mode=${PICSART_PROXY_MODE}; ` +
+    `port=${decodoPrimaryAgent.proxy.port}; routes=${decodoAgents.length}; ` +
+    (usesRotatingGateway ? 'country rotation=HK->SG->DE; ' : '') +
+    `mode=${PICSART_PROXY_MODE}; ` +
     'direct egress disabled'
   );
 } else {
@@ -141,7 +153,8 @@ const http = createPicsartConnection({
   agent: decodoPrimaryAgent,
   agents: [...decodoAgents, ...dcAgents],
   ispAgentCount: decodoAgents.length,
-  rotatingIspGateway: decodoPorts.includes('10000'),
+  rotatingIspGateway: usesRotatingGateway,
+  rotateIspRequests: usesRotatingGateway,
 });
 
 // Picsart returns any 2xx (e.g. 200 OK or 201 Created) on success.

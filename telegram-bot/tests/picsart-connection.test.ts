@@ -120,13 +120,18 @@ async function main() {
   assert.equal(auto.config.agents.length, 10);
   assert.equal(auto.config.ispAgentCount, 10);
   const rotating = startup({ ...secrets, DECODO_PROXY_PORT: '10000' });
-  assert.equal(rotating.config.agents.length, 1, 'Port 10000 defaults to a single rotating gateway');
-  assert.equal(rotating.config.ispAgentCount, 1);
+  assert.equal(rotating.config.agents.length, 3, 'One rotating gateway gets one route per selected country');
+  assert.equal(rotating.config.ispAgentCount, 3);
+  assert.equal(rotating.config.rotatingIspGateway, true);
+  assert.equal(rotating.config.rotateIspRequests, true);
   assert.equal(rotating.agents[0].proxy.port, '10000');
   assert.equal(rotating.agents[0].proxy.hostname, 'isp.decodo.com');
+  assert.deepEqual(Array.from(rotating.agents, agent => decodeURIComponent(agent.proxy.username)),
+    ['fixture:user-country-hk', 'fixture:user-country-sg', 'fixture:user-country-de']);
+  assert.ok(rotating.agents.every(agent => agent.proxy.port === '10000'));
   assert.doesNotMatch(rotating.logs.join(' '), /fixture|password/);
   const rotatingExplicit = startup({ ...secrets, DECODO_PROXY_PORTS: '10000,10000' });
-  assert.deepEqual(Array.from(rotatingExplicit.agents, agent => agent.proxy.port), ['10000']);
+  assert.deepEqual(Array.from(rotatingExplicit.agents, agent => agent.proxy.port), ['10000', '10000', '10000']);
   assert.throws(() => startup({ ...secrets, DECODO_PROXY_PORTS: '10000,10001' }), /DECODO_PROXY_PORTS_INVALID/);
   const dcSecrets = { DECODO_TEST_USERNAME: 'dc-fixture:user', DECODO_TEST_PASSWORD: 'dc-fixture@password' };
   const withDc = startup({ ...secrets, ...dcSecrets });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { AxiosError, type AxiosAdapter } from 'axios';
 import { createPicsartConnection } from '../src/picsart-connection';
 
-function harness(size = 10, ispAgentCount = size, rotatingIspGateway = false) {
+function harness(size = 10, ispAgentCount = size, rotatingIspGateway = false, rotateIspRequests = false) {
   const agents = Array.from({ length: size }, (_, index) => ({ index }));
   const reads: Array<{ index: number; url: string }> = [], probes: number[] = [], logs: string[] = [];
   const failing = new Set([0]);
@@ -28,7 +28,8 @@ function harness(size = 10, ispAgentCount = size, rotatingIspGateway = false) {
     return { status: 200, statusText: 'OK', config, headers: {}, data: {} };
   };
   const client = createPicsartConnection({
-    mode: 'auto', agents, ispAgentCount, rotatingIspGateway, adapter, now: () => clock, log: text => logs.push(text),
+    mode: 'auto', agents, ispAgentCount, rotatingIspGateway, rotateIspRequests,
+    adapter, now: () => clock, log: text => logs.push(text),
     probe: async (agent, index) => {
       assert.equal(agent, agents[index]);
       probes.push(index);
@@ -69,7 +70,7 @@ async function main() {
 
   // A Cloudflare challenge is not an outage for a provider-managed rotating
   // gateway. Keep the gateway active instead of quarantining all its exit IPs.
-  const challengedGateway = harness(1, 1, true);
+  const challengedGateway = harness(3, 3, true, true);
   challengedGateway.cloudflareChallenge();
   assert.equal((await challengedGateway.client.post('https://api.picsart.com/oauth2/refresh', { refresh_token: 'fixture' })).status, 403);
   assert.deepEqual(challengedGateway.reads.map(read => read.index), [0], 'Do not retry the challenged refresh through another route');
@@ -77,8 +78,15 @@ async function main() {
   assert.ok(challengedGateway.logs.some(text => text.includes('keeping the gateway active')));
   challengedGateway.failing.delete(0);
   await challengedGateway.client.get('https://api.picsart.com/guard/credits');
-  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0, 0], 'Next request stays on the rotating gateway');
+  assert.deepEqual(challengedGateway.reads.map(read => read.index), [0, 1], 'Next request uses the next country route');
   assert.ok(!challengedGateway.logs.some(text => text.includes('switching to DIRECT')));
+
+  const countryRotation = harness(3, 3, true, true);
+  countryRotation.failing.clear();
+  for (let request = 0; request < 6; request++) {
+    await countryRotation.client.get('https://api.picsart.com/guard/credits');
+  }
+  assert.deepEqual(countryRotation.reads.map(read => read.index), [0, 1, 2, 0, 1, 2]);
 
   // All ten checked before direct; later recover to any healthy ISP.
   const exhausted = harness();
