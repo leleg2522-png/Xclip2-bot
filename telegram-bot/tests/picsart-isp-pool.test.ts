@@ -87,6 +87,10 @@ async function main() {
   for (let index = 0; index < 10; index++) flaky.failing.add(index);
   await flaky.client.get('https://api.picsart.com/');
   assert.deepEqual(flaky.reads.map(read => read.index), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1]);
+  const failoverSummaries = flaky.logs.filter(text => text.startsWith('[picsart:proxy] Failover to '));
+  assert.equal(failoverSummaries.length, 1, 'A burst of proxy failures produces one concise summary');
+  assert.ok(!flaky.logs.some(text => /endpoint #\d+\/\d+ failed|direct fallback not needed/.test(text)),
+    'Routine endpoint-by-endpoint switches are not logged');
 
   // Never submit an ambiguous paid request again on a new ISP.
   const paid = harness();

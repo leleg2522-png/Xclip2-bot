@@ -90,6 +90,8 @@ export function createPicsartConnection(options: {
   const unavailableUntil = agents.map(() => 0);
   let probeAt = 0;
   let probing: Promise<void> | undefined;
+  let lastFailoverSummaryAt = Number.NEGATIVE_INFINITY;
+  let suppressedFailoverEvents = 0;
 
   function fallback() {
     if (route === 'direct') return;
@@ -107,6 +109,19 @@ export function createPicsartConnection(options: {
   function candidatesAfter(index: number): number[] {
     return agents.map((_, offset) => (index + offset + 1) % agents.length)
       .filter(candidate => unavailableUntil[candidate] <= now());
+  }
+
+  function logFailoverSummary(reason: string) {
+    const current = now();
+    if (current - lastFailoverSummaryAt < recoveryDelay) {
+      suppressedFailoverEvents++;
+      return;
+    }
+    const activeRoute = route === 'direct' ? 'DIRECT' : endpointLabel(activeProxy);
+    const suppressed = suppressedFailoverEvents;
+    log(`[picsart:proxy] Failover to ${activeRoute} after ${reason}${suppressed ? `; ${suppressed} repeated events suppressed` : ''}`);
+    lastFailoverSummaryAt = current;
+    suppressedFailoverEvents = 0;
   }
 
   async function findHealthy(candidates: number[]): Promise<number | undefined> {
@@ -135,7 +150,6 @@ export function createPicsartConnection(options: {
     if (route === 'isp' && activeProxy !== failedProxy && unavailableUntil[activeProxy] <= now()) return;
     if (!probing) {
       probing = (async () => {
-        log(`[picsart:proxy] ${endpointLabel(failedProxy)} failed (${reason}); checking remaining proxy endpoints`);
         const next = await findHealthy(candidatesAfter(failedProxy));
         if (next === undefined) {
           fallback();
@@ -143,11 +157,11 @@ export function createPicsartConnection(options: {
           activeProxy = next;
           route = 'isp';
           if (next >= ispCount) probeAt = now() + recoveryDelay;
-          log(`[picsart:proxy] Switching to ${endpointLabel(next)}; direct fallback not needed`);
         }
       })().finally(() => { probing = undefined; });
     }
     await probing;
+    logFailoverSummary(reason);
   }
 
   async function recover() {
