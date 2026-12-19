@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import type { NewtakeAccountPool, NewtakeDb } from './newtake-account-pool';
 import { NewtakeSessionApi, NewtakeSessionError, validateNewtakeInput, type NewtakeSessionSource } from './newtake-session';
@@ -58,6 +60,18 @@ export function registerNewtakePoolImportRoute(
   app.options('/api/admin/newtake-pool/stats', (_req, res) => {
     setCors(res);
     res.status(204).end();
+  });
+
+  app.get('/download/newtake-pool-grabber.zip', (_req, res) => {
+    const zipPath = path.resolve(__dirname, '../assets/newtake-pool-grabber.zip');
+    if (!fs.existsSync(zipPath)) {
+      res.status(404).json({ ok: false, error: 'FILE_NOT_FOUND' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="newtake-pool-grabber.zip"');
+    res.setHeader('Cache-Control', 'no-store');
+    fs.createReadStream(zipPath).pipe(res);
   });
 
   app.get('/api/admin/newtake-pool/stats', async (req, res) => {
