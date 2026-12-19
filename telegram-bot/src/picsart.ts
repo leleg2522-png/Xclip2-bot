@@ -59,7 +59,7 @@ const DEVICE_ID = process.env.PICSART_DEVICE_ID || "a.c.mq6gtspz.7f0f162c-5ab2-4
 const USER_AGENT = process.env.PICSART_UA ||
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36';
 
-// ISP is primary; auto mode tries ISP -> datacenter, then fails closed.
+// ISP country routes are the only proxy path; failures fail closed.
 // Direct Railway egress is forbidden. Accepted/ambiguous paid jobs are never replayed.
 const PICSART_PROXY_MODE = (process.env.PICSART_PROXY_MODE ?? 'auto').trim().toLowerCase();
 if (!['auto', 'direct', 'isp'].includes(PICSART_PROXY_MODE)) {
@@ -112,25 +112,7 @@ const decodoAgents = usesRotatingGateway
   })
   : decodoPorts.map(port => createDecodoProxyAgent(port));
 const decodoPrimaryAgent = decodoAgents[0];
-// Separate product and credentials: never overwrite or reuse the ISP password.
-// Existing securely supplied test credentials are a supported migration alias.
-const hasDcCredentials = Boolean(process.env.DECODO_DC_PROXY_USERNAME || process.env.DECODO_DC_PROXY_PASSWORD);
-const dcUsername = (hasDcCredentials ? process.env.DECODO_DC_PROXY_USERNAME : process.env.DECODO_TEST_USERNAME)?.trim();
-const dcPassword = (hasDcCredentials ? process.env.DECODO_DC_PROXY_PASSWORD : process.env.DECODO_TEST_PASSWORD)?.trim();
-if (PICSART_PROXY_MODE === 'auto' && Boolean(dcUsername) !== Boolean(dcPassword)) {
-  throw Error('DECODO_DC_PROXY_CONFIG_MISSING: username dan password datacenter harus diisi berpasangan');
-}
-const dcPorts = [...new Set((process.env.DECODO_DC_PROXY_PORTS
-  ?? Array.from({ length: 10 }, (_, i) => String(10001 + i)).join(',')).split(/[\s,]+/).filter(Boolean))];
-const dcEnabled = PICSART_PROXY_MODE === 'auto' && Boolean(dcUsername && dcPassword);
-if (dcEnabled && (!dcPorts.length || dcPorts.length > 10
-  || dcPorts.some(port => !/^\d+$/.test(port) || Number(port) < 10001 || Number(port) > 63000))) {
-  throw Error('DECODO_DC_PROXY_PORTS_INVALID: isi 1–10 port datacenter statis (10001–63000)');
-}
-const dcAgents = dcEnabled ? dcPorts.map(port => new HttpsProxyAgent(
-  `http://${encodeURIComponent(dcUsername!)}:${encodeURIComponent(dcPassword!)}@` +
-  `${process.env.DECODO_DC_PROXY_HOST || 'dc.decodo.com'}:${port}`
-)) : [];
+// Datacenter proxy credentials may remain in Railway, but this client never reads or uses them.
 if (decodoPrimaryAgent) {
   console.log(
     `[picsart:proxy] Decodo ISP active host=${decodoPrimaryAgent.proxy.hostname} ` +
@@ -143,15 +125,13 @@ if (decodoPrimaryAgent) {
   throw new Error('DECODO_PROXY_CONFIG_MISSING: no ISP proxy endpoints configured');
 }
 if (PICSART_PROXY_MODE === 'auto') {
-  console.log(dcAgents.length
-    ? `[picsart:proxy] DATACENTER backup ready host=${dcAgents[0].proxy.hostname}; pool=${dcAgents.length}; order=ISP->DATACENTER; direct=disabled`
-    : '[picsart:proxy] DATACENTER backup not configured; set datacenter credentials to enable');
+  console.log('[picsart:proxy] DATACENTER backup disabled; order=ISP country routes->BLOCKED; direct=disabled');
 }
 
 const http = createPicsartConnection({
   mode: PICSART_PROXY_MODE as 'auto' | 'isp' | 'direct',
   agent: decodoPrimaryAgent,
-  agents: [...decodoAgents, ...dcAgents],
+  agents: decodoAgents,
   ispAgentCount: decodoAgents.length,
   rotatingIspGateway: usesRotatingGateway,
   rotateIspRequests: usesRotatingGateway,

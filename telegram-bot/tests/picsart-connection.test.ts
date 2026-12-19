@@ -135,25 +135,22 @@ async function main() {
   assert.throws(() => startup({ ...secrets, DECODO_PROXY_PORTS: '10000,10001' }), /DECODO_PROXY_PORTS_INVALID/);
   const dcSecrets = { DECODO_TEST_USERNAME: 'dc-fixture:user', DECODO_TEST_PASSWORD: 'dc-fixture@password' };
   const withDc = startup({ ...secrets, ...dcSecrets });
-  assert.equal(withDc.config.agents.length, 20);
+  assert.equal(withDc.config.agents.length, 10, 'Datacenter credentials must never create routes');
   assert.equal(withDc.config.ispAgentCount, 10);
-  assert.ok(withDc.agents.slice(0, 10).every(agent => agent.proxy.hostname === 'isp.decodo.com'));
-  assert.ok(withDc.agents.slice(10).every(agent => agent.proxy.hostname === 'dc.decodo.com'));
-  assert.equal(decodeURIComponent(withDc.agents[10].proxy.username), dcSecrets.DECODO_TEST_USERNAME);
+  assert.ok(withDc.agents.every(agent => agent.proxy.hostname === 'isp.decodo.com'));
   assert.doesNotMatch(withDc.logs.join(' '), /fixture|password/);
-  assert.ok(withDc.logs.some(text => text.includes('ISP->DATACENTER; direct=disabled')));
+  assert.ok(withDc.logs.some(text => text.includes('DATACENTER backup disabled')));
   const dedicated = startup({
     ...secrets, ...dcSecrets, DECODO_DC_PROXY_USERNAME: 'production-fixture',
     DECODO_DC_PROXY_PASSWORD: 'production-password', DECODO_DC_PROXY_PORTS: '10006,10009',
   });
-  assert.equal(dedicated.config.agents.length, 12);
-  assert.equal(decodeURIComponent(dedicated.agents[10].proxy.username), 'production-fixture');
-  assert.equal(dedicated.agents[10].proxy.port, '10006');
-  assert.throws(() => startup({ ...secrets, DECODO_TEST_USERNAME: 'incomplete' }), /DECODO_DC_PROXY_CONFIG_MISSING/);
-  assert.throws(() => startup({
+  assert.equal(dedicated.config.agents.length, 10, 'Dedicated datacenter credentials are ignored too');
+  assert.ok(dedicated.agents.every(agent => agent.proxy.hostname === 'isp.decodo.com'));
+  assert.equal(startup({ ...secrets, DECODO_TEST_USERNAME: 'incomplete' }).config.agents.length, 10);
+  assert.equal(startup({
     ...secrets, ...dcSecrets, DECODO_DC_PROXY_USERNAME: 'incomplete',
-  }), /DECODO_DC_PROXY_CONFIG_MISSING/, 'Never mix a production username with the test password');
-  assert.throws(() => startup({ ...secrets, ...dcSecrets, DECODO_DC_PROXY_PORTS: '10000' }), /DECODO_DC_PROXY_PORTS_INVALID/);
+  }).config.agents.length, 10);
+  assert.equal(startup({ ...secrets, ...dcSecrets, DECODO_DC_PROXY_PORTS: '10000' }).config.agents.length, 10);
   assert.equal(startup({ ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'isp' }).config.agents.length, 10);
   assert.throws(() => startup({ ...secrets, ...dcSecrets, PICSART_PROXY_MODE: 'direct' }), /PICSART_DIRECT_EGRESS_DISABLED/);
   const custom = startup({ ...secrets, DECODO_PROXY_PORTS: '10008,10005,10008' });

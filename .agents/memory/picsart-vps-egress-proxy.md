@@ -39,6 +39,16 @@ country, round-robin new requests among the selected countries, and never retry
 the same Cloudflare-challenged request through another country. Direct Railway
 egress remains disabled.
 
+**Datacenter routing:** The user asked to fully disable Decodo datacenter
+proxies for Picsart; stored credentials should remain untouched but unused.
+
+**Why:** The datacenter routes repeatedly received Cloudflare 403 challenges,
+and the user wants Picsart traffic to use only the ISP proxy routes.
+
+**How to apply:** Do not instantiate or select datacenter agents in the Picsart
+client. When all ISP routes fail, stop the request rather than falling back to
+datacenter or direct Railway egress.
+
 Do not disable ISP globally as the outage workaround.
 
 **Why:** After being told Picsart would see Railway's IP during fallback, the
