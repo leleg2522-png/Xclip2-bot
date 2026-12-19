@@ -34,8 +34,8 @@ rotation.
 **Why:** The Decodo country report showed 99.64% US traffic while the user
 requested that the ten purchased ISP IPs and their varied countries be used.
 
-**How to apply:** Use Decodo's country username parameter for each target
-country, round-robin new requests among the selected countries, and never retry
+**How to apply:** Use Decodo's `user-<base>-country-<xx>` username parameter for each target
+country (always ensuring the `user-` prefix even when the stored secret omits it; missing `user-` makes Decodo return an empty-body HTTP 400 that must never mark credentials dead), round-robin new requests among the selected countries, and never retry
 the same Cloudflare-challenged request through another country. Direct Railway
 egress remains disabled.
 
