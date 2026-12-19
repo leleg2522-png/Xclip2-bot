@@ -83,10 +83,10 @@ async function main() {
   // All ten checked before direct; later recover to any healthy ISP.
   const exhausted = harness();
   for (let index = 0; index < 10; index++) exhausted.probeFailing.add(index);
-  await exhausted.client.get('https://api.picsart.com/');
-  assert.deepEqual(exhausted.reads.map(read => read.index), [0, -1]);
+  await assert.rejects(exhausted.client.get('https://api.picsart.com/'));
+  assert.deepEqual(exhausted.reads.map(read => read.index), [0]);
   assert.equal(exhausted.probes.length, 9);
-  await exhausted.client.get('https://api.picsart.com/');
+  await assert.rejects(exhausted.client.get('https://api.picsart.com/'), /PICSART_PROXY_UNAVAILABLE/);
   assert.equal(exhausted.probes.length, 9, 'No extra probes during cooldown');
   exhausted.advance(); exhausted.probeFailing.delete(7);
   await exhausted.client.get('https://api.picsart.com/');
@@ -95,11 +95,11 @@ async function main() {
   assert.ok(exhausted.logs.some(text => text.includes('switching back')));
 
   // A successful free probe does not prove the next real request will work.
-  // If each actual endpoint fails, the bounded ring still reaches direct.
+  // If each actual endpoint fails, the bot blocks instead of using direct.
   const flaky = harness();
   for (let index = 0; index < 10; index++) flaky.failing.add(index);
-  await flaky.client.get('https://api.picsart.com/');
-  assert.deepEqual(flaky.reads.map(read => read.index), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1]);
+  await assert.rejects(flaky.client.get('https://api.picsart.com/'));
+  assert.deepEqual(flaky.reads.map(read => read.index), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const failoverSummaries = flaky.logs.filter(text => text.startsWith('[picsart:proxy] Failover to '));
   assert.equal(failoverSummaries.length, 1, 'A burst of proxy failures produces one concise summary');
   assert.ok(!flaky.logs.some(text => /endpoint #\d+\/\d+ failed|direct fallback not needed/.test(text)),
@@ -152,7 +152,7 @@ async function main() {
   assert.deepEqual(primaryWins.reads.map(read => read.index), [0, 1]);
   assert.ok(primaryWins.probes.every(index => index < 10));
 
-  // All ISP unavailable -> datacenter, not direct. Rotate within datacenter,
+  // All ISP unavailable -> datacenter, never direct. Rotate within datacenter,
   // then recover back to primary ISP after a shared free probe.
   const dc = harness(20, 10);
   for (let index = 0; index < 10; index++) dc.probeFailing.add(index);
@@ -174,9 +174,9 @@ async function main() {
 
   const bothDown = harness(20, 10);
   for (let index = 0; index < 20; index++) bothDown.probeFailing.add(index);
-  await bothDown.client.get('https://api.picsart.com/');
-  assert.deepEqual(bothDown.reads.map(read => read.index), [0, -1]);
-  assert.equal(bothDown.probes.length, 19, 'Check both pools before exposing the hosting IP');
+  await assert.rejects(bothDown.client.get('https://api.picsart.com/'));
+  assert.deepEqual(bothDown.reads.map(read => read.index), [0]);
+  assert.equal(bothDown.probes.length, 19, 'Check both proxy pools before blocking the request');
 
   // Paid-submit ambiguity is still never replayed when a DC backup exists.
   const paidDc = harness(20, 10);
@@ -186,6 +186,6 @@ async function main() {
   await paidDc.client.get('https://api.picsart.com/workflows/model/existing-job/result');
   assert.equal(paidDc.reads.at(-1)!.index, 10);
   assert.ok(paidDc.reads.at(-1)!.url.includes('existing-job'));
-  console.log('Picsart proxy pools: ISP -> datacenter -> direct, rotation, ISP recovery, concurrency, stream safety and no ambiguous paid replay passed.');
+  console.log('Picsart proxy pools: ISP -> datacenter -> fail closed, rotation, ISP recovery, concurrency, stream safety and no ambiguous paid replay passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

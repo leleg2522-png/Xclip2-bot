@@ -230,7 +230,7 @@ export function createPicsartConnection(options: {
     reason: string,
   ): Promise<AxiosResponse | undefined> | undefined {
     if (options.mode !== 'auto' || config?._picsartRoute !== 'isp'
-      || config._picsartDirectRetry || (!proxyRejected && !networkFailure)) return;
+      || (!proxyRejected && !networkFailure)) return;
     return (async () => {
       await switchAfterFailure(config._picsartProxyIndex ?? 0, reason);
       if (!mayReplay(config, proxyRejected)) return;

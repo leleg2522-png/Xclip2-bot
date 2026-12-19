@@ -59,8 +59,8 @@ const DEVICE_ID = process.env.PICSART_DEVICE_ID || "a.c.mq6gtspz.7f0f162c-5ab2-4
 const USER_AGENT = process.env.PICSART_UA ||
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36';
 
-// ISP is primary; auto mode tries ISP -> datacenter -> direct, recovering ISP
-// automatically. Accepted/ambiguous paid jobs are never replayed.
+// ISP is primary; auto mode tries ISP -> datacenter, then fails closed.
+// Direct Railway egress is forbidden. Accepted/ambiguous paid jobs are never replayed.
 const PICSART_PROXY_MODE = (process.env.PICSART_PROXY_MODE ?? 'auto').trim().toLowerCase();
 if (!['auto', 'direct', 'isp'].includes(PICSART_PROXY_MODE)) {
   throw new Error('PICSART_PROXY_MODE_INVALID: gunakan auto atau isp');
