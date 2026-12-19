@@ -9,6 +9,7 @@ RUN npm install
 
 COPY tsconfig.json ./
 COPY src ./src
+COPY assets ./assets
 
 RUN npm run build
 
