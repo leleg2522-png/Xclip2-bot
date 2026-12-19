@@ -6,11 +6,11 @@ description: Rules for hiding Railway behind static Decodo ISP proxy endpoints
 # Picsart Decodo ISP egress
 
 **Current rule:** Keep Decodo ISP primary. The user's selected rotating ISP
-gateway uses the same `isp.decodo.com:10000` endpoint for requests; Decodo
-rotates the egress IP behind that gateway. `pool=1` means one configured
-gateway endpoint, not one ISP egress IP. Keep the separate datacenter pool as
-backup, then direct egress only when both proxy paths fail; recover ISP
-automatically.
+gateway uses the same `isp.decodo.com:10000` endpoint for requests; the user
+has ten ISP IPs intended to rotate provider-side, with varying egress
+countries. `pool=1` means one configured gateway endpoint, not one ISP egress
+IP. Keep the separate datacenter pool as backup, then direct egress only when
+both proxy paths fail; recover ISP automatically.
 
 **Critical distinction:** The user means provider-side IP rotation through the
 rotating gateway, not bot-side round-robin across distinct static ISP ports.
@@ -21,10 +21,11 @@ ports unless the user explicitly requests static endpoints.
 all requests; the earlier interpretation of `pool=1` as a single ISP IP was
 wrong.
 
-**How to apply:** Preserve `isp.decodo.com:10000` as the ISP rotating gateway.
+**How to apply:** Preserve `isp.decodo.com:10000` as the ISP rotating gateway
+and do not quarantine this whole endpoint for a single Cloudflare challenge.
 Country usage reports show aggregate past traffic only; they do not identify
-the current egress IP, which IP received a Cloudflare challenge, or whether an
-IP is permanently blocked.
+the current egress IP, prove all ten IPs were used, or identify which IP was
+challenged.
 
 Do not disable ISP globally as the outage workaround.
 
