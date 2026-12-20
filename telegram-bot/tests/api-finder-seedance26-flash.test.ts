@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   API_FINDER_SEEDANCE26_FLASH_MODEL,
+  API_FINDER_SEEDANCE26_FLASH_RATIOS,
   API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS,
   API_FINDER_VIDEO_BASE_URL,
   buildApiFinderSeedance26FlashRequest,
@@ -27,6 +28,11 @@ async function main() {
     videos: [video],
     audios: [audio],
   });
+  for (const ratio of API_FINDER_SEEDANCE26_FLASH_RATIOS) {
+    assert.equal(buildApiFinderSeedance26FlashRequest({
+      prompt: 'Create a scene', ratio, imageUrls: [], videoUrls: [], audioUrls: [],
+    }).ratio, ratio);
+  }
   assert.deepEqual(buildApiFinderSeedance26FlashRequest({
     prompt: 'Create a scene', ratio: '21:9', imageUrls: [], videoUrls: [], audioUrls: [],
   }), {

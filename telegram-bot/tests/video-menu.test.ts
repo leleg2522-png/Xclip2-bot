@@ -19,6 +19,7 @@ import { HAPPYWAN_ALRIZ } from '../src/happywan-edan-45';
 import { NEWTAKE_MODELS } from '../src/newtake-video';
 import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
 import { API_FINDER_KLING45_RATIOS } from '../src/api-finder-kling45';
+import { API_FINDER_SEEDANCE26_FLASH_RATIOS } from '../src/api-finder-seedance26-flash';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
@@ -31,7 +32,7 @@ assert.match(source, /line\('video_seedance26_flash'.*MODEL_PRICES\.seedance26_f
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true);
 const functionNames = ['isKlingMotionControlAvailable', 'videoModelRows', 'mainMenuKeyboard',
   'generationDraftKindForStart', 'generationDraftKindForContinuation', 'isGenerationEntryCallback',
-  'kling45IntroText', 'kling45InputKeyboard'];
+  'kling45IntroText', 'kling45InputKeyboard', 'seedance26IntroText', 'seedance26InputKeyboard'];
 const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s)
   && functionNames.includes(s.name?.text || '')).map(s => s.getText(ast)).join('\n');
 assert.equal(functions.match(/function /g)?.length, functionNames.length);
@@ -44,6 +45,7 @@ const context = vm.createContext({
   MAGE_HAPPYWAN_45: NEWTAKE_MODELS.happywan,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
   API_FINDER_KLING45_RATIOS,
+  API_FINDER_SEEDANCE26_FLASH_RATIOS,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
   filterModelRows, modelControlKeyForCallback,
@@ -59,6 +61,7 @@ const context = vm.createContext({
     picsart_pixverse_v7_fusion: 3500,
       seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 3500, mage_happywan_45s: 12000, posbot_seedance25: 20000,
     kling45_api_finder: 16000,
+    seedance26_flash: 15000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
   formatRupiah: (value: number) => `Rp${Math.round(value).toLocaleString('id-ID')}`,
@@ -160,12 +163,21 @@ assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjuts
   assert.equal(modelControlKeyForCallback('mode_mage_happywan_45s'), 'video_mage_happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForStart('mode_mage_happywan_45s')", context), 'mage_happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance26_flash')", context), 'seedance25_flash');
+assert.equal(vm.runInContext("generationDraftKindForContinuation('seedance26_flash_ratio_169')", context), 'seedance25_flash');
   assert.equal(vm.runInContext("generationDraftKindForContinuation('mage_hw45_ratio_9_16')", context), 'mage_happywan_45s');
   assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_mage_happywan_45s').text, /HappyWAN 45s P2.*45 detik.*480p.*Rp12\.000/);
 const main = JSON.parse(JSON.stringify(vm.runInContext('mainMenuKeyboard().reply_markup.inline_keyboard', context)));
 const seedance26 = modelRows.flat().find((button: any) => button.callback_data === 'mode_seedance26_flash');
 assert.match(seedance26.text, /^⚡ Seedance 2\.6\b/);
 assert.doesNotMatch(seedance26.text, /Flash/);
+assert.match(vm.runInContext("seedance26IntroText('16:9')", context), /rasio \*16:9\*/);
+const seedance26Keyboard = JSON.parse(JSON.stringify(vm.runInContext("seedance26InputKeyboard('16:9')", context)));
+assert(seedance26Keyboard.reply_markup.inline_keyboard.flat().some((button: any) =>
+  button.callback_data === 'seedance26_flash_ratio_169' && button.text.startsWith('✓ Rasio 16:9')));
+assert(seedance26Keyboard.reply_markup.inline_keyboard.flat().some((button: any) =>
+  button.callback_data === 'seedance26_flash_ratio_916' && !button.text.startsWith('✓')));
+assert(seedance26Keyboard.reply_markup.inline_keyboard.flat().some((button: any) =>
+  button.callback_data === 'seedance26_flash_refs_done'));
 const kling45ApiFinder = modelRows.flat().find((button: any) => button.callback_data === 'mode_api_finder_kling45');
 assert.match(kling45ApiFinder.text, /^🎬 Kling 4\.5 · 45 detik · 480p · Rp16\.000$/);
 assert.equal(videoFamilyForCallback('mode_api_finder_kling45'), 'kling');

@@ -7,8 +7,10 @@ export const API_FINDER_SEEDANCE26_FLASH_MAX_AUDIOS = 5;
 export const API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS = 5_000;
 export const API_FINDER_VIDEO_BASE_URL = 'https://api-finder.com/v1';
 
-export type ApiFinderSeedance26FlashRatio =
-  | '16:9' | '9:16' | '1:1' | '4:3' | '3:4' | '21:9';
+export const API_FINDER_SEEDANCE26_FLASH_RATIOS = [
+  '16:9', '9:16', '1:1', '4:3', '3:4', '21:9',
+] as const;
+export type ApiFinderSeedance26FlashRatio = typeof API_FINDER_SEEDANCE26_FLASH_RATIOS[number];
 export type ApiFinderSeedance26FlashStatus = 'queued' | 'in_progress' | 'completed' | 'failed';
 export type ApiFinderSeedance26FlashInput = {
   prompt: string;
@@ -57,7 +59,7 @@ export function buildApiFinderSeedance26FlashRequest(
   if ([...prompt].length > API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS) {
     throw new Error('API_FINDER_PROMPT_TOO_LONG');
   }
-  if (!['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'].includes(input.ratio)
+  if (!API_FINDER_SEEDANCE26_FLASH_RATIOS.includes(input.ratio)
     || !Array.isArray(imageUrls) || imageUrls.length > API_FINDER_SEEDANCE26_FLASH_MAX_IMAGES
     || !Array.isArray(videoUrls) || videoUrls.length > API_FINDER_SEEDANCE26_FLASH_MAX_VIDEOS
     || !Array.isArray(audioUrls) || audioUrls.length > API_FINDER_SEEDANCE26_FLASH_MAX_AUDIOS) {

@@ -40,6 +40,7 @@ import crypto from 'crypto';
 import * as picsart from './picsart';
 import {
   generateApiFinderSeedance26Flash,
+  API_FINDER_SEEDANCE26_FLASH_RATIOS,
   type ApiFinderSeedance26FlashRatio,
   API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS,
 } from './api-finder-seedance26-flash';
@@ -2294,6 +2295,7 @@ interface Session {
   seedance25FlashDraftId?: string;
   seedance25FlashProvider?: 'picsart' | 'p3_i2v' | 'api_finder_26_flash' | 'api_finder_kling45';
   seedance25FlashRatio?: picsart.Seedance25FlashAspectRatio;
+  seedance26Ratio?: ApiFinderSeedance26FlashRatio;
   kling45Ratio?: ApiFinderKling45Ratio;
   seedance25P3Duration?: 30;
   seedance25FlashImageFileIds?: string[];
@@ -6742,7 +6744,8 @@ bot.on('callback_query', async (ctx) => {
     setSession(userId, {
       mode: 'seedance25_flash_wait_media',
       seedance25FlashProvider: 'api_finder_26_flash',
-      seedance25FlashRatio: '9:16',
+      seedance25FlashRatio: undefined,
+      seedance26Ratio: '9:16',
       kling45Ratio: undefined,
       seedance25FlashDraftId: crypto.randomUUID(),
       seedance25FlashImageFileIds: [],
@@ -6751,11 +6754,8 @@ bot.on('callback_query', async (ctx) => {
       seedance25FlashPendingUploads: 0,
     });
     return ctx.editMessageText(
-      `⚡ *Seedance 2.6*\n\n30 detik · 720p · rasio 9:16 · ${formatRupiah(MODEL_PRICES.seedance26_flash)} per video.\n\n` +
-      'Kirim prompt setelah referensi siap. Referensi opsional: hingga 10 gambar, 5 video, dan 5 audio; ukuran maksimal 19MB per file. ' +
-      'Video/audio referensi ikut menambah biaya provider. Tanpa referensi, mode teks saja.\n' +
-      'Jika memakai referensi, sebutkan berurutan `图片1`, `视频1`, atau `音频1` di prompt.',
-      { parse_mode: 'Markdown', ...seedance25FlashInputKeyboard('9:16', false) },
+      seedance26IntroText('9:16'),
+      { parse_mode: 'Markdown', ...seedance26InputKeyboard('9:16') },
     );
   }
 
@@ -6874,6 +6874,24 @@ bot.on('callback_query', async (ctx) => {
     }).catch(() => {});
   }
 
+  if (data.startsWith('seedance26_flash_ratio_')) {
+    const draft = getSession(userId);
+    const key = data.slice('seedance26_flash_ratio_'.length);
+    const ratio = API_FINDER_SEEDANCE26_FLASH_RATIOS.find(value => value.replace(':', '') === key);
+    if (draft.mode !== 'seedance25_flash_wait_media'
+      || draft.seedance25FlashProvider !== 'api_finder_26_flash'
+      || !draft.seedance25FlashDraftId) {
+      return ctx.reply('Pilihan rasio Seedance 2.6 sudah tidak aktif. Mulai lagi dari /menu.');
+    }
+    if (!ratio) return ctx.answerCbQuery('Rasio tidak dikenali.', { show_alert: true });
+    setSession(userId, { seedance26Ratio: ratio });
+    await ctx.answerCbQuery(`Rasio ${ratio} dipilih.`).catch(() => {});
+    return ctx.editMessageText(seedance26IntroText(ratio), {
+      parse_mode: 'Markdown',
+      ...seedance26InputKeyboard(ratio),
+    }).catch(() => {});
+  }
+
   if (data.startsWith('seedance25_flash_ratio_')) {
     const draft = getSession(userId);
     if (draft.mode !== 'seedance25_flash_wait_media'
@@ -6892,13 +6910,16 @@ bot.on('callback_query', async (ctx) => {
     }).catch(() => {});
   }
 
-  if (data === 'seedance25_flash_refs_done' || data === 'kling45_refs_done') {
+  if (data === 'seedance25_flash_refs_done' || data === 'seedance26_flash_refs_done'
+    || data === 'kling45_refs_done') {
     const draft = getSession(userId);
     if (draft.mode !== 'seedance25_flash_wait_media' || !draft.seedance25FlashDraftId) {
       return ctx.reply('Pilihan referensi sudah tidak aktif. Mulai lagi dari /menu.');
     }
     const isKling45Action = data === 'kling45_refs_done';
-    if (isKling45Action !== (draft.seedance25FlashProvider === 'api_finder_kling45')) {
+    const isSeedance26Action = data === 'seedance26_flash_refs_done';
+    if (isKling45Action !== (draft.seedance25FlashProvider === 'api_finder_kling45')
+      || isSeedance26Action !== (draft.seedance25FlashProvider === 'api_finder_26_flash')) {
       return ctx.reply('Pilihan referensi sudah tidak aktif. Mulai lagi dari /menu.');
     }
     if (draft.seedance25FlashPendingUploads) {
@@ -6949,7 +6970,7 @@ bot.on('callback_query', async (ctx) => {
       (images ? 'Urutan gambar dipertahankan sebagai urutan upload.\n' : '') +
       `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' || apiFinder26 ? ' atau file .txt UTF-8' : ''} maksimal ${maxPromptChars.toLocaleString('id-ID')} karakter.\n\n` +
       (apiFinder26
-        ? 'Paket: Seedance 2.6 · 30 detik · 720p · rasio 9:16.'
+        ? `Paket: Seedance 2.6 · 30 detik · 720p · rasio ${draft.seedance26Ratio ?? '9:16'}.`
         : apiFinderKling45
         ? `Paket: Kling 4.5 · 45 detik · 480p · rasio ${draft.kling45Ratio ?? '9:16'}.`
         : draft.seedance25FlashProvider === 'p3_i2v'
@@ -8447,6 +8468,27 @@ function seedance25FlashInputKeyboard(
   ]);
 }
 
+function seedance26IntroText(ratio: ApiFinderSeedance26FlashRatio) {
+  return `⚡ *Seedance 2.6*\n\n` +
+    `30 detik · 720p · rasio *${ratio}* · ${formatRupiah(MODEL_PRICES.seedance26_flash)} per video.\n\n` +
+    'Pilih rasio sebelum lanjut. Kirim prompt setelah referensi siap. Referensi opsional: hingga 10 gambar, 5 video, dan 5 audio; ukuran maksimal 19MB per file. ' +
+    'Video/audio referensi ikut menambah biaya provider. Tanpa referensi, mode teks saja.\n' +
+    'Jika memakai referensi, sebutkan berurutan `图片1`, `视频1`, atau `音频1` di prompt.';
+}
+
+function seedance26InputKeyboard(selectedRatio: ApiFinderSeedance26FlashRatio = '9:16') {
+  const ratioButtons = API_FINDER_SEEDANCE26_FLASH_RATIOS.map(ratio => Markup.button.callback(
+    `${selectedRatio === ratio ? '✓ ' : ''}Rasio ${ratio}`,
+    `seedance26_flash_ratio_${ratio.replace(':', '')}`,
+  ));
+  return Markup.inlineKeyboard([
+    ratioButtons.slice(0, 3),
+    ratioButtons.slice(3),
+    [Markup.button.callback('✅ Selesai Referensi • Lanjut ke Prompt', 'seedance26_flash_refs_done')],
+    [Markup.button.callback('Menu Utama', 'back_main')],
+  ]);
+}
+
 function kling45IntroText(ratio: ApiFinderKling45Ratio) {
   return `🎬 *Kling 4.5*\n\n` +
     `Output: *45 detik* • *1080p* • rasio *${ratio}*\n` +
@@ -8607,7 +8649,7 @@ async function submitSeedance25FlashPrompt(
     ));
     runApiFinderSeedance26Flash(
       ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt,
-      activeDraft.seedance25FlashRatio ?? '9:16', imageFileIds, videoFiles, audioFiles,
+      activeDraft.seedance26Ratio ?? '9:16', imageFileIds, videoFiles, audioFiles,
     ).catch((error: any) => console.error(`[${userId}] Seedance 2.6 error: ${describeError(error)}`));
     return;
   }
@@ -8939,7 +8981,9 @@ async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: n
         ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
         : draft.seedance25FlashProvider === 'api_finder_kling45'
           ? kling45InputKeyboard(draft.kling45Ratio)
-          : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart'),
+          : draft.seedance25FlashProvider === 'api_finder_26_flash'
+            ? seedance26InputKeyboard(draft.seedance26Ratio)
+            : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart'),
     );
   }
   setSession(userId, { seedance25FlashImageFileIds: [...images, fileId] });
@@ -8947,7 +8991,9 @@ async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: n
     ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
     : draft.seedance25FlashProvider === 'api_finder_kling45'
       ? kling45InputKeyboard(draft.kling45Ratio)
-      : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart');
+      : draft.seedance25FlashProvider === 'api_finder_26_flash'
+        ? seedance26InputKeyboard(draft.seedance26Ratio)
+        : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart');
   return ctx.reply(
     `✅ Gambar referensi ${images.length + 1}/${maxImages} diterima.\n` +
     (draft.seedance25FlashProvider === 'p3_i2v'
@@ -8990,7 +9036,9 @@ async function handleSeedance25FlashMedia(
     : kind === 'video' ? picsart.SEEDANCE25_FLASH_MAX_VIDEOS : picsart.SEEDANCE25_FLASH_MAX_AUDIOS;
   const keyboard = draft.seedance25FlashProvider === 'p3_i2v'
     ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
-    : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart');
+    : draft.seedance25FlashProvider === 'api_finder_26_flash'
+      ? seedance26InputKeyboard(draft.seedance26Ratio)
+      : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart');
   const existing = draft[key] ?? [];
   const maxReferenceSeconds = picsart.SEEDANCE25_FLASH_MAX_REFERENCE_SECONDS;
   if (existing.some(item => item.fileId === file.file_id)) return ctx.reply('Referensi ini sudah diterima.');
