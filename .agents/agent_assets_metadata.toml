@@ -2140,3 +2140,17 @@ mtime_ms = 1797771016546
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/9f2916e1-489b-472e-b490-53f27edc5263/f9a89b37-04b5-4a15-9cdb-367cee723cc8"
 storage_version_token = "1797771046617476"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "uW5cqjdquljDGfoImNQPR"
+uri = "file://generated-artifacts/api-finder-balance-check/test-4s.mp4"
+type = "video"
+title = "API Finder 4-second test"
+description = "Completed successfully at 480×848, 24 fps. This confirms the key can still generate; the remaining balance amount is not returned by the API."
+logical_id = "5d0026dd-a08a-4f1a-b501-3034cb653b5c"
+content_hash = "sha256:5832d91b8396e5e7583c75a7bbcaf2ebea422b318b8f38abafe8f8a9051364b4"
+size = 1416095
+mtime_ms = 1797787944101
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/5d0026dd-a08a-4f1a-b501-3034cb653b5c/5dd88bbd-f5d9-47dd-8b79-ac4a77a3c745"
+storage_version_token = "1797787967647938"
+content_type = "video/mp4"
