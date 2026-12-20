@@ -16,6 +16,7 @@ async function main() {
   }), {
     model: API_FINDER_KLING45_MODEL,
     prompt: 'A cinematic sunrise',
+    count: 1,
     seconds: 45,
     resolution: '480p',
     ratio: '16:9',
@@ -25,6 +26,7 @@ async function main() {
   }), {
     model: API_FINDER_KLING45_MODEL,
     prompt: 'Animate the frame',
+    count: 1,
     seconds: 45,
     resolution: '480p',
     ratio: '9:16',
@@ -36,6 +38,7 @@ async function main() {
   }), {
     model: API_FINDER_KLING45_MODEL,
     prompt: 'Move from the opening to final frame',
+    count: 1,
     seconds: 45,
     resolution: '480p',
     ratio: '21:9',
@@ -79,6 +82,7 @@ async function main() {
   assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
     model: API_FINDER_KLING45_MODEL,
     prompt: 'Animate the frame',
+    count: 1,
     seconds: 45,
     resolution: '480p',
     ratio: '16:9',

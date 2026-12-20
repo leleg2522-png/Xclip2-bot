@@ -18,6 +18,7 @@ export type ApiFinderKling45Input = {
 export type ApiFinderKling45Request = {
   model: typeof API_FINDER_KLING45_MODEL;
   prompt: string;
+  count: 1;
   seconds: typeof API_FINDER_KLING45_SECONDS;
   resolution: typeof API_FINDER_KLING45_RESOLUTION;
   ratio: ApiFinderKling45Ratio;
@@ -65,6 +66,7 @@ export function buildApiFinderKling45Request(input: ApiFinderKling45Input): ApiF
   return {
     model: API_FINDER_KLING45_MODEL,
     prompt,
+    count: 1,
     seconds: API_FINDER_KLING45_SECONDS,
     resolution: API_FINDER_KLING45_RESOLUTION,
     ratio: input.ratio,
