@@ -3144,7 +3144,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`⚡ Seedance 2.6 · Teks/gambar/video/audio · 30 detik · 720p · ${formatRupiah(MODEL_PRICES.seedance26_flash)}`, 'mode_seedance26_flash')],
-    [Markup.button.callback(`🎬 Kling 4.5 API Finder · 45 detik · 1080p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`, 'mode_api_finder_kling45')],
+    [Markup.button.callback(`🎬 Kling 4.5 · 45 detik · 1080p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`, 'mode_api_finder_kling45')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
     [Markup.button.callback(`${octopusxMenuModel().label} · 30 detik · 480p · ${formatRupiah(octopusxMenuModel().price)} · 1–10 gambar · Prompt/TXT`, 'mode_ntvideo_standard')],
     [Markup.button.callback(`MAGI-2 · 15 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
@@ -3822,7 +3822,7 @@ function hargaText(
     line('video_seedance25_12', `${SEEDANCE12.label} (480p, 1–10 gambar) — ${formatRupiah(MODEL_PRICES.seedance25_12)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_seedance26_flash', `Seedance 2.6 (30 detik, 720p, hingga 10 gambar/5 video/5 audio referensi) — ${formatRupiah(MODEL_PRICES.seedance26_flash)}`),
-    line('video_kling45_api_finder', `Kling 4.5 API Finder (45 detik · 1080p) — ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`),
+    line('video_kling45_api_finder', `Kling 4.5 (45 detik · 1080p) — ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
     line('video_seedance25_standard_30', `${octopusxMenuModel().label} Teks/TXT / 1–10 foto (30s, 480p, audio) — ${formatRupiah(octopusxMenuModel().price)}`),
     line('video_magi_30', `MAGI-2 Teks / 1–10 foto (15s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
@@ -6755,7 +6755,7 @@ bot.on('callback_query', async (ctx) => {
 
   if (data === 'mode_api_finder_kling45') {
     if (!process.env.API_FINDER_API_KEY?.trim() || !hasPublicMediaHost()) {
-      return ctx.answerCbQuery('Kling 4.5 API Finder sementara tidak tersedia. Saldo belum dipotong.', { show_alert: true });
+      return ctx.answerCbQuery('Kling 4.5 sementara tidak tersedia. Saldo belum dipotong.', { show_alert: true });
     }
     setSession(userId, {
       mode: 'seedance25_flash_wait_media',
@@ -6768,7 +6768,7 @@ bot.on('callback_query', async (ctx) => {
       seedance25FlashPendingUploads: 0,
     });
     return ctx.editMessageText(
-      `🎬 *Kling 4.5 · API Finder*\n\n45 detik · 1080p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)} per video.\n\n` +
+      `🎬 *Kling 4.5*\n\n45 detik · 1080p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)} per video.\n\n` +
       'Pilih rasio. Untuk text-to-video, langsung lanjut ke prompt. Untuk mode gambar, kirim frame awal; frame akhir opsional, kirim setelah frame awal. ' +
       'Video dan audio referensi tidak didukung. Batas gambar 19MB per file.\n\nJika proses gagal, saldo dikembalikan.',
       {
@@ -8865,7 +8865,7 @@ async function handleSeedance26FlashTxt(ctx: any) {
   } catch (error: any) {
     return ctx.reply(error.message);
   }
-  return submitSeedance25FlashPrompt(ctx, prompt, apiFinderKling45 ? 'Kling 4.5 API Finder' : 'Seedance 2.6');
+  return submitSeedance25FlashPrompt(ctx, prompt, apiFinderKling45 ? 'Kling 4.5' : 'Seedance 2.6');
 }
 
 async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: number) {
@@ -10819,7 +10819,7 @@ bot.on('text', async (ctx) => {
       ctx,
       ctx.message.text,
       session.seedance25FlashProvider === 'api_finder_26_flash' ? 'Seedance 2.6'
-        : session.seedance25FlashProvider === 'api_finder_kling45' ? 'Kling 4.5 API Finder'
+        : session.seedance25FlashProvider === 'api_finder_kling45' ? 'Kling 4.5'
           : 'Seedance 2.5 Flash',
     );
   }
@@ -13914,7 +13914,7 @@ async function runApiFinderKling45(
   if (!apiKey || !hasPublicMediaHost()) {
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
-      'Kling 4.5 API Finder sementara tidak tersedia. Saldo belum dipotong.',
+      'Kling 4.5 sementara tidak tersedia. Saldo belum dipotong.',
     ).catch(() => {});
     return;
   }

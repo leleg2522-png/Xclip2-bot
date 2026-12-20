@@ -164,7 +164,7 @@ const seedance26 = modelRows.flat().find((button: any) => button.callback_data =
 assert.match(seedance26.text, /^⚡ Seedance 2\.6\b/);
 assert.doesNotMatch(seedance26.text, /Flash/);
 const kling45ApiFinder = modelRows.flat().find((button: any) => button.callback_data === 'mode_api_finder_kling45');
-assert.match(kling45ApiFinder.text, /^🎬 Kling 4\.5 API Finder · 45 detik · 1080p · Rp16\.000$/);
+assert.match(kling45ApiFinder.text, /^🎬 Kling 4\.5 · 45 detik · 1080p · Rp16\.000$/);
 assert.equal(videoFamilyForCallback('mode_api_finder_kling45'), 'kling');
 assert.equal(modelControlKeyForCallback('mode_api_finder_kling45'), 'video_kling45_api_finder');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_api_finder_kling45')", context), 'seedance25_flash');

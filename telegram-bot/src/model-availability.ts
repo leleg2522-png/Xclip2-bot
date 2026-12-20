@@ -19,7 +19,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_seedance25_12', label: 'Seedance 2.5 · 12 detik · 480p', group: 'Video', callbacks: ['mode_seedance12'] },
   { key: 'video_seedance25_flash', label: 'Seedance 2.5 Flash', group: 'Video', callbacks: ['mode_seedance25_flash', 'mode_seedance25_flash_edanbot'] },
   { key: 'video_seedance26_flash', label: 'Seedance 2.6', group: 'Video', callbacks: ['mode_seedance26_flash'] },
-  { key: 'video_kling45_api_finder', label: 'Kling 4.5 API Finder · 45 detik · 1080p', group: 'Video', callbacks: ['mode_api_finder_kling45'] },
+  { key: 'video_kling45_api_finder', label: 'Kling 4.5 · 45 detik · 1080p', group: 'Video', callbacks: ['mode_api_finder_kling45'] },
   { key: 'video_seedance25_flash_30', label: 'Seedance 2.5 Flash 30 detik', group: 'Video', callbacks: ['mode_ntvideo'] },
   { key: 'video_seedance25_standard_30', label: 'Seedance 2.5 Biasa 30 detik', group: 'Video', callbacks: ['mode_ntvideo_standard'] },
   { key: 'video_magi_30', label: 'MAGI-2 15 detik', group: 'Video', callbacks: ['mode_ntvideo_magi'] },
