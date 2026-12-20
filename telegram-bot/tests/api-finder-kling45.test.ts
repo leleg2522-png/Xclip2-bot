@@ -80,7 +80,7 @@ async function main() {
     model: API_FINDER_KLING45_MODEL,
     prompt: 'Animate the frame',
     seconds: 45,
-    resolution: '1080p',
+    resolution: '480p',
     ratio: '16:9',
     first_image_url: first,
     last_image_url: last,
