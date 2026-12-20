@@ -46,6 +46,8 @@ import {
 import {
   generateApiFinderKling45,
   API_FINDER_KLING45_MAX_PROMPT_CHARS,
+  API_FINDER_KLING45_RATIOS,
+  type ApiFinderKling45Ratio,
 } from './api-finder-kling45';
 import { VeniceSeedance25, VENICE_SEEDANCE25_PRICE, validateVenicePrompt, type VeniceJob } from './venice-seedance25';
 import { prepareVeniceReference, type VeniceMediaKind } from './venice-seedance25-media';
@@ -2095,6 +2097,7 @@ type GenerationDraftKind =
   | 'picsart_i2v'
   | 'oneover'
   | 'seedance25_flash'
+  | 'kling45'
   | 'seedance25_edan_480'
   | 'happywan_45s'
   | 'mage_happywan_45s'
@@ -2291,6 +2294,7 @@ interface Session {
   seedance25FlashDraftId?: string;
   seedance25FlashProvider?: 'picsart' | 'p3_i2v' | 'api_finder_26_flash' | 'api_finder_kling45';
   seedance25FlashRatio?: picsart.Seedance25FlashAspectRatio;
+  kling45Ratio?: ApiFinderKling45Ratio;
   seedance25P3Duration?: 30;
   seedance25FlashImageFileIds?: string[];
   seedance25FlashVideos?: Seedance25Media[];
@@ -2473,7 +2477,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_oneover_seedance25: 'oneover',
     mode_seedance25_flash: 'seedance25_flash',
     mode_seedance26_flash: 'seedance25_flash',
-    mode_api_finder_kling45: 'seedance25_flash',
+    mode_api_finder_kling45: 'kling45',
     mode_seedance12: 'seedance12',
     mode_seedance25_flash_edanbot: 'seedance25_flash',
     mode_genjutsu: 'genjutsu',
@@ -2511,6 +2515,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
 }
 
 function generationDraftKindForContinuation(data: string): GenerationDraftKind | undefined {
+  if (data.startsWith('kling45_')) return 'kling45';
   if (data.startsWith('s12_')) return 'seedance12';
   if (data.startsWith('ntvideo_')) return 'newtake_video';
   if (data.startsWith('vgenv_')) return 'vgenv';
@@ -6738,6 +6743,7 @@ bot.on('callback_query', async (ctx) => {
       mode: 'seedance25_flash_wait_media',
       seedance25FlashProvider: 'api_finder_26_flash',
       seedance25FlashRatio: '9:16',
+      kling45Ratio: undefined,
       seedance25FlashDraftId: crypto.randomUUID(),
       seedance25FlashImageFileIds: [],
       seedance25FlashVideos: [],
@@ -6760,7 +6766,8 @@ bot.on('callback_query', async (ctx) => {
     setSession(userId, {
       mode: 'seedance25_flash_wait_media',
       seedance25FlashProvider: 'api_finder_kling45',
-      seedance25FlashRatio: '9:16',
+      seedance25FlashRatio: undefined,
+      kling45Ratio: '9:16',
       seedance25FlashDraftId: crypto.randomUUID(),
       seedance25FlashImageFileIds: [],
       seedance25FlashVideos: [],
@@ -6773,7 +6780,7 @@ bot.on('callback_query', async (ctx) => {
       'Video dan audio referensi tidak didukung. Batas gambar 19MB per file.\n\nJika proses gagal, saldo dikembalikan.',
       {
         parse_mode: 'Markdown',
-        ...seedance25FlashInputKeyboard('9:16', true),
+        ...kling45InputKeyboard('9:16'),
       },
     );
   }
@@ -6785,6 +6792,7 @@ bot.on('callback_query', async (ctx) => {
       mode: 'seedance25_flash_wait_media',
       seedance25FlashProvider: p3I2v ? 'p3_i2v' : 'picsart',
       seedance25FlashRatio: p3I2v ? undefined : picsart.SEEDANCE25_FLASH_RATIO,
+      kling45Ratio: undefined,
       seedance25P3Duration: p3I2v ? 30 : undefined,
       oneoverImageUrl: undefined,
       seedance25ImageFileIds: undefined,
@@ -6848,10 +6856,28 @@ bot.on('callback_query', async (ctx) => {
     );
   }
 
+  if (data.startsWith('kling45_ratio_')) {
+    const draft = getSession(userId);
+    if (draft.mode !== 'seedance25_flash_wait_media'
+      || draft.seedance25FlashProvider !== 'api_finder_kling45'
+      || !draft.seedance25FlashDraftId) {
+      return ctx.reply('Pilihan rasio Kling 4.5 sudah tidak aktif. Mulai lagi dari /menu.');
+    }
+    const key = data.slice('kling45_ratio_'.length);
+    const ratio = API_FINDER_KLING45_RATIOS.find(value => value.replace(':', '') === key);
+    if (!ratio) return ctx.answerCbQuery('Rasio tidak dikenali.', { show_alert: true });
+    setSession(userId, { kling45Ratio: ratio });
+    await ctx.answerCbQuery(`Rasio ${ratio} dipilih.`).catch(() => {});
+    return ctx.editMessageText(kling45IntroText(ratio), {
+      parse_mode: 'Markdown',
+      ...kling45InputKeyboard(ratio),
+    }).catch(() => {});
+  }
+
   if (data.startsWith('seedance25_flash_ratio_')) {
     const draft = getSession(userId);
     if (draft.mode !== 'seedance25_flash_wait_media'
-      || !['picsart', 'api_finder_kling45'].includes(draft.seedance25FlashProvider ?? '')
+      || draft.seedance25FlashProvider !== 'picsart'
       || !draft.seedance25FlashDraftId) {
       return ctx.reply('Pilihan rasio sudah tidak aktif. Mulai lagi dari /menu.');
     }
@@ -6866,9 +6892,13 @@ bot.on('callback_query', async (ctx) => {
     }).catch(() => {});
   }
 
-  if (data === 'seedance25_flash_refs_done') {
+  if (data === 'seedance25_flash_refs_done' || data === 'kling45_refs_done') {
     const draft = getSession(userId);
     if (draft.mode !== 'seedance25_flash_wait_media' || !draft.seedance25FlashDraftId) {
+      return ctx.reply('Pilihan referensi sudah tidak aktif. Mulai lagi dari /menu.');
+    }
+    const isKling45Action = data === 'kling45_refs_done';
+    if (isKling45Action !== (draft.seedance25FlashProvider === 'api_finder_kling45')) {
       return ctx.reply('Pilihan referensi sudah tidak aktif. Mulai lagi dari /menu.');
     }
     if (draft.seedance25FlashPendingUploads) {
@@ -6895,7 +6925,7 @@ bot.on('callback_query', async (ctx) => {
       && (images > 2 || videos > 0 || audios > 0)) {
       return ctx.reply(
         'Kling 4.5 menerima text-to-video, 1 frame awal, atau frame awal + frame akhir. Video dan audio referensi tidak didukung.',
-        seedance25FlashInputKeyboard(draft.seedance25FlashRatio, true),
+        kling45InputKeyboard(draft.kling45Ratio),
       );
     }
     if (draft.seedance25FlashProvider !== 'api_finder_26_flash' && images > 0 && videos > 0 && !draft.seedance25FlashVideos?.some(video =>
@@ -6921,7 +6951,7 @@ bot.on('callback_query', async (ctx) => {
       (apiFinder26
         ? 'Paket: Seedance 2.6 · 30 detik · 720p · rasio 9:16.'
         : apiFinderKling45
-        ? `Paket: Kling 4.5 · 45 detik · 1080p · rasio ${draft.seedance25FlashRatio}.`
+        ? `Paket: Kling 4.5 · 45 detik · 1080p · rasio ${draft.kling45Ratio ?? '9:16'}.`
         : draft.seedance25FlashProvider === 'p3_i2v'
         ? `Mode: foto + prompt, video 30 detik, hasil 1080p, ${draft.seedance25Ratio}.`
         : images > 0 && videos > 0
@@ -8417,6 +8447,27 @@ function seedance25FlashInputKeyboard(
   ]);
 }
 
+function kling45IntroText(ratio: ApiFinderKling45Ratio) {
+  return `🎬 *Kling 4.5*\n\n` +
+    `Output: *45 detik* • *1080p* • rasio *${ratio}*\n` +
+    `Pilih rasio melalui tombol di bawah. Untuk text-to-video, lanjut tanpa gambar. Untuk image-to-video, kirim frame awal dan opsional frame akhir.\n` +
+    `Harga: *${formatRupiah(MODEL_PRICES.kling45_api_finder)}* per video\n\n` +
+    'Video dan audio referensi tidak didukung. Batas gambar 19MB per file. Jika proses gagal, saldo dikembalikan.';
+}
+
+function kling45InputKeyboard(selectedRatio: ApiFinderKling45Ratio = '9:16') {
+  const ratioButtons = API_FINDER_KLING45_RATIOS.map(ratio => Markup.button.callback(
+    `${selectedRatio === ratio ? '✓ ' : ''}Rasio ${ratio}`,
+    `kling45_ratio_${ratio.replace(':', '')}`,
+  ));
+  return Markup.inlineKeyboard([
+    ratioButtons.slice(0, 3),
+    ratioButtons.slice(3),
+    [Markup.button.callback('✅ Selesai Referensi • Lanjut ke Prompt', 'kling45_refs_done')],
+    [Markup.button.callback('Menu Utama', 'back_main')],
+  ]);
+}
+
 function seedance25P3I2vInputKeyboard(selectedRatio?: string) {
   return Markup.inlineKeyboard([
     SEEDANCE25_P3_I2V_RATIOS.map(ratio => Markup.button.callback(
@@ -8562,11 +8613,11 @@ async function submitSeedance25FlashPrompt(
   }
   if (apiFinderKling45) {
     const statusMsg = await retryTelegramRateLimit<{ message_id: number }>(() => ctx.reply(
-      `⏳ Kling 4.5 · 45 detik · 1080p · rasio ${activeDraft.seedance25FlashRatio ?? '9:16'} sedang diproses. Hasil dikirim otomatis...`,
+      `⏳ Kling 4.5 · 45 detik · 1080p · rasio ${activeDraft.kling45Ratio ?? '9:16'} sedang diproses. Hasil dikirim otomatis...`,
     ));
     runApiFinderKling45(
       ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt,
-      activeDraft.seedance25FlashRatio ?? '9:16', imageFileIds,
+      activeDraft.kling45Ratio ?? '9:16', imageFileIds,
     ).catch((error: any) => console.error(`[${userId}] Kling 4.5 API Finder error: ${describeError(error)}`));
     return;
   }
@@ -8886,16 +8937,17 @@ async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: n
       `Maksimal ${maxImages} gambar referensi.`,
       draft.seedance25FlashProvider === 'p3_i2v'
         ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
-        : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart'),
+        : draft.seedance25FlashProvider === 'api_finder_kling45'
+          ? kling45InputKeyboard(draft.kling45Ratio)
+          : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart'),
     );
   }
   setSession(userId, { seedance25FlashImageFileIds: [...images, fileId] });
   const keyboard = draft.seedance25FlashProvider === 'p3_i2v'
     ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
-    : seedance25FlashInputKeyboard(
-      draft.seedance25FlashRatio,
-      draft.seedance25FlashProvider === 'picsart' || draft.seedance25FlashProvider === 'api_finder_kling45',
-    );
+    : draft.seedance25FlashProvider === 'api_finder_kling45'
+      ? kling45InputKeyboard(draft.kling45Ratio)
+      : seedance25FlashInputKeyboard(draft.seedance25FlashRatio, draft.seedance25FlashProvider === 'picsart');
   return ctx.reply(
     `✅ Gambar referensi ${images.length + 1}/${maxImages} diterima.\n` +
     (draft.seedance25FlashProvider === 'p3_i2v'
@@ -13906,7 +13958,7 @@ async function runApiFinderKling45(
   dbUserId: number,
   statusMsgId: number,
   prompt: string,
-  ratio: '16:9' | '9:16',
+  ratio: ApiFinderKling45Ratio,
   frameFileIds: string[],
 ) {
   const price = MODEL_PRICES.kling45_api_finder;

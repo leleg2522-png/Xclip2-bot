@@ -18,6 +18,7 @@ import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
 import { HAPPYWAN_ALRIZ } from '../src/happywan-edan-45';
 import { NEWTAKE_MODELS } from '../src/newtake-video';
 import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
+import { API_FINDER_KLING45_RATIOS } from '../src/api-finder-kling45';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
@@ -29,7 +30,8 @@ assert.match(source, /seedance26_flash:\s*15000/);
 assert.match(source, /line\('video_seedance26_flash'.*MODEL_PRICES\.seedance26_flash/);
 const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true);
 const functionNames = ['isKlingMotionControlAvailable', 'videoModelRows', 'mainMenuKeyboard',
-  'generationDraftKindForStart', 'generationDraftKindForContinuation', 'isGenerationEntryCallback'];
+  'generationDraftKindForStart', 'generationDraftKindForContinuation', 'isGenerationEntryCallback',
+  'kling45IntroText', 'kling45InputKeyboard'];
 const functions = ast.statements.filter(s => ts.isFunctionDeclaration(s)
   && functionNames.includes(s.name?.text || '')).map(s => s.getText(ast)).join('\n');
 assert.equal(functions.match(/function /g)?.length, functionNames.length);
@@ -41,6 +43,7 @@ const context = vm.createContext({
   HAPPYWAN_ALRIZ,
   MAGE_HAPPYWAN_45: NEWTAKE_MODELS.happywan,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
+  API_FINDER_KLING45_RATIOS,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
   filterModelRows, modelControlKeyForCallback,
@@ -167,7 +170,16 @@ const kling45ApiFinder = modelRows.flat().find((button: any) => button.callback_
 assert.match(kling45ApiFinder.text, /^🎬 Kling 4\.5 · 45 detik · 1080p · Rp16\.000$/);
 assert.equal(videoFamilyForCallback('mode_api_finder_kling45'), 'kling');
 assert.equal(modelControlKeyForCallback('mode_api_finder_kling45'), 'video_kling45_api_finder');
-assert.equal(vm.runInContext("generationDraftKindForStart('mode_api_finder_kling45')", context), 'seedance25_flash');
+assert.equal(vm.runInContext("generationDraftKindForStart('mode_api_finder_kling45')", context), 'kling45');
+assert.equal(vm.runInContext("generationDraftKindForContinuation('kling45_ratio_219')", context), 'kling45');
+assert.equal(vm.runInContext("generationDraftKindForContinuation('kling45_refs_done')", context), 'kling45');
+assert.match(vm.runInContext("kling45IntroText('21:9')", context), /^🎬 \*Kling 4\.5\*/);
+assert.doesNotMatch(vm.runInContext("kling45IntroText('21:9')", context), /Seedance/);
+const kling45Keyboard = JSON.parse(JSON.stringify(vm.runInContext("kling45InputKeyboard('21:9')", context)));
+assert(kling45Keyboard.reply_markup.inline_keyboard.flat().some((button: any) =>
+  button.callback_data === 'kling45_ratio_219' && button.text.startsWith('✓ Rasio 21:9')));
+assert(kling45Keyboard.reply_markup.inline_keyboard.flat().some((button: any) =>
+  button.callback_data === 'kling45_refs_done'));
 const expected = [
   'mode_seedance12',
   'mode_ntvideo', 'mode_ntvideo_magi', 'mode_ntvideo_standard',
