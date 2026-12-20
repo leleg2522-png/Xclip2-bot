@@ -1,6 +1,6 @@
 export const API_FINDER_KLING45_MODEL = 'kling-4.5-mo-MF';
 export const API_FINDER_KLING45_SECONDS = 45;
-export const API_FINDER_KLING45_RESOLUTION = '1080p';
+export const API_FINDER_KLING45_RESOLUTION = '480p';
 export const API_FINDER_KLING45_MAX_PROMPT_CHARS = 5_000;
 export const API_FINDER_KLING45_RATIOS = [
   '16:9', '9:16', '1:1', '4:3', '3:4', '21:9',

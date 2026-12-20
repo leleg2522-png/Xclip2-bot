@@ -395,7 +395,7 @@ const MODEL_PRICES = {
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
   seedance26_flash: 15000, // Seedance 2.6, 30 seconds, native 720p.
-  kling45_api_finder: 16000, // API Finder Kling 4.5 per-video, 45 seconds, native 1080p.
+  kling45_api_finder: 16000, // API Finder Kling 4.5 fixed per-video, 45 seconds, native 480p.
   seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
   kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz MC)
@@ -3149,7 +3149,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`⚡ Seedance 2.6 · Teks/gambar/video/audio · 30 detik · 720p · ${formatRupiah(MODEL_PRICES.seedance26_flash)}`, 'mode_seedance26_flash')],
-    [Markup.button.callback(`🎬 Kling 4.5 · 45 detik · 1080p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`, 'mode_api_finder_kling45')],
+    [Markup.button.callback(`🎬 Kling 4.5 · 45 detik · 480p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`, 'mode_api_finder_kling45')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
     [Markup.button.callback(`${octopusxMenuModel().label} · 30 detik · 480p · ${formatRupiah(octopusxMenuModel().price)} · 1–10 gambar · Prompt/TXT`, 'mode_ntvideo_standard')],
     [Markup.button.callback(`MAGI-2 · 15 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
@@ -3827,7 +3827,7 @@ function hargaText(
     line('video_seedance25_12', `${SEEDANCE12.label} (480p, 1–10 gambar) — ${formatRupiah(MODEL_PRICES.seedance25_12)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_seedance26_flash', `Seedance 2.6 (30 detik, 720p, hingga 10 gambar/5 video/5 audio referensi) — ${formatRupiah(MODEL_PRICES.seedance26_flash)}`),
-    line('video_kling45_api_finder', `Kling 4.5 (45 detik · 1080p) — ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`),
+    line('video_kling45_api_finder', `Kling 4.5 (45 detik · 480p) — ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
     line('video_seedance25_standard_30', `${octopusxMenuModel().label} Teks/TXT / 1–10 foto (30s, 480p, audio) — ${formatRupiah(octopusxMenuModel().price)}`),
     line('video_magi_30', `MAGI-2 Teks / 1–10 foto (15s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
@@ -6775,7 +6775,7 @@ bot.on('callback_query', async (ctx) => {
       seedance25FlashPendingUploads: 0,
     });
     return ctx.editMessageText(
-      `🎬 *Kling 4.5*\n\n45 detik · 1080p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)} per video.\n\n` +
+      `🎬 *Kling 4.5*\n\n45 detik · 480p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)} per video.\n\n` +
       'Pilih rasio. Untuk text-to-video, langsung lanjut ke prompt. Untuk mode gambar, kirim frame awal; frame akhir opsional, kirim setelah frame awal. ' +
       'Video dan audio referensi tidak didukung. Batas gambar 19MB per file.\n\nJika proses gagal, saldo dikembalikan.',
       {
@@ -6951,7 +6951,7 @@ bot.on('callback_query', async (ctx) => {
       (apiFinder26
         ? 'Paket: Seedance 2.6 · 30 detik · 720p · rasio 9:16.'
         : apiFinderKling45
-        ? `Paket: Kling 4.5 · 45 detik · 1080p · rasio ${draft.kling45Ratio ?? '9:16'}.`
+        ? `Paket: Kling 4.5 · 45 detik · 480p · rasio ${draft.kling45Ratio ?? '9:16'}.`
         : draft.seedance25FlashProvider === 'p3_i2v'
         ? `Mode: foto + prompt, video 30 detik, hasil 1080p, ${draft.seedance25Ratio}.`
         : images > 0 && videos > 0
@@ -8613,7 +8613,7 @@ async function submitSeedance25FlashPrompt(
   }
   if (apiFinderKling45) {
     const statusMsg = await retryTelegramRateLimit<{ message_id: number }>(() => ctx.reply(
-      `⏳ Kling 4.5 · 45 detik · 1080p · rasio ${activeDraft.kling45Ratio ?? '9:16'} sedang diproses. Hasil dikirim otomatis...`,
+      `⏳ Kling 4.5 · 45 detik · 480p · rasio ${activeDraft.kling45Ratio ?? '9:16'} sedang diproses. Hasil dikirim otomatis...`,
     ));
     runApiFinderKling45(
       ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt,
@@ -13950,7 +13950,7 @@ async function runApiFinderSeedance26Flash(
   }
 }
 
-// ─── Kling 4.5 · API Finder · native 1080p / 45 seconds ───
+// ─── Kling 4.5 · API Finder · native 480p / 45 seconds ───
 
 async function runApiFinderKling45(
   chatId: number,
@@ -14017,7 +14017,7 @@ async function runApiFinderKling45(
     stage = 'submit';
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
-      '⏳ Kling 4.5 sedang membuat video 1080p berdurasi 45 detik. Hasil akan dikirim otomatis...',
+      '⏳ Kling 4.5 sedang membuat video 480p berdurasi 45 detik. Hasil akan dikirim otomatis...',
     ).catch(() => {});
     const result = await generateApiFinderKling45({
       prompt,
@@ -14037,7 +14037,7 @@ async function runApiFinderKling45(
           const percent = Number.isFinite(progress) ? ` ${Math.max(0, Math.min(100, Math.round(progress!)))}%` : '';
           void bot.telegram.editMessageText(
             chatId, statusMsgId, undefined,
-            `⏳ Kling 4.5 sedang membuat video 1080p${percent}...`,
+            `⏳ Kling 4.5 sedang membuat video 480p${percent}...`,
           ).catch(() => {});
         }
       },
@@ -14045,14 +14045,14 @@ async function runApiFinderKling45(
 
     stage = 'validation';
     const facts = await inspectFloraUpscaleVideo(result.video);
-    if (Math.min(facts.width, facts.height) < 1080 || facts.duration < 44 || facts.duration > 46) {
+    if (Math.min(facts.width, facts.height) < 480 || facts.duration < 44 || facts.duration > 46) {
       throw new Error('API_FINDER_KLING45_OUTPUT_SPEC_MISMATCH');
     }
     stage = 'delivery';
     delivered = await sendResult(
       chatId,
       'kling-4-5-api-finder.mp4',
-      `🎬 Kling 4.5 · 45 detik · 1080p · rasio ${ratio}\n\n/menu untuk buat lagi`,
+      `🎬 Kling 4.5 · 45 detik · 480p · rasio ${ratio}\n\n/menu untuk buat lagi`,
       true,
       false,
       result.video,

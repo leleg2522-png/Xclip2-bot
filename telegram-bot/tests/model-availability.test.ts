@@ -23,7 +23,7 @@ async function main() {
   assert.equal(modelControlKeyForCallback('mode_pi2v_pixverse_v7_fusion'), 'video_pixverse_v7_fusion');
   assert.equal(MODEL_CONTROL_ITEMS.find(item => item.key === 'video_seedance26_flash')?.label, 'Seedance 2.6');
   assert.equal(modelControlKeyForCallback('mode_api_finder_kling45'), 'video_kling45_api_finder');
-  assert.equal(MODEL_CONTROL_ITEMS.find(item => item.key === 'video_kling45_api_finder')?.label, 'Kling 4.5 · 45 detik · 1080p');
+  assert.equal(MODEL_CONTROL_ITEMS.find(item => item.key === 'video_kling45_api_finder')?.label, 'Kling 4.5 · 45 detik · 480p');
 
   const rows = [
     [{ text: 'Video', callback_data: 'menu_video' }],

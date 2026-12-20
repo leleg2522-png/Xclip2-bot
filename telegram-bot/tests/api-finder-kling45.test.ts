@@ -17,7 +17,7 @@ async function main() {
     model: API_FINDER_KLING45_MODEL,
     prompt: 'A cinematic sunrise',
     seconds: 45,
-    resolution: '1080p',
+    resolution: '480p',
     ratio: '16:9',
   });
   assert.deepEqual(buildApiFinderKling45Request({
@@ -26,7 +26,7 @@ async function main() {
     model: API_FINDER_KLING45_MODEL,
     prompt: 'Animate the frame',
     seconds: 45,
-    resolution: '1080p',
+    resolution: '480p',
     ratio: '9:16',
     first_image_url: first,
   });
@@ -37,7 +37,7 @@ async function main() {
     model: API_FINDER_KLING45_MODEL,
     prompt: 'Move from the opening to final frame',
     seconds: 45,
-    resolution: '1080p',
+    resolution: '480p',
     ratio: '21:9',
     first_image_url: first,
     last_image_url: last,
@@ -97,11 +97,11 @@ async function main() {
   const indexSource = (await import('node:fs')).readFileSync('src/index.ts', 'utf8');
   assert.match(indexSource, /kling45_api_finder:\s*16000/);
   assert.match(indexSource, /runApiFinderKling45/);
-  assert.match(indexSource, /Math\.min\(facts\.width, facts\.height\) < 1080/);
+  assert.match(indexSource, /Math\.min\(facts\.width, facts\.height\) < 480/);
   assert.match(indexSource, /facts\.duration < 44 \|\| facts\.duration > 46/);
   assert.match(indexSource, /addSaldo\(dbUserId, price\)/);
   assert.equal(modelControlKeyForCallback('mode_api_finder_kling45'), 'video_kling45_api_finder');
-  console.log('API Finder Kling 4.5: 45s/1080p, T2V/frame payloads, output/refund checks and no-replay safety passed.');
+  console.log('API Finder Kling 4.5: 45s/480p, T2V/frame payloads, output/refund checks and no-replay safety passed.');
 }
 
 main().catch(error => {
