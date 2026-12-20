@@ -2112,3 +2112,17 @@ mtime_ms = 1797695314067
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/4c01c1fc-1591-447f-a7a2-a63f1382b19b/e374cd4d-5c12-4f82-be78-d44ca6c7de27"
 storage_version_token = "1797695374450055"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "mNdqBUfiaSgxEemFc3Nz-"
+uri = "file://generated-artifacts/flora-kling45-test/kling45-480p-45s-test.mp4"
+type = "video"
+title = "Kling 4.5 Flora test video"
+description = "One 45-second, 480p image-to-video test. Flora charged US$3.065."
+logical_id = "eb7e1bcc-17d7-457a-b945-23885f2e13bc"
+content_hash = "sha256:53ae49e379ee10fdf75aa94378676c297684705f53adfbcabad119df5c453422"
+size = 30560556
+mtime_ms = 1797769689486
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/eb7e1bcc-17d7-457a-b945-23885f2e13bc/e1312922-57e0-4992-97b2-76c8674a0825"
+storage_version_token = "1797769723940842"
+content_type = "video/mp4"
