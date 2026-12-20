@@ -2126,3 +2126,17 @@ mtime_ms = 1797769689486
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/eb7e1bcc-17d7-457a-b945-23885f2e13bc/e1312922-57e0-4992-97b2-76c8674a0825"
 storage_version_token = "1797769723940842"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "I373_-OFTPQGTRD2LNDuk"
+uri = "file://generated-artifacts/api-finder-kling45-retest/kling45-480p-45s.mp4"
+type = "video"
+title = "Kling 4.5 test video"
+description = "One accepted API Finder test, 45 seconds at 480p portrait. Verified: 45.04 seconds, 480×848, 24 fps."
+logical_id = "9f2916e1-489b-472e-b490-53f27edc5263"
+content_hash = "sha256:920b66637dedc752edcfa7ef4185502e68f1ba8e13699ad7d7f57b57036f21ba"
+size = 26959915
+mtime_ms = 1797771016546
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/9f2916e1-489b-472e-b490-53f27edc5263/f9a89b37-04b5-4a15-9cdb-367cee723cc8"
+storage_version_token = "1797771046617476"
+content_type = "video/mp4"
