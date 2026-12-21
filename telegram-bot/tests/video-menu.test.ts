@@ -59,7 +59,7 @@ const context = vm.createContext({
     seedance25_p2: 20000, seedance25_flash_p2_15: 5000, seedance25_flash_p2_30: 9000,
     picsart_seedance_25_flash: 6000,
     picsart_pixverse_v7_fusion: 3500,
-      seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 3500, mage_happywan_45s: 12000, posbot_seedance25: 20000,
+      seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 3500, mage_happywan_45s: 12000, mage_pixverse7: 12000, posbot_seedance25: 20000,
     kling45_api_finder: 16000,
     seedance26_flash: 15000,
   },
@@ -77,6 +77,10 @@ vm.runInContext(ts.transpileModule(functions, {
 const modelRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_pi2v_pixverse_v7_fusion').text,
   /PixVerse V7 Fusion.*25 detik.*480p.*Rp3\.500/);
+assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_mage_pixverse7').text,
+  /^🎨 PixVerse 7 · 60 detik · 480p · Rp12\.000$/);
+assert.equal(videoFamilyForCallback('mode_mage_pixverse7'), 'pixverse');
+assert.equal(modelControlKeyForCallback('mode_mage_pixverse7'), 'video_mage_pixverse7');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_p4')", context), 'seedance25_p4');
 assert.equal(vm.runInContext("generationDraftKindForContinuation('s25p4_done:token')", context), 'seedance25_p4');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_flash_p2_15')", context), 'seedance25_p2');
@@ -161,6 +165,10 @@ assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjuts
   assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_happywan_45s').text, /HappyWAN.*43 detik.*480p.*Rp3\.500/);
   assert.equal(videoFamilyForCallback('mode_mage_happywan_45s'), 'wan');
   assert.equal(modelControlKeyForCallback('mode_mage_happywan_45s'), 'video_mage_happywan_45s');
+  assert.equal(videoFamilyForCallback('mode_mage_pixverse7'), 'pixverse');
+  assert.equal(modelControlKeyForCallback('mode_mage_pixverse7'), 'video_mage_pixverse7');
+  assert.equal(vm.runInContext("generationDraftKindForStart('mode_mage_pixverse7')", context), 'mage_pixverse7');
+  assert.equal(vm.runInContext("generationDraftKindForContinuation('mage_pixverse7_ratio_16_9')", context), 'mage_pixverse7');
   assert.equal(vm.runInContext("generationDraftKindForStart('mode_mage_happywan_45s')", context), 'mage_happywan_45s');
   assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance26_flash')", context), 'seedance25_flash');
 assert.equal(vm.runInContext("generationDraftKindForContinuation('seedance26_flash_ratio_169')", context), 'seedance25_flash');
@@ -202,6 +210,7 @@ const expected = [
   'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance26_flash', 'mode_api_finder_kling45', 'mode_seedance25_p2',
   'mode_seedance25_flash_p2_15', 'mode_seedance25_flash_p2_30',
   'mode_seedance25_p4', 'mode_seedance25_edan_480', 'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_pi2v_grok_imagine', 'mode_pi2v_happywan', 'mode_happywan_45s', 'mode_mage_happywan_45s',
+  'mode_mage_pixverse7',
   'mode_pi2v_creatify_boreal', 'mode_pi2v_ltx_pro', 'mode_pi2v_ltx_fast', 'mode_pi2v_pixverse_v6', 'mode_pi2v_pixverse_v7_fusion',
   'mode_pi2v_kling_v3_turbo', 'mode_pi2v_kling_v26_pro', 'mode_pi2v_kling_v3',
    'mode_pi2v_kling_v4', 'mode_pi2v_kling_v4_t2v', 'mode_pi2v_kling_v4_regular',

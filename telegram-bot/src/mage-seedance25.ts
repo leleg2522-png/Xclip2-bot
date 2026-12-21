@@ -88,7 +88,7 @@ export class MageSeedance25 {
     return createHash('sha256').update(this.key!).digest('hex');
   }
   private async api(method: string, path: string, data?: unknown, extra: Record<string, string> = {}) {
-    if (!this.configured() || !/^\/(?:account|uploads|seedance\/generate|requests\/[a-f0-9-]{36}\/status)$/.test(path)) {
+    if (!this.configured() || !/^\/(?:account|uploads|seedance\/generate|pixverse_video\/generate|requests\/[a-f0-9-]{36}\/status)$/.test(path)) {
       throw Error('MAGE_CONFIGURATION_INVALID');
     }
     try {
@@ -126,6 +126,9 @@ export class MageSeedance25 {
     return result;
   }
   async quote(config: MageSeedanceConfig) {
+    return this.quoteArchitecture('seedance', config, MAGE_P2_MAX_GEMS);
+  }
+  async quoteArchitecture(architecture: 'seedance' | 'pixverse_video', config: unknown, maxGems: number) {
     let raw: unknown;
     try {
       raw = (await this.http.request({
@@ -133,7 +136,7 @@ export class MageSeedance25 {
         headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json',
           Accept: 'application/json, text/event-stream' },
         data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
-          name: 'estimate_cost', arguments: { architecture: 'seedance', config },
+          name: 'estimate_cost', arguments: { architecture, config },
         } }, timeout: 60000, maxRedirects: 0, maxContentLength: 2 * 1024 * 1024,
       })).data;
       if (typeof raw === 'string') {
@@ -146,15 +149,18 @@ export class MageSeedance25 {
     if (quote?.status === 'priced' && Number.isFinite(quote.balance) && Number.isSafeInteger(quote.gems)
       && quote.gems > 0 && quote.balance < quote.gems) throw new MageKeyError('low_credit', true);
     if (quote?.status !== 'priced' || !Number.isSafeInteger(quote.gems)
-      || quote.gems <= 0 || quote.gems > MAGE_P2_MAX_GEMS
+      || quote.gems <= 0 || quote.gems > maxGems
       || !quote.enough_gems || !Number.isFinite(quote.balance) || quote.balance < quote.gems) {
       throw Error('MAGE_QUOTE_OR_BALANCE_REJECTED');
     }
     return quote.gems as number;
   }
   async submit(config: MageSeedanceConfig, idempotencyKey: string) {
+    return this.submitArchitecture('seedance', config, idempotencyKey);
+  }
+  async submitArchitecture(architecture: 'seedance' | 'pixverse_video', config: unknown, idempotencyKey: string) {
     // A POST is attempted once only, even after timeouts or lost responses.
-    return mageRequestId((await this.api('POST', '/seedance/generate', config,
+    return mageRequestId((await this.api('POST', `/${architecture}/generate`, config,
       { 'Idempotency-Key': idempotencyKey })).request_id);
   }
   async progress(id: string): Promise<{ status: 'pending' | 'completed' | 'failed'; url?: string }> {
