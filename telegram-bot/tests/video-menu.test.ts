@@ -261,7 +261,7 @@ for (const family of VIDEO_FAMILIES) {
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
 assert.deepEqual(counts, { kling: 14, seedance: 18, magi: 1, genjutsu: 1, veo: 3, wan: 5, minimax: 4, xclip: 1,
-  gemini: 3, ltx: 3, grok: 1, pixverse: 2, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
+  gemini: 3, ltx: 3, grok: 1, pixverse: 3, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);
 assert.equal(buildVideoMenuScreen('menu_video_family_invalid', modelRows), undefined);

@@ -50,6 +50,8 @@ import {
   API_FINDER_KLING45_RATIOS,
   type ApiFinderKling45Ratio,
 } from './api-finder-kling45';
+import { ApiFinderKeyPool, withApiFinderCredential } from './api-finder-key-pool';
+import { registerApiFinderAdmin } from './api-finder-admin';
 import { VeniceSeedance25, VENICE_SEEDANCE25_PRICE, validateVenicePrompt, type VeniceJob } from './venice-seedance25';
 import { prepareVeniceReference, type VeniceMediaKind } from './venice-seedance25-media';
 import { executeVeniceSeedance25 } from './venice-seedance25-order';
@@ -4718,6 +4720,13 @@ bot.use(async (ctx, next) => {
   if (!await requireLogin(ctx)) return;
   return smlP4Bot.message(ctx);
 });
+const apiFinderKeyPool = new ApiFinderKeyPool(db, process.env.SESSION_SECRET);
+registerApiFinderAdmin(bot, apiFinderKeyPool, requireAdmin);
+let apiFinderPoolReady = false;
+async function apiFinderPoolAvailable() {
+  try { return apiFinderPoolReady && await apiFinderKeyPool.availableCount() > 0; }
+  catch { return false; }
+}
 const mageP2Orders = new MageP2Orders(db);
 const mageKeyPool = new MageKeyPool(db, process.env.SESSION_SECRET);
 registerMageAdmin(bot, mageKeyPool, requireAdmin);
@@ -6817,6 +6826,9 @@ bot.on('callback_query', async (ctx) => {
   }
 
   if (data === 'mode_seedance26_flash') {
+    if (!await apiFinderPoolAvailable() || !hasPublicMediaHost()) {
+      return ctx.answerCbQuery('Seedance 2.6 sementara tidak tersedia. Saldo belum dipotong.', { show_alert: true });
+    }
     setSession(userId, {
       mode: 'seedance25_flash_wait_media',
       seedance25FlashProvider: 'api_finder_26_flash',
@@ -6836,7 +6848,7 @@ bot.on('callback_query', async (ctx) => {
   }
 
   if (data === 'mode_api_finder_kling45') {
-    if (!process.env.API_FINDER_API_KEY?.trim() || !hasPublicMediaHost()) {
+    if (!await apiFinderPoolAvailable() || !hasPublicMediaHost()) {
       return ctx.answerCbQuery('Kling 4.5 sementara tidak tersedia. Saldo belum dipotong.', { show_alert: true });
     }
     setSession(userId, {
@@ -13930,8 +13942,7 @@ async function runApiFinderSeedance26Flash(
   audioFiles: Seedance25Media[],
 ) {
   const price = MODEL_PRICES.seedance26_flash;
-  const apiKey = process.env.API_FINDER_API_KEY?.trim() ?? '';
-  if (!apiKey || !hasPublicMediaHost()) {
+  if (!await apiFinderPoolAvailable() || !hasPublicMediaHost()) {
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
       'Seedance 2.6 sementara tidak tersedia. Saldo belum dipotong.',
@@ -14005,26 +14016,29 @@ async function runApiFinderSeedance26Flash(
       chatId, statusMsgId, undefined,
       '⏳ Seedance 2.6 sedang membuat video 720p. Hasil akan dikirim otomatis...',
     ).catch(() => {});
-    const result = await generateApiFinderSeedance26Flash({
-      prompt, ratio, imageUrls: images, videoUrls: videos, audioUrls: audios,
-    }, {
-      apiKey,
-      onSubmitted: taskId => {
-        submitted = true;
-        console.log(`[seedance26-flash] accepted task=${taskId}`);
-      },
-      onPoll: (status, progress) => {
-        if (status === 'completed') { stage = 'download'; providerCompleted = true; }
-        if (status === 'failed') { stage = 'generation'; providerFailed = true; }
-        if (status === 'queued' || status === 'in_progress') {
-          const percent = Number.isFinite(progress) ? ` ${Math.max(0, Math.min(100, Math.round(progress!)))}%` : '';
-          void bot.telegram.editMessageText(
-            chatId, statusMsgId, undefined,
-            `⏳ Seedance 2.6 sedang membuat video 720p${percent}...`,
-          ).catch(() => {});
-        }
-      },
-    });
+    const result = await withApiFinderCredential(apiFinderKeyPool, async (credential, accepted) =>
+      generateApiFinderSeedance26Flash({
+        prompt, ratio, imageUrls: images, videoUrls: videos, audioUrls: audios,
+      }, {
+        apiKey: credential.key,
+        onSubmitted: taskId => {
+          submitted = true;
+          accepted();
+          console.log(`[seedance26-flash] accepted task=${taskId}`);
+        },
+        onPoll: (status, progress) => {
+          if (status === 'completed') { stage = 'download'; providerCompleted = true; }
+          if (status === 'failed') { stage = 'generation'; providerFailed = true; }
+          if (status === 'queued' || status === 'in_progress') {
+            const percent = Number.isFinite(progress) ? ` ${Math.max(0, Math.min(100, Math.round(progress!)))}%` : '';
+            void bot.telegram.editMessageText(
+              chatId, statusMsgId, undefined,
+              `⏳ Seedance 2.6 sedang membuat video 720p${percent}...`,
+            ).catch(() => {});
+          }
+        },
+      }),
+    );
     stage = 'validation';
     const facts = await inspectFloraUpscaleVideo(result.video);
     if (Math.min(facts.width, facts.height) < 720
@@ -14086,8 +14100,7 @@ async function runApiFinderKling45(
   frameFileIds: string[],
 ) {
   const price = MODEL_PRICES.kling45_api_finder;
-  const apiKey = process.env.API_FINDER_API_KEY?.trim() ?? '';
-  if (!apiKey || !hasPublicMediaHost()) {
+  if (!await apiFinderPoolAvailable() || !hasPublicMediaHost()) {
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
       'Kling 4.5 sementara tidak tersedia. Saldo belum dipotong.',
@@ -14143,29 +14156,32 @@ async function runApiFinderKling45(
       chatId, statusMsgId, undefined,
       '⏳ Kling 4.5 sedang membuat video 480p berdurasi 45 detik. Hasil akan dikirim otomatis...',
     ).catch(() => {});
-    const result = await generateApiFinderKling45({
-      prompt,
-      ratio,
-      ...(frames[0] ? { firstImageUrl: frames[0] } : {}),
-      ...(frames[1] ? { lastImageUrl: frames[1] } : {}),
-    }, {
-      apiKey,
-      onSubmitted: taskId => {
-        submitted = true;
-        console.log(`[kling45-api-finder] accepted task=${taskId}`);
-      },
-      onPoll: (status, progress) => {
-        if (status === 'completed') { stage = 'download'; providerCompleted = true; }
-        if (status === 'failed') { stage = 'generation'; providerFailed = true; }
-        if (status === 'queued' || status === 'in_progress') {
-          const percent = Number.isFinite(progress) ? ` ${Math.max(0, Math.min(100, Math.round(progress!)))}%` : '';
-          void bot.telegram.editMessageText(
-            chatId, statusMsgId, undefined,
-            `⏳ Kling 4.5 sedang membuat video 480p${percent}...`,
-          ).catch(() => {});
-        }
-      },
-    });
+    const result = await withApiFinderCredential(apiFinderKeyPool, async (credential, accepted) =>
+      generateApiFinderKling45({
+        prompt,
+        ratio,
+        ...(frames[0] ? { firstImageUrl: frames[0] } : {}),
+        ...(frames[1] ? { lastImageUrl: frames[1] } : {}),
+      }, {
+        apiKey: credential.key,
+        onSubmitted: taskId => {
+          submitted = true;
+          accepted();
+          console.log(`[kling45-api-finder] accepted task=${taskId}`);
+        },
+        onPoll: (status, progress) => {
+          if (status === 'completed') { stage = 'download'; providerCompleted = true; }
+          if (status === 'failed') { stage = 'generation'; providerFailed = true; }
+          if (status === 'queued' || status === 'in_progress') {
+            const percent = Number.isFinite(progress) ? ` ${Math.max(0, Math.min(100, Math.round(progress!)))}%` : '';
+            void bot.telegram.editMessageText(
+              chatId, statusMsgId, undefined,
+              `⏳ Kling 4.5 sedang membuat video 480p${percent}...`,
+            ).catch(() => {});
+          }
+        },
+      }),
+    );
 
     stage = 'validation';
     const facts = await inspectFloraUpscaleVideo(result.video);
@@ -17386,6 +17402,16 @@ app.listen(PORT, () => {
     console.log('OneOver Seedance 2.5 order tracking ready');
   } catch {
     console.error('OneOver Seedance 2.5 unavailable; order tracking not ready, details withheld');
+  }
+  try {
+    await apiFinderKeyPool.ensureSchema();
+    try { await apiFinderKeyPool.sync(); }
+    catch { console.warn('[api-finder] optional environment import failed; stored pool entries remain available'); }
+    await apiFinderKeyPool.verifyEncryption();
+    apiFinderPoolReady = true;
+    console.log('API Finder encrypted key pool ready');
+  } catch {
+    console.error('API Finder key pool unavailable; new orders disabled, details withheld');
   }
   try {
     await mageP2Orders.ensureSchema();

@@ -1,3 +1,5 @@
+import { apiFinderSubmitError } from './api-finder-errors';
+
 export const API_FINDER_KLING45_MODEL = 'kling-4.5-mo-MF';
 export const API_FINDER_KLING45_SECONDS = 45;
 export const API_FINDER_KLING45_RESOLUTION = '480p';
@@ -150,7 +152,7 @@ export async function generateApiFinderKling45(
   }
   if (!submitResponse.ok) {
     if (submitResponse.status >= 500) throw new Error('API_FINDER_KLING45_SUBMIT_UNCERTAIN');
-    throw new Error(`API_FINDER_KLING45_SUBMIT_HTTP_${submitResponse.status}`);
+    throw await apiFinderSubmitError(submitResponse, 'API_FINDER_KLING45_');
   }
   let accepted: any;
   try {

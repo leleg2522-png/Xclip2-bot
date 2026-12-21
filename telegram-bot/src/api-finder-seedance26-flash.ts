@@ -1,3 +1,5 @@
+import { apiFinderSubmitError } from './api-finder-errors';
+
 export const API_FINDER_SEEDANCE26_FLASH_MODEL = 'seedance-2.6-flash';
 export const API_FINDER_SEEDANCE26_FLASH_SECONDS = 30;
 export const API_FINDER_SEEDANCE26_FLASH_RESOLUTION = '720p';
@@ -154,7 +156,7 @@ export async function generateApiFinderSeedance26Flash(
   }
   if (!submitResponse.ok) {
     if (submitResponse.status >= 500) throw new Error('API_FINDER_SUBMIT_UNCERTAIN');
-    throw new Error(`API_FINDER_SUBMIT_HTTP_${submitResponse.status}`);
+    throw await apiFinderSubmitError(submitResponse);
   }
   let accepted: any;
   try {

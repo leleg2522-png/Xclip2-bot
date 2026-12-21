@@ -9,7 +9,9 @@ export async function apiFinderSubmitError(
   } catch {
     // The public error remains a stable code; never log raw provider text.
   }
-  if (response.status === 401) return Error(`${prefix}KEY_INVALID`);
+  if (response.status === 401 || ['unauthorized', 'invalid_api_key', 'invalid_token'].includes(providerCode)) {
+    return Error(`${prefix}KEY_INVALID`);
+  }
   if (providerCode === 'balance_insufficient_detail') return Error(`${prefix}INSUFFICIENT_BALANCE`);
   return Error(`${prefix}SUBMIT_HTTP_${response.status}`);
 }
