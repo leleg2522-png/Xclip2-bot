@@ -76,4 +76,4 @@
 - [OneOver Seedance reference moderation](oneover-seedance25-reference-moderation.md) — photorealistic AI portraits may be flagged as real people; use non-human reference images for predictable smoke tests.
 - [Alriz HappyWAN](alriz-happywan.md) — main model is 43s/480p with one I2V image; keep it distinct from the shorter multi-reference variant and Newtake P2.
 - [Flora Kling 4.5 45s](flora-kling45.md) — resolve account-specific 45s/480p T2V, I2V, or first/last-frame models live; frame modes follow image ratio.
-- [Flora HappyWAN 45s](flora-happywan45.md) — array-input variant accepted 10 images once, but its run status was lost; a second submit returned HTTP 402, so max remains unknown.
+- [Flora HappyWAN 45s](flora-happywan45.md) — Flora's array-input limit is unknown; the user chose to keep the bot at one image until a larger limit is verified.

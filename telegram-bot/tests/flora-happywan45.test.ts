@@ -9,6 +9,7 @@ import {
   type FloraHappyWan45Api,
 } from '../src/flora-happywan45';
 import { createFloraHappyWan45Bot } from '../src/flora-happywan45-bot';
+import { generationErrorMessage } from '../src/generation-errors';
 
 const options = (items: string[]) => items.map(value => ({ value }));
 const catalog = [
@@ -179,6 +180,9 @@ async function wizardTests() {
   assert.equal(jobs.length, 2);
   assert.equal(jobs[1].aspectRatio, 'auto');
   assert.equal(jobs[1].imageFileId, undefined);
+  for (const text of replies) assert.doesNotMatch(text, /\bflora(?:\s*ai)?\b|provider/i);
+  const providerError = Object.assign(new Error('Flora API returned HTTP 402'), { response: { status: 402 } });
+  assert.doesNotMatch(generationErrorMessage(providerError), /\bflora(?:\s*ai)?\b|provider/i);
 
   const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
   const ast = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true);

@@ -7,6 +7,6 @@ Use the base Flora `HappyWan` model, not `HappyWan Prime`, for the separate 45-s
 
 The customer price is Rp15,000 per video. Keep this package separate from the existing Newtake HappyWAN 45s P2 product.
 
-**Why:** The user requested the Flora route and chose Rp15,000; the live account catalog separates single-image I2V from an array-reference variant, but neither accepted submission nor an unexplained HTTP 402 proves the maximum.
+**Why:** The user requested the Flora route and chose Rp15,000, then explicitly said the provider name must not leak. After the catalog showed no array limit and the 10-image run could not be confirmed, the user chose to keep bot input at one image.
 
-**How to apply:** Preserve the 45s/480p package and dynamically resolve the model ID per key. The current bot still sends one image. Verify completed 10-image output before widening the bot input. Before any paid submit, persist its run ID durably and resume polling that same run after a workspace restart; never submit again after an accepted or ambiguous request.
+**How to apply:** Preserve the 45s/480p package and dynamically resolve the model ID per key. Show customers only “HappyWAN”; keep Flora, internal routes, and provider errors out of customer-facing text. Keep the bot at one image unless the user requests a change and a multi-image run completes successfully. Before any paid submit, persist its run ID durably and resume polling that same run after a workspace restart; never submit again after an accepted or ambiguous request.
