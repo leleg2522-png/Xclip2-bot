@@ -52,6 +52,7 @@ export function videoFamilyForCallback(data: string): VideoFamilyId | undefined 
   const singleModels: Record<string, VideoFamilyId> = {
     mode_pi2v_grok_imagine: 'grok', mode_pi2v_pixverse_v6: 'pixverse', mode_pi2v_pixverse_v7_fusion: 'pixverse',
      mode_pi2v_happywan: 'wan', mode_happywan_45s: 'wan', mode_mage_happywan_45s: 'wan',
+     mode_flora_happywan45: 'wan',
      mode_mage_pixverse7: 'pixverse',
     mode_rw: 'runway', mode_sora: 'sora', mode_har_heygen: 'heygen',
     mode_pi2v_creatify_boreal: 'creatify',

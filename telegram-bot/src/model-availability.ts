@@ -51,6 +51,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_happywan', label: 'HappyWAN', group: 'Video', callbacks: ['mode_pi2v_happywan'] },
   { key: 'video_happywan_45s', label: 'HappyWAN 43s', group: 'Video', callbacks: ['mode_happywan_45s'] },
   { key: 'video_mage_happywan_45s', label: 'HappyWAN 45s P2 · Newtake', group: 'Video', callbacks: ['mode_mage_happywan_45s'] },
+  { key: 'video_flora_happywan45', label: 'HappyWAN 45 detik · 480p', group: 'Video', callbacks: ['mode_flora_happywan45'] },
   { key: 'video_mage_pixverse7', label: 'PixVerse 7 · Mage', group: 'Video', callbacks: ['mode_mage_pixverse7'] },
   { key: 'video_minimax_uncensored', label: 'MiniMax H3 Uncensored', group: 'Video', callbacks: ['mode_flora_minimax_h3_480'] },
   { key: 'video_wan_uncensored', label: 'Wan 3.0 Uncensored', group: 'Video', callbacks: ['mode_flora_wan_v3_480'] },
