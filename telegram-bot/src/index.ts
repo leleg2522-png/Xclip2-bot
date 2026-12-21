@@ -444,7 +444,7 @@ const MODEL_PRICES = {
   picsart_happywan: 5000, // HappyWAN 25s, 480p; supports T2V or up to 10 image references.
   happywan_45s: 3500, // Alriz HappyWAN, 43s/480p; supports T2V or one I2V image.
   mage_happywan_45s: 12000, // HappyWAN 45s P2 (Newtake), native 480p; supports T2V or up to 10 image references.
-  flora_happywan45: 15000, // Flora HappyWan, 45s/480p; supports T2V or one I2V image.
+  flora_happywan45: 15000, // Flora HappyWan, 45s/480p; supports T2V or up to 10 I2V images.
   mage_pixverse7: MAGE_PIXVERSE7_PRICE, // Mage PixVerse 7.0, fixed 60s/480p package.
   picsart_creatify_boreal: 2500, // Creatify Boreal 20s, native 1080p
   picsart_ltx_pro: 2500, // LTX 2.5 Pro 10s, native 1080p
@@ -3899,7 +3899,7 @@ function hargaText(
     line('video_wan', `Wan 3.0 T2V (30 detik · 1080p) — ${formatRupiah(MODEL_PRICES.picsart_wan_v3)}`),
     line('video_happywan_45s', `${HAPPYWAN_ALRIZ.label} (teks / maks. 1 gambar, 43 detik, 480p) — ${formatRupiah(MODEL_PRICES.happywan_45s)}`),
     line('video_mage_happywan_45s', `${newtakeModel('happywan').label} (teks / maks. 10 gambar, 45 detik, 480p asli) — ${formatRupiah(MODEL_PRICES.mage_happywan_45s)}`),
-    line('video_flora_happywan45', `HappyWAN (teks / maks. 1 gambar, 45 detik, 480p, audio) — ${formatRupiah(MODEL_PRICES.flora_happywan45)}`),
+    line('video_flora_happywan45', `HappyWAN (teks / maks. 10 gambar, 45 detik, 480p, audio) — ${formatRupiah(MODEL_PRICES.flora_happywan45)}`),
     line('video_mage_pixverse7', `PixVerse 7 (60 detik · 480p) — ${formatRupiah(MODEL_PRICES.mage_pixverse7)}`),
     line('video_pixverse', `PixVerse v6 (15 detik · 720p) — ${formatRupiah(promoPrice('pixverse_v6', MODEL_PRICES.picsart_i2v))}`),
     picsart.isPixverseV7FusionReady()
@@ -12951,22 +12951,29 @@ async function runFloraHappyWan45(job: FloraHappyWan45Job) {
   let refund = true;
   let stage = 'prepare';
   try {
-    let image: { buffer: Buffer; name: string; mime: string } | undefined;
-    if (job.imageFileId) {
+    const imageCount = job.imageFileIds.length;
+    if (imageCount > 0) {
       await bot.telegram.editMessageText(
-        job.chatId, job.statusMsgId, undefined, 'HappyWAN: menyiapkan gambar...',
+        job.chatId, job.statusMsgId, undefined, `HappyWAN: menyiapkan ${imageCount} gambar...`,
       ).catch(() => {});
-      const bytes = await downloadMageP2Image(job.imageFileId, 19 * 1024 * 1024);
-      await inspectSmlP4Image(bytes);
-      const detected = detectMime(bytes);
-      if (!['image/jpeg', 'image/png'].includes(detected.mime)) throw Error('FLORA_HAPPYWAN45_IMAGE_INVALID');
-      image = { buffer: bytes, name: `happywan-reference.${detected.ext}`, mime: detected.mime };
     }
 
     const result = await generateFloraHappyWan45({
       prompt: job.prompt,
       ratio: job.aspectRatio,
-      image,
+      images: job.imageFileIds.map((fileId, index) => async () => {
+        const bytes = await downloadMageP2Image(fileId, 19 * 1024 * 1024);
+        await inspectSmlP4Image(bytes);
+        const detected = detectMime(bytes);
+        if (!['image/jpeg', 'image/png'].includes(detected.mime)) {
+          throw Error('FLORA_HAPPYWAN45_IMAGE_INVALID');
+        }
+        return {
+          buffer: bytes,
+          name: `happywan-reference-${index + 1}.${detected.ext}`,
+          mime: detected.mime,
+        };
+      }),
     }, {
       getKey: skip => getNextFloraKey(skip),
       markDead: markFloraKeyDead,
@@ -13005,7 +13012,7 @@ async function runFloraHappyWan45(job: FloraHappyWan45Job) {
     });
 
     stage = 'delivery';
-    const refLabel = image ? '1 gambar' : 'teks saja';
+    const refLabel = imageCount === 0 ? 'teks saja' : `${imageCount} gambar`;
     const delivered = await sendResult(
       job.chatId,
       result.url,

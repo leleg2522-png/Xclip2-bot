@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  FLORA_HAPPYWAN45_MAX_IMAGES,
   FLORA_HAPPYWAN45_MAX_PROMPT_CHARS,
   FLORA_HAPPYWAN45_RATIOS,
   type FloraHappyWan45Ratio,
@@ -12,8 +13,8 @@ export type FloraHappyWan45BotMode =
 export type FloraHappyWan45Draft = {
   id: string;
   aspectRatio?: FloraHappyWan45Ratio;
-  imageFileId?: string;
-  imagePending?: boolean;
+  images?: { fileId: string; messageId: number; size: number }[];
+  pendingImages?: { fileId: string; messageId: number }[];
   submitting?: boolean;
 };
 
@@ -24,10 +25,11 @@ export type FloraHappyWan45Job = {
   statusMsgId: number;
   prompt: string;
   aspectRatio: FloraHappyWan45Ratio;
-  imageFileId?: string;
+  imageFileIds: string[];
 };
 
 const MAX_IMAGE_BYTES = 19 * 1024 * 1024;
+const MAX_TOTAL_IMAGE_BYTES = 100 * 1024 * 1024;
 const RATIO_CALLBACKS: Record<string, FloraHappyWan45Ratio> = Object.fromEntries(
   FLORA_HAPPYWAN45_RATIOS.map(ratio => [
     `flora_happywan45_ratio_${ratio.replace(':', '_')}`,
@@ -88,6 +90,10 @@ export function createFloraHappyWan45Bot(d: {
       ? session.floraHappyWan45Draft : undefined;
   }
 
+  function imagesForDraft(draft: FloraHappyWan45Draft) {
+    return [...(draft.images ?? [])].sort((a, b) => a.messageId - b.messageId);
+  }
+
   async function startJob(ctx: any, session: { dbUserId?: number }, draft: FloraHappyWan45Draft, prompt: string) {
     const userId = ctx.from.id;
     if (!draft.aspectRatio || !session.dbUserId) {
@@ -99,6 +105,7 @@ export function createFloraHappyWan45Bot(d: {
       d.setSession(userId, { mode: 'idle', floraHappyWan45Draft: undefined });
       return ctx.reply(`Tunggu ${d.formatCooldown(cooldown)} sebelum membuat video lagi.`);
     }
+    const images = imagesForDraft(draft);
     const job: FloraHappyWan45Job = {
       userId,
       dbUserId: session.dbUserId,
@@ -106,10 +113,10 @@ export function createFloraHappyWan45Bot(d: {
       statusMsgId: 0,
       prompt,
       aspectRatio: draft.aspectRatio,
-      ...(draft.imageFileId ? { imageFileId: draft.imageFileId } : {}),
+      imageFileIds: images.map(image => image.fileId),
     };
     d.setSession(userId, { mode: 'idle', floraHappyWan45Draft: undefined });
-    const refLabel = draft.imageFileId ? '1 gambar' : 'teks saja';
+    const refLabel = images.length > 0 ? `${images.length} gambar` : 'teks saja';
     const status = await ctx.reply(
         `HappyWAN sedang diproses · ${refLabel} · 45 detik · 480p · audio · ${formatRatio(draft.aspectRatio)}.`,
     );
@@ -133,7 +140,7 @@ export function createFloraHappyWan45Bot(d: {
       d.setSession(userId, { mode: 'flora_happywan45_wait_ratio', floraHappyWan45Draft: draft });
       return ctx.editMessageText(
         `🌀 HappyWAN · 45 detik · 480p · audio · Rp${d.price().toLocaleString('id-ID')} per video.\n\n` +
-        'Mendukung prompt teks saja atau satu gambar awal. Pilih rasio video:',
+        `Mendukung prompt teks saja atau hingga ${FLORA_HAPPYWAN45_MAX_IMAGES} gambar awal. Pilih rasio video:`,
         ratioKeyboard(),
       );
     }
@@ -151,13 +158,27 @@ export function createFloraHappyWan45Bot(d: {
     });
     return ctx.editMessageText(
       `🌀 HappyWAN · 45 detik · 480p · audio · ${formatRatio(ratio)} · Rp${d.price().toLocaleString('id-ID')}\n\n` +
-      'Opsional: kirim satu gambar JPG/PNG untuk mode image-to-video. Setelah itu kirim prompt teks untuk mulai.\n' +
+      `Opsional: kirim 1–${FLORA_HAPPYWAN45_MAX_IMAGES} gambar JPG/PNG. Setelah semua gambar diterima, kirim prompt teks untuk mulai.\n` +
       'Atau langsung kirim prompt untuk mode text-to-video. Maksimal 5.000 karakter.\n/menu untuk batal.',
       ratioKeyboard(ratio),
     );
   }
 
+  const messageQueues = new Map<number, Promise<unknown>>();
+
   async function message(ctx: any) {
+    const userId = ctx.from.id;
+    const previous = messageQueues.get(userId) ?? Promise.resolve();
+    const queued = previous.catch(() => {}).then(() => handleMessage(ctx));
+    messageQueues.set(userId, queued);
+    try {
+      return await queued;
+    } finally {
+      if (messageQueues.get(userId) === queued) messageQueues.delete(userId);
+    }
+  }
+
+  async function handleMessage(ctx: any) {
     const userId = ctx.from.id;
     const session = d.getSession(userId);
     const draft = session.floraHappyWan45Draft;
@@ -174,42 +195,84 @@ export function createFloraHappyWan45Bot(d: {
       || /\.(jpe?g|png)$/i.test(doc.file_name ?? '')
     ) ? doc : undefined);
     if (image?.file_id) {
-      if (draft.imagePending) return ctx.reply('Gambar masih diperiksa. Tunggu sebentar.');
-      if (draft.imageFileId) return ctx.reply('HappyWAN mendukung satu gambar saja. Kirim prompt teks untuk mulai.');
+      const images = imagesForDraft(draft);
+      const pendingImages = draft.pendingImages ?? [];
+      if (images.some(item => item.fileId === image.file_id)
+        || pendingImages.some(item => item.fileId === image.file_id)) {
+        return ctx.reply('Gambar ini sudah diterima.');
+      }
+      if (images.length + pendingImages.length >= FLORA_HAPPYWAN45_MAX_IMAGES) {
+        return ctx.reply(`Maksimal ${FLORA_HAPPYWAN45_MAX_IMAGES} gambar. Kirim prompt teks untuk melanjutkan.`);
+      }
       const declaredSize = Number(image.file_size ?? 0);
-      if (!Number.isFinite(declaredSize) || declaredSize <= 0 || declaredSize > MAX_IMAGE_BYTES) {
+      if (!Number.isFinite(declaredSize) || declaredSize < 0 || declaredSize > MAX_IMAGE_BYTES) {
         return ctx.reply('Ukuran gambar tidak valid. Maksimal 19 MB.');
       }
+      const usedMessageIds = [
+        ...images.map(item => item.messageId),
+        ...pendingImages.map(item => item.messageId),
+      ];
+      const messageId = Number(ctx.message.message_id) || Math.max(0, ...usedMessageIds) + 1;
       d.setSession(userId, {
         mode: 'flora_happywan45_wait_prompt',
-        floraHappyWan45Draft: { ...draft, imagePending: true },
+        floraHappyWan45Draft: {
+          ...draft,
+          pendingImages: [...pendingImages, { fileId: image.file_id, messageId }],
+        },
       });
       try {
         const bytes = await d.download(image.file_id, MAX_IMAGE_BYTES);
         if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) throw Error('IMAGE_SIZE');
         await d.inspect(bytes);
         const current = active(userId, draft.id);
-        if (!current?.imagePending) return;
+        if (!current) return;
+        const currentImages = imagesForDraft(current);
+        const currentPending = current.pendingImages ?? [];
+        if (!currentPending.some(item => item.fileId === image.file_id)) return;
+        const totalBytes = currentImages.reduce((sum, item) => sum + item.size, 0) + bytes.length;
+        if (totalBytes > MAX_TOTAL_IMAGE_BYTES) throw Error('IMAGE_TOTAL_SIZE');
+        const nextImages = [...currentImages, {
+          fileId: image.file_id,
+          messageId,
+          size: bytes.length,
+        }].sort((a, b) => a.messageId - b.messageId);
         d.setSession(userId, {
           mode: 'flora_happywan45_wait_prompt',
-          floraHappyWan45Draft: { ...current, imageFileId: image.file_id, imagePending: false },
+          floraHappyWan45Draft: {
+            ...current,
+            images: nextImages,
+            pendingImages: currentPending.filter(item => item.fileId !== image.file_id),
+          },
         });
-        return ctx.reply('✅ Gambar diterima. Kirim prompt teks untuk membuat video.');
-      } catch {
+        return ctx.reply(
+          `✅ ${nextImages.length}/${FLORA_HAPPYWAN45_MAX_IMAGES} gambar diterima. ` +
+          'Kirim gambar lain atau prompt teks untuk mulai.',
+        );
+      } catch (error: any) {
         const current = active(userId, draft.id);
-        if (current?.imagePending) {
+        if (current) {
           d.setSession(userId, {
             mode: 'flora_happywan45_wait_prompt',
-            floraHappyWan45Draft: { ...current, imagePending: false },
+            floraHappyWan45Draft: {
+              ...current,
+              pendingImages: (current.pendingImages ?? []).filter(item => item.fileId !== image.file_id),
+            },
           });
-          return ctx.reply('Gambar tidak valid. Kirim JPG/PNG maksimal 19 MB.');
+          return ctx.reply(error?.message === 'IMAGE_TOTAL_SIZE'
+            ? 'Total ukuran semua gambar maksimal 100 MB. Gambar terakhir tidak ditambahkan.'
+            : 'Gambar tidak valid. Kirim JPG/PNG maksimal 19 MB per gambar.');
         }
         return;
       }
     }
-    if (draft.imagePending) return ctx.reply('Gambar masih diperiksa. Tunggu sampai gambar diterima.');
+    if ((draft.pendingImages?.length ?? 0) > 0) {
+      return ctx.reply('Gambar masih diperiksa. Tunggu sampai semua gambar diterima.');
+    }
     if (typeof ctx.message.text !== 'string') {
-      return ctx.reply('Kirim satu gambar opsional, lalu prompt teks. Video dan audio referensi tidak didukung.');
+      return ctx.reply(
+        `Kirim 1–${FLORA_HAPPYWAN45_MAX_IMAGES} gambar JPG/PNG (opsional), lalu prompt teks. ` +
+        'Video dan audio referensi tidak didukung.',
+      );
     }
 
     let prompt: string;

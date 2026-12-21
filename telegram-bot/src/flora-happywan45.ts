@@ -1,9 +1,12 @@
 export const FLORA_HAPPYWAN45_DURATION_SECONDS = 45;
 export const FLORA_HAPPYWAN45_RESOLUTION = '480p';
 export const FLORA_HAPPYWAN45_MAX_PROMPT_CHARS = 5_000;
+export const FLORA_HAPPYWAN45_MAX_IMAGES = 10;
 export const FLORA_HAPPYWAN45_RATIOS = ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'] as const;
 export type FloraHappyWan45Ratio = typeof FLORA_HAPPYWAN45_RATIOS[number];
 export type FloraHappyWan45Mode = 'text-to-video' | 'image-to-video';
+export type FloraHappyWan45Image = { buffer: Buffer; name: string; mime: string };
+export type FloraHappyWan45ImageLoader = () => Promise<FloraHappyWan45Image>;
 
 type CatalogParam = {
   name?: string;
@@ -12,6 +15,7 @@ type CatalogParam = {
   options?: Array<{ value?: unknown }>;
   required?: boolean;
   default?: unknown;
+  maxItems?: number;
 };
 
 type CatalogModel = {
@@ -28,7 +32,7 @@ export type FloraHappyWan45Params = {
   duration: '45';
   resolution: '480p';
   aspect_ratio: FloraHappyWan45Ratio;
-  image_url?: string;
+  image_urls?: string[];
   audio?: true;
 };
 
@@ -62,17 +66,17 @@ export function resolveFloraHappyWan45Model(
   const candidates = catalogRows(rawCatalog).filter(row =>
     row.type === 'video'
     && normalizedName(row) === 'happywan'
-    && row.capabilities?.includes(mode));
+    && row.capabilities?.includes(mode === 'image-to-video' ? 'audio-image-to-video' : 'text-to-video'));
   for (const row of candidates) {
     if (!row.model_id?.trim() || !Array.isArray(row.params)
       || !paramValues(row, 'duration').includes(String(FLORA_HAPPYWAN45_DURATION_SECONDS))
       || !paramValues(row, 'resolution').includes(FLORA_HAPPYWAN45_RESOLUTION)
       || !paramValues(row, 'aspect_ratio').includes(ratio)) continue;
     if (mode === 'image-to-video'
-      && !row.params.some(param => param.name === 'image_url' && param.type === 'string')) continue;
+      && !row.params.some(param => param.name === 'image_urls' && param.type === 'string[]')) continue;
     const expected = new Set([
       'duration', 'resolution', 'aspect_ratio', 'audio',
-      ...(mode === 'image-to-video' ? ['image_url'] : []),
+      ...(mode === 'image-to-video' ? ['image_urls'] : []),
     ]);
     if (row.params.some(param => param.required && param.default == null && !expected.has(String(param.name)))) {
       continue;
@@ -88,21 +92,23 @@ export function resolveFloraHappyWan45Model(
 export function buildFloraHappyWan45Params(
   mode: FloraHappyWan45Mode,
   ratio: FloraHappyWan45Ratio,
-  imageUrl?: string,
+  imageUrls?: string[],
   includeAudio = true,
 ): FloraHappyWan45Params {
   if (!(FLORA_HAPPYWAN45_RATIOS as readonly string[]).includes(ratio)) {
     throw Error('FLORA_HAPPYWAN45_INVALID_RATIO');
   }
-  if (mode === 'image-to-video' && (!imageUrl || !imageUrl.startsWith('https://'))) {
+  if (mode === 'image-to-video' && (!imageUrls?.length
+    || imageUrls.length > FLORA_HAPPYWAN45_MAX_IMAGES
+    || imageUrls.some(url => typeof url !== 'string' || !url.startsWith('https://')))) {
     throw Error('FLORA_HAPPYWAN45_IMAGE_REQUIRED');
   }
-  if (mode === 'text-to-video' && imageUrl) throw Error('FLORA_HAPPYWAN45_UNEXPECTED_IMAGE');
+  if (mode === 'text-to-video' && imageUrls?.length) throw Error('FLORA_HAPPYWAN45_UNEXPECTED_IMAGE');
   return {
     duration: '45',
     resolution: '480p',
     aspect_ratio: ratio,
-    ...(mode === 'image-to-video' ? { image_url: imageUrl } : {}),
+    ...(mode === 'image-to-video' ? { image_urls: imageUrls! } : {}),
     ...(includeAudio ? { audio: true as const } : {}),
   };
 }
@@ -112,7 +118,7 @@ export interface FloraHappyWan45Api {
   markDead(key: string): Promise<void>;
   workspace(key: string): Promise<FloraHappyWan45Workspace>;
   models(key: string): Promise<unknown>;
-  upload(key: string, workspaceId: string, image: { buffer: Buffer; name: string; mime: string }): Promise<string>;
+  upload(key: string, workspaceId: string, image: FloraHappyWan45Image): Promise<string>;
   generate(
     key: string,
     workspace: FloraHappyWan45Workspace,
@@ -142,7 +148,7 @@ export async function generateFloraHappyWan45(
   input: {
     prompt: string;
     ratio: FloraHappyWan45Ratio;
-    image?: { buffer: Buffer; name: string; mime: string };
+    images?: FloraHappyWan45ImageLoader[];
   },
   api: FloraHappyWan45Api,
 ): Promise<{ runId: string; url: string }> {
@@ -150,10 +156,14 @@ export async function generateFloraHappyWan45(
   if (!prompt || [...prompt].length > FLORA_HAPPYWAN45_MAX_PROMPT_CHARS) {
     throw Error('FLORA_HAPPYWAN45_INVALID_PROMPT');
   }
-  if (input.image && (!input.image.buffer.length || !input.image.name || !input.image.mime)) {
+  const imageCount = input.images?.length ?? 0;
+  if (imageCount > FLORA_HAPPYWAN45_MAX_IMAGES) {
+    throw Error('FLORA_HAPPYWAN45_TOO_MANY_IMAGES');
+  }
+  const mode: FloraHappyWan45Mode = imageCount ? 'image-to-video' : 'text-to-video';
+  if (mode === 'text-to-video' && imageCount) {
     throw Error('FLORA_HAPPYWAN45_INVALID_IMAGE');
   }
-  const mode: FloraHappyWan45Mode = input.image ? 'image-to-video' : 'text-to-video';
   const skipped = new Set<string>();
 
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -166,13 +176,20 @@ export async function generateFloraHappyWan45(
       const workspace = await api.workspace(key);
       stage = 'catalog';
       const contract = resolveFloraHappyWan45Model(await api.models(key), mode, input.ratio);
-      let imageUrl: string | undefined;
-      if (input.image) {
+      const imageUrls: string[] = [];
+      if (input.images?.length) {
         stage = 'upload';
-        imageUrl = await api.upload(key, workspace.workspaceId, input.image);
-        if (!imageUrl.startsWith('https://')) throw Error('FLORA_HAPPYWAN45_IMAGE_UPLOAD_FAILED');
+        for (const loadImage of input.images) {
+          const image = await loadImage();
+          if (!image.buffer.length || !image.name || !image.mime) {
+            throw Error('FLORA_HAPPYWAN45_INVALID_IMAGE');
+          }
+          const imageUrl = await api.upload(key, workspace.workspaceId, image);
+          if (!imageUrl.startsWith('https://')) throw Error('FLORA_HAPPYWAN45_IMAGE_UPLOAD_FAILED');
+          imageUrls.push(imageUrl);
+        }
       }
-      const params = buildFloraHappyWan45Params(mode, input.ratio, imageUrl, contract.audio);
+      const params = buildFloraHappyWan45Params(mode, input.ratio, imageUrls, contract.audio);
       stage = 'submit';
       await api.status?.('⏳ HappyWAN sedang membuat video 45 detik · 480p...');
       const runId = await api.generate(key, workspace, contract.modelId, params, prompt);

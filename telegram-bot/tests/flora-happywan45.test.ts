@@ -40,6 +40,16 @@ const catalog = [
       { name: 'audio', type: 'bool', default: true },
     ],
   },
+  {
+    model_id: 'acct-base-image-array', name: 'HappyWan', type: 'video', capabilities: ['audio-image-to-video'],
+    params: [
+      { name: 'image_urls', type: 'string[]', required: false, default: [] },
+      { name: 'duration', type: 'string', options: options(['5', '45']) },
+      { name: 'resolution', type: 'string', options: options(['480p', '720p']) },
+      { name: 'aspect_ratio', type: 'string', options: options(['auto', '16:9', '9:16']) },
+      { name: 'audio', type: 'bool', default: true },
+    ],
+  },
 ];
 
 function fakeApi(overrides: Partial<FloraHappyWan45Api> = {}) {
@@ -50,7 +60,10 @@ function fakeApi(overrides: Partial<FloraHappyWan45Api> = {}) {
     markDead: async key => { events.push(`dead:${key}`); },
     workspace: async key => ({ workspaceId: `${key}-ws`, projectId: 'prj_test' }),
     models: async () => catalog,
-    upload: async (_key, _workspaceId, image) => `https://flora.test/${image.name}`,
+    upload: async (_key, _workspaceId, image) => {
+      events.push(`upload:${image.name}`);
+      return `https://flora.test/${image.name}`;
+    },
     generate: async (_key, _workspace, modelId, params) => {
       events.push(`submit:${modelId}:${JSON.stringify(params)}`);
       return 'run_123';
@@ -72,7 +85,7 @@ async function contractAndSafetyTests() {
     modelId: 'acct-base-text', audio: true,
   });
   assert.deepEqual(resolveFloraHappyWan45Model(catalog, 'image-to-video', '9:16'), {
-    modelId: 'acct-base-image', audio: true,
+    modelId: 'acct-base-image-array', audio: true,
   });
   assert.deepEqual(buildFloraHappyWan45Params('text-to-video', '16:9'), {
     duration: '45', resolution: '480p', aspect_ratio: '16:9', audio: true,
@@ -80,10 +93,12 @@ async function contractAndSafetyTests() {
   assert.deepEqual(buildFloraHappyWan45Params('text-to-video', '16:9', undefined, false), {
     duration: '45', resolution: '480p', aspect_ratio: '16:9',
   });
-  assert.deepEqual(buildFloraHappyWan45Params('image-to-video', '9:16', 'https://flora.test/image.jpg', true), {
-    duration: '45', resolution: '480p', aspect_ratio: '9:16', image_url: 'https://flora.test/image.jpg', audio: true,
+  assert.deepEqual(buildFloraHappyWan45Params('image-to-video', '9:16', ['https://flora.test/image.jpg'], true), {
+    duration: '45', resolution: '480p', aspect_ratio: '9:16', image_urls: ['https://flora.test/image.jpg'], audio: true,
   });
   assert.throws(() => buildFloraHappyWan45Params('image-to-video', '9:16'), /IMAGE_REQUIRED/);
+  assert.throws(() => buildFloraHappyWan45Params('image-to-video', '9:16',
+    Array.from({ length: 11 }, (_, i) => `https://flora.test/${i}.jpg`)), /IMAGE_REQUIRED/);
   assert.throws(() => resolveFloraHappyWan45Model(catalog, 'text-to-video', '4:3'), /UNSUPPORTED_PARAMETERS/);
   assert.throws(() => resolveFloraHappyWan45Model(catalog.map(row =>
     row.model_id === 'acct-base-text'
@@ -91,13 +106,21 @@ async function contractAndSafetyTests() {
         ? { ...param, options: options(['5']) } : param) }
       : row), 'text-to-video', '16:9'), /UNSUPPORTED_PARAMETERS/);
 
-  const image = { buffer: Buffer.from('fake-jpeg'), name: 'reference.jpg', mime: 'image/jpeg' };
+  const image = async () => ({ buffer: Buffer.from('fake-jpeg'), name: 'reference.jpg', mime: 'image/jpeg' });
   const success = fakeApi();
-  const result = await generateFloraHappyWan45({ prompt: '  cinematic scene  ', ratio: '9:16', image }, success.api);
+  const result = await generateFloraHappyWan45({ prompt: '  cinematic scene  ', ratio: '9:16', images: [image] }, success.api);
   assert.deepEqual(result, { runId: 'run_123', url: 'https://flora.test/output.mp4' });
-  assert.ok(success.events.some(event => event.includes('acct-base-image')));
-  assert.ok(success.events.some(event => event.includes('"image_url":"https://flora.test/reference.jpg"')));
+  assert.ok(success.events.some(event => event.includes('acct-base-image-array')));
+  assert.ok(success.events.some(event => event.includes('"image_urls":["https://flora.test/reference.jpg"]')));
   assert.ok(success.events.includes('poll:run_123:1800000'));
+  const tenImages = fakeApi();
+  const loaders = Array.from({ length: 10 }, (_, i) => async () => ({
+    buffer: Buffer.from(`image-${i}`), name: `reference-${i + 1}.jpg`, mime: 'image/jpeg',
+  }));
+  await generateFloraHappyWan45({ prompt: 'ten image references', ratio: '16:9', images: loaders }, tenImages.api);
+  const tenSubmit = tenImages.events.find(event => event.startsWith('submit:'))!;
+  assert.equal(JSON.parse(tenSubmit.slice(tenSubmit.indexOf('{'))).image_urls.length, 10);
+  assert.equal(tenImages.events.filter(event => event.startsWith('upload:')).length, 10);
   const textOnly = fakeApi();
   await generateFloraHappyWan45({ prompt: 'text-only sample', ratio: 'auto' }, textOnly.api);
   assert.ok(textOnly.events.some(event => event.includes('acct-base-text')));
@@ -149,7 +172,7 @@ async function wizardTests() {
     price: () => 15_000,
     cooldownMs: () => 0,
     formatCooldown: () => '1 menit',
-    download: async id => Buffer.from(id === 'image-1' ? 'jpeg-image' : ''),
+    download: async id => Buffer.from(`jpeg-${id}`),
     inspect: async () => {},
     run: async job => { jobs.push(job); },
     failed: () => { throw Error('unexpected background failure'); },
@@ -165,12 +188,17 @@ async function wizardTests() {
   assert.match(replies.at(-1)!, /HappyWAN.*45 detik.*480p.*audio.*Rp15\.000/);
   assert.doesNotMatch(replies.at(-1)!, /Flora|provider/i);
   await bot.callback(ctx(), 'flora_happywan45_ratio_21_9');
-  await bot.message(ctx({ photo: [{ file_id: 'image-1', file_size: 100 }] }, 2));
-  await bot.message(ctx({ text: '  a character walks through a garden  ' }, 3));
+  await Promise.all(Array.from({ length: 10 }, (_, index) => bot.message(ctx({
+    photo: [{ file_id: `image-${index + 1}`, file_size: 100 }],
+  }, index + 2))));
+  await bot.message(ctx({ photo: [{ file_id: 'image-11', file_size: 100 }] }, 12));
+  assert.match(replies.at(-1)!, /Maksimal 10 gambar/);
+  await bot.message(ctx({ text: '  a character walks through a garden  ' }, 13));
   assert.equal(jobs.length, 1);
   assert.equal(jobs[0].prompt, 'a character walks through a garden');
   assert.equal(jobs[0].aspectRatio, '21:9');
-  assert.equal(jobs[0].imageFileId, 'image-1');
+  assert.equal(jobs[0].imageFileIds.length, 10);
+  assert.deepEqual(jobs[0].imageFileIds, Array.from({ length: 10 }, (_, index) => `image-${index + 1}`));
   assert.equal(state.mode, 'idle');
 
   state = { mode: 'idle', dbUserId: 77 };
@@ -179,7 +207,7 @@ async function wizardTests() {
   await bot.message(ctx({ text: 'text only clip' }, 4));
   assert.equal(jobs.length, 2);
   assert.equal(jobs[1].aspectRatio, 'auto');
-  assert.equal(jobs[1].imageFileId, undefined);
+  assert.deepEqual(jobs[1].imageFileIds, []);
   for (const text of replies) assert.doesNotMatch(text, /\bflora(?:\s*ai)?\b|provider/i);
   const providerError = Object.assign(new Error('Flora API returned HTTP 402'), { response: { status: 402 } });
   assert.doesNotMatch(generationErrorMessage(providerError), /\bflora(?:\s*ai)?\b|provider/i);
@@ -199,7 +227,7 @@ async function wizardTests() {
 async function main() {
   await contractAndSafetyTests();
   await wizardTests();
-  console.log('Flora HappyWAN passed: account-resolved T2V/I2V, 45s/480p, Rp15,000 UI, full refunds and no paid-submit replay.');
+  console.log('Flora HappyWAN passed: account-resolved T2V/multi-image I2V (up to 10), 45s/480p, safe billing and no provider-name leakage.');
 }
 
 main().catch(error => {
