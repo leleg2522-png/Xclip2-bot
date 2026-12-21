@@ -84,7 +84,7 @@
     "test:oneover": "tsx tests/oneover-i2v.test.ts && tsx tests/oneover-seedance25.test.ts && tsx tests/oneover-wan3.test.ts && tsx tests/oneover-wan3-key-pool.test.ts && tsx tests/oneover-wan3-admin.test.ts && tsx tests/oneover-wan3-route.test.ts",
     "test:seedance25-picsart": "tsx tests/seedance25-picsart.test.ts && tsx tests/seedance25-media.test.ts && tsx tests/seedance25-prompt.test.ts && tsx tests/seedance25-flash.test.ts",
     "test:api-finder-seedance26": "tsx tests/api-finder-seedance26-flash.test.ts",
-    "test:api-finder-kling45": "tsx tests/api-finder-kling45.test.ts",
+    "test:flora-kling45": "tsx tests/flora-kling45.test.ts",
     "test:api-finder-pool": "tsx tests/api-finder-pool.test.ts",
     "test:seedance25-p2": "tsx tests/seedance25-pricing.test.ts && tsx tests/seedance25-weekend-promo.test.ts && tsx tests/seedance25-edan.test.ts && tsx tests/seedance25-p2-diagnostic.test.ts && tsx tests/mage-p2.test.ts",
     "test:posbot-seedance25": "tsx tests/posbot-seedance25.test.ts",

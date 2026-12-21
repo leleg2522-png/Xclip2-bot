@@ -116,9 +116,8 @@ export class ApiFinderKeyPool {
 
 function retryableFailure(error: unknown): ApiFinderKeyFailure | undefined {
   const code = error instanceof Error ? error.message : '';
-  if (code === 'API_FINDER_KEY_INVALID' || code === 'API_FINDER_KLING45_KEY_INVALID') return 'invalid';
-  if (code === 'API_FINDER_INSUFFICIENT_BALANCE'
-    || code === 'API_FINDER_KLING45_INSUFFICIENT_BALANCE') return 'low_credit';
+  if (code === 'API_FINDER_KEY_INVALID') return 'invalid';
+  if (code === 'API_FINDER_INSUFFICIENT_BALANCE') return 'low_credit';
   return undefined;
 }
 

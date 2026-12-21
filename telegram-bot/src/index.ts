@@ -45,11 +45,11 @@ import {
   API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS,
 } from './api-finder-seedance26-flash';
 import {
-  generateApiFinderKling45,
-  API_FINDER_KLING45_MAX_PROMPT_CHARS,
-  API_FINDER_KLING45_RATIOS,
-  type ApiFinderKling45Ratio,
-} from './api-finder-kling45';
+  FLORA_KLING45_MAX_PROMPT_CHARS,
+  FLORA_KLING45_RATIOS,
+  type FloraKling45Ratio,
+  generateFloraKling45,
+} from './flora-kling45';
 import { ApiFinderKeyPool, withApiFinderCredential } from './api-finder-key-pool';
 import { registerApiFinderAdmin } from './api-finder-admin';
 import { VeniceSeedance25, VENICE_SEEDANCE25_PRICE, validateVenicePrompt, type VeniceJob } from './venice-seedance25';
@@ -406,7 +406,7 @@ const MODEL_PRICES = {
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
   seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
   seedance26_flash: 15000, // Seedance 2.6, 30 seconds, native 720p.
-  kling45_api_finder: 16000, // API Finder Kling 4.5 fixed per-video, 45 seconds, native 480p.
+  kling45_flora: 16000, // Kling 4.5, fixed per-video, 45 seconds, native 480p.
   seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
   kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz MC)
@@ -1132,6 +1132,11 @@ async function getFloraPoolStats(): Promise<{ available: number; dead: number }>
   const stats: any = { available: 0, dead: 0 };
   for (const row of res.rows) stats[row.status] = parseInt(row.cnt);
   return stats;
+}
+
+async function floraKling45PoolAvailable(): Promise<boolean> {
+  try { return (await getFloraPoolStats()).available > 0; }
+  catch { return false; }
 }
 
 function isFloraKeyExhaustedError(raw: string): boolean {
@@ -2307,10 +2312,10 @@ interface Session {
   seedance25Settings?: Seedance25Settings;
   seedance25Step?: 'mode' | 'audio' | 'ratio' | 'media' | 'prompt';
   seedance25FlashDraftId?: string;
-  seedance25FlashProvider?: 'picsart' | 'p3_i2v' | 'api_finder_26_flash' | 'api_finder_kling45';
+  seedance25FlashProvider?: 'picsart' | 'p3_i2v' | 'api_finder_26_flash' | 'flora_kling45';
   seedance25FlashRatio?: picsart.Seedance25FlashAspectRatio;
   seedance26Ratio?: ApiFinderSeedance26FlashRatio;
-  kling45Ratio?: ApiFinderKling45Ratio;
+  kling45Ratio?: FloraKling45Ratio;
   seedance25P3Duration?: 30;
   seedance25FlashImageFileIds?: string[];
   seedance25FlashVideos?: Seedance25Media[];
@@ -3169,7 +3174,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`⚡ Seedance 2.6 · Teks/gambar/video/audio · 30 detik · 720p · ${formatRupiah(MODEL_PRICES.seedance26_flash)}`, 'mode_seedance26_flash')],
-    [Markup.button.callback(`🎬 Kling 4.5 · 45 detik · 480p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`, 'mode_api_finder_kling45')],
+    [Markup.button.callback(`🎬 Kling 4.5 · 45 detik · 480p · ${formatRupiah(MODEL_PRICES.kling45_flora)}`, 'mode_api_finder_kling45')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
     [Markup.button.callback(`${octopusxMenuModel().label} · 30 detik · 480p · ${formatRupiah(octopusxMenuModel().price)} · 1–10 gambar · Prompt/TXT`, 'mode_ntvideo_standard')],
     [Markup.button.callback(`MAGI-2 · 15 detik · 480p · ${formatRupiah(newtakeModel('magi').price)}`, 'mode_ntvideo_magi')],
@@ -3848,7 +3853,7 @@ function hargaText(
     line('video_seedance25_12', `${SEEDANCE12.label} (480p, 1–10 gambar) — ${formatRupiah(MODEL_PRICES.seedance25_12)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_seedance26_flash', `Seedance 2.6 (30 detik, 720p, hingga 10 gambar/5 video/5 audio referensi) — ${formatRupiah(MODEL_PRICES.seedance26_flash)}`),
-    line('video_kling45_api_finder', `Kling 4.5 (45 detik · 480p) — ${formatRupiah(MODEL_PRICES.kling45_api_finder)}`),
+    line('video_kling45_api_finder', `Kling 4.5 (45 detik · 480p) — ${formatRupiah(MODEL_PRICES.kling45_flora)}`),
     line('video_seedance25_flash_30', `${NEWTAKE_LABEL} Teks / 1–10 foto (30s, 480p, audio) — ${formatRupiah(NEWTAKE_PRICE)}`),
     line('video_seedance25_standard_30', `${octopusxMenuModel().label} Teks/TXT / 1–10 foto (30s, 480p, audio) — ${formatRupiah(octopusxMenuModel().price)}`),
     line('video_magi_30', `MAGI-2 Teks / 1–10 foto (15s, hasil 480p) — ${formatRupiah(newtakeModel('magi').price)}`),
@@ -6848,12 +6853,12 @@ bot.on('callback_query', async (ctx) => {
   }
 
   if (data === 'mode_api_finder_kling45') {
-    if (!await apiFinderPoolAvailable() || !hasPublicMediaHost()) {
+    if (!await floraKling45PoolAvailable()) {
       return ctx.answerCbQuery('Kling 4.5 sementara tidak tersedia. Saldo belum dipotong.', { show_alert: true });
     }
     setSession(userId, {
       mode: 'seedance25_flash_wait_media',
-      seedance25FlashProvider: 'api_finder_kling45',
+      seedance25FlashProvider: 'flora_kling45',
       seedance25FlashRatio: undefined,
       kling45Ratio: '9:16',
       seedance25FlashDraftId: crypto.randomUUID(),
@@ -6863,8 +6868,9 @@ bot.on('callback_query', async (ctx) => {
       seedance25FlashPendingUploads: 0,
     });
     return ctx.editMessageText(
-      `🎬 *Kling 4.5*\n\n45 detik · 480p · ${formatRupiah(MODEL_PRICES.kling45_api_finder)} per video.\n\n` +
-      'Pilih rasio. Untuk text-to-video, langsung lanjut ke prompt. Untuk mode gambar, kirim frame awal; frame akhir opsional, kirim setelah frame awal. ' +
+      `🎬 *Kling 4.5*\n\n45 detik · 480p · ${formatRupiah(MODEL_PRICES.kling45_flora)} per video.\n\n` +
+      'Pilih rasio untuk text-to-video. Jika memakai frame awal dan opsional frame akhir, hasil mengikuti rasio gambar. ' +
+      'Tanpa gambar, lanjut langsung ke prompt. ' +
       'Video dan audio referensi tidak didukung. Batas gambar 19MB per file.\n\nJika proses gagal, saldo dikembalikan.',
       {
         parse_mode: 'Markdown',
@@ -6947,12 +6953,12 @@ bot.on('callback_query', async (ctx) => {
   if (data.startsWith('kling45_ratio_')) {
     const draft = getSession(userId);
     if (draft.mode !== 'seedance25_flash_wait_media'
-      || draft.seedance25FlashProvider !== 'api_finder_kling45'
+      || draft.seedance25FlashProvider !== 'flora_kling45'
       || !draft.seedance25FlashDraftId) {
       return ctx.reply('Pilihan rasio Kling 4.5 sudah tidak aktif. Mulai lagi dari /menu.');
     }
     const key = data.slice('kling45_ratio_'.length);
-    const ratio = API_FINDER_KLING45_RATIOS.find(value => value.replace(':', '') === key);
+    const ratio = FLORA_KLING45_RATIOS.find(value => value.replace(':', '') === key);
     if (!ratio) return ctx.answerCbQuery('Rasio tidak dikenali.', { show_alert: true });
     setSession(userId, { kling45Ratio: ratio });
     await ctx.answerCbQuery(`Rasio ${ratio} dipilih.`).catch(() => {});
@@ -7006,7 +7012,7 @@ bot.on('callback_query', async (ctx) => {
     }
     const isKling45Action = data === 'kling45_refs_done';
     const isSeedance26Action = data === 'seedance26_flash_refs_done';
-    if (isKling45Action !== (draft.seedance25FlashProvider === 'api_finder_kling45')
+    if (isKling45Action !== (draft.seedance25FlashProvider === 'flora_kling45')
       || isSeedance26Action !== (draft.seedance25FlashProvider === 'api_finder_26_flash')) {
       return ctx.reply('Pilihan referensi sudah tidak aktif. Mulai lagi dari /menu.');
     }
@@ -7030,7 +7036,7 @@ bot.on('callback_query', async (ctx) => {
         seedance25P3I2vInputKeyboard(draft.seedance25Ratio),
       );
     }
-    if (draft.seedance25FlashProvider === 'api_finder_kling45'
+    if (draft.seedance25FlashProvider === 'flora_kling45'
       && (images > 2 || videos > 0 || audios > 0)) {
       return ctx.reply(
         'Kling 4.5 menerima text-to-video, 1 frame awal, atau frame awal + frame akhir. Video dan audio referensi tidak didukung.',
@@ -7047,9 +7053,9 @@ bot.on('callback_query', async (ctx) => {
       );
     }
     const apiFinder26 = draft.seedance25FlashProvider === 'api_finder_26_flash';
-    const apiFinderKling45 = draft.seedance25FlashProvider === 'api_finder_kling45';
-    const maxPromptChars = draft.seedance25FlashProvider === 'p3_i2v' || apiFinder26 || apiFinderKling45
-      ? API_FINDER_KLING45_MAX_PROMPT_CHARS : 20_000;
+    const floraKling45 = draft.seedance25FlashProvider === 'flora_kling45';
+    const maxPromptChars = draft.seedance25FlashProvider === 'p3_i2v' || apiFinder26 || floraKling45
+      ? FLORA_KLING45_MAX_PROMPT_CHARS : 20_000;
     setSession(userId, { mode: 'seedance25_flash_wait_prompt' });
     return ctx.editMessageText(
       (draft.seedance25FlashProvider === 'p3_i2v'
@@ -7059,8 +7065,8 @@ bot.on('callback_query', async (ctx) => {
       `\nKirim prompt teks${draft.seedance25FlashProvider === 'p3_i2v' || apiFinder26 ? ' atau file .txt UTF-8' : ''} maksimal ${maxPromptChars.toLocaleString('id-ID')} karakter.\n\n` +
       (apiFinder26
         ? `Paket: Seedance 2.6 · 30 detik · 720p · rasio ${draft.seedance26Ratio ?? '9:16'}.`
-        : apiFinderKling45
-        ? `Paket: Kling 4.5 · 45 detik · 480p · rasio ${draft.kling45Ratio ?? '9:16'}.`
+        : floraKling45
+        ? `Paket: Kling 4.5 · 45 detik · 480p · ${images ? 'rasio mengikuti gambar.' : `rasio ${draft.kling45Ratio ?? '9:16'}.`}`
         : draft.seedance25FlashProvider === 'p3_i2v'
         ? `Mode: foto + prompt, video 30 detik, hasil 1080p, ${draft.seedance25Ratio}.`
         : images > 0 && videos > 0
@@ -8577,16 +8583,16 @@ function seedance26InputKeyboard(selectedRatio: ApiFinderSeedance26FlashRatio = 
   ]);
 }
 
-function kling45IntroText(ratio: ApiFinderKling45Ratio) {
+function kling45IntroText(ratio: FloraKling45Ratio) {
   return `🎬 *Kling 4.5*\n\n` +
-    `Output: *45 detik* • *1080p* • rasio *${ratio}*\n` +
-    `Pilih rasio melalui tombol di bawah. Untuk text-to-video, lanjut tanpa gambar. Untuk image-to-video, kirim frame awal dan opsional frame akhir.\n` +
-    `Harga: *${formatRupiah(MODEL_PRICES.kling45_api_finder)}* per video\n\n` +
+    `Output: *45 detik* • *480p*\n` +
+    `Untuk text-to-video, pilih rasio di bawah dan lanjut tanpa gambar. Untuk image-to-video, kirim frame awal dan opsional frame akhir; hasil mengikuti rasio gambar.\n` +
+    `Harga: *${formatRupiah(MODEL_PRICES.kling45_flora)}* per video\n\n` +
     'Video dan audio referensi tidak didukung. Batas gambar 19MB per file. Jika proses gagal, saldo dikembalikan.';
 }
 
-function kling45InputKeyboard(selectedRatio: ApiFinderKling45Ratio = '9:16') {
-  const ratioButtons = API_FINDER_KLING45_RATIOS.map(ratio => Markup.button.callback(
+function kling45InputKeyboard(selectedRatio: FloraKling45Ratio = '9:16') {
+  const ratioButtons = FLORA_KLING45_RATIOS.map(ratio => Markup.button.callback(
     `${selectedRatio === ratio ? '✓ ' : ''}Rasio ${ratio}`,
     `kling45_ratio_${ratio.replace(':', '')}`,
   ));
@@ -8638,9 +8644,9 @@ async function submitSeedance25FlashPrompt(
 ) {
   const userId = ctx.from.id;
   const activeProvider = getSession(userId).seedance25FlashProvider;
-  const isApiFinderKling45 = activeProvider === 'api_finder_kling45';
-  const promptLimit = activeProvider === 'p3_i2v' || activeProvider === 'api_finder_26_flash' || isApiFinderKling45
-    ? API_FINDER_KLING45_MAX_PROMPT_CHARS : undefined;
+  const isFloraKling45 = activeProvider === 'flora_kling45';
+  const promptLimit = activeProvider === 'p3_i2v' || activeProvider === 'api_finder_26_flash' || isFloraKling45
+    ? FLORA_KLING45_MAX_PROMPT_CHARS : undefined;
   let prompt: string;
   try {
     prompt = validateSeedance25Prompt(rawPrompt, promptLimit, promptLimit !== undefined);
@@ -8666,7 +8672,7 @@ async function submitSeedance25FlashPrompt(
   const draftId = activeDraft.seedance25FlashDraftId;
   const p3I2v = activeDraft.seedance25FlashProvider === 'p3_i2v';
   const apiFinder26 = activeDraft.seedance25FlashProvider === 'api_finder_26_flash';
-  const apiFinderKling45 = activeDraft.seedance25FlashProvider === 'api_finder_kling45';
+  const floraKling45 = activeDraft.seedance25FlashProvider === 'flora_kling45';
   const imageFileIds = [...(activeDraft.seedance25FlashImageFileIds ?? [])];
   const videoFiles = [...(activeDraft.seedance25FlashVideos ?? [])];
   const audioFiles = [...(activeDraft.seedance25FlashAudios ?? [])];
@@ -8680,7 +8686,7 @@ async function submitSeedance25FlashPrompt(
   if (apiFinder26 && (imageFileIds.length > 10 || videoFiles.length > 5 || audioFiles.length > 5)) {
     return ctx.reply('Seedance 2.6 menerima maksimal 10 gambar, 5 video, dan 5 audio referensi. Saldo belum dipotong.');
   }
-  if (apiFinderKling45 && (imageFileIds.length > 2 || videoFiles.length > 0 || audioFiles.length > 0)) {
+  if (floraKling45 && (imageFileIds.length > 2 || videoFiles.length > 0 || audioFiles.length > 0)) {
     return ctx.reply('Kling 4.5 hanya menerima teks, satu frame awal, atau frame awal dan akhir. Saldo belum dipotong.');
   }
   // Genjutsu has 1–10 character references and exactly one performance source.
@@ -8741,14 +8747,14 @@ async function submitSeedance25FlashPrompt(
     ).catch((error: any) => console.error(`[${userId}] Seedance 2.6 error: ${describeError(error)}`));
     return;
   }
-  if (apiFinderKling45) {
+  if (floraKling45) {
     const statusMsg = await retryTelegramRateLimit<{ message_id: number }>(() => ctx.reply(
-      `⏳ Kling 4.5 · 45 detik · 480p · rasio ${activeDraft.kling45Ratio ?? '9:16'} sedang diproses. Hasil dikirim otomatis...`,
+      `⏳ Kling 4.5 · 45 detik · 480p · ${imageFileIds.length ? 'rasio mengikuti gambar' : `rasio ${activeDraft.kling45Ratio ?? '9:16'}`} sedang diproses. Hasil dikirim otomatis...`,
     ));
-    runApiFinderKling45(
+    runFloraKling45(
       ctx.chat.id, userId, dbUserId, statusMsg.message_id, prompt,
       activeDraft.kling45Ratio ?? '9:16', imageFileIds,
-    ).catch((error: any) => console.error(`[${userId}] Kling 4.5 API Finder error: ${describeError(error)}`));
+    ).catch((error: any) => console.error(`[${userId}] Kling 4.5 generation error: ${describeError(error)}`));
     return;
   }
   const references: Required<Pick<Parameters<typeof picsart.generateSeedance25Flash>[0], 'images' | 'videos' | 'audios'>>
@@ -9003,14 +9009,14 @@ async function handleSeedance26FlashTxt(ctx: any) {
   const userId = ctx.from.id;
   const draft = getSession(userId);
   const apiFinder26 = draft.seedance25FlashProvider === 'api_finder_26_flash';
-  const apiFinderKling45 = draft.seedance25FlashProvider === 'api_finder_kling45';
+  const floraKling45 = draft.seedance25FlashProvider === 'flora_kling45';
   if (draft.mode !== 'seedance25_flash_wait_prompt'
-    || (!apiFinder26 && !apiFinderKling45)
+    || (!apiFinder26 && !floraKling45)
     || !draft.seedance25FlashDraftId) return;
   const provider = draft.seedance25FlashProvider;
   const maxChars = apiFinder26
     ? API_FINDER_SEEDANCE26_FLASH_MAX_PROMPT_CHARS
-    : API_FINDER_KLING45_MAX_PROMPT_CHARS;
+    : FLORA_KLING45_MAX_PROMPT_CHARS;
   const doc = ctx.message.document;
   try {
     validateSeedance25TxtDocument(doc, maxChars);
@@ -9046,7 +9052,7 @@ async function handleSeedance26FlashTxt(ctx: any) {
   } catch (error: any) {
     return ctx.reply(error.message);
   }
-  return submitSeedance25FlashPrompt(ctx, prompt, apiFinderKling45 ? 'Kling 4.5' : 'Seedance 2.6');
+  return submitSeedance25FlashPrompt(ctx, prompt, floraKling45 ? 'Kling 4.5' : 'Seedance 2.6');
 }
 
 async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: number) {
@@ -9056,7 +9062,7 @@ async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: n
   const images = draft.seedance25FlashImageFileIds ?? [];
   const maxImages = draft.seedance25FlashProvider === 'p3_i2v'
     ? SEEDANCE25_P3_I2V_MAX_IMAGES
-    : draft.seedance25FlashProvider === 'api_finder_kling45'
+    : draft.seedance25FlashProvider === 'flora_kling45'
       ? 2
     : draft.seedance25FlashProvider === 'api_finder_26_flash'
       ? 10 : picsart.SEEDANCE25_FLASH_MAX_IMAGES;
@@ -9067,7 +9073,7 @@ async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: n
       `Maksimal ${maxImages} gambar referensi.`,
       draft.seedance25FlashProvider === 'p3_i2v'
         ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
-        : draft.seedance25FlashProvider === 'api_finder_kling45'
+        : draft.seedance25FlashProvider === 'flora_kling45'
           ? kling45InputKeyboard(draft.kling45Ratio)
           : draft.seedance25FlashProvider === 'api_finder_26_flash'
             ? seedance26InputKeyboard(draft.seedance26Ratio)
@@ -9077,7 +9083,7 @@ async function handleSeedance25FlashImage(ctx: any, fileId: string, fileSize?: n
   setSession(userId, { seedance25FlashImageFileIds: [...images, fileId] });
   const keyboard = draft.seedance25FlashProvider === 'p3_i2v'
     ? seedance25P3I2vInputKeyboard(draft.seedance25Ratio)
-    : draft.seedance25FlashProvider === 'api_finder_kling45'
+    : draft.seedance25FlashProvider === 'flora_kling45'
       ? kling45InputKeyboard(draft.kling45Ratio)
       : draft.seedance25FlashProvider === 'api_finder_26_flash'
         ? seedance26InputKeyboard(draft.seedance26Ratio)
@@ -9112,7 +9118,7 @@ async function handleSeedance25FlashMedia(
       seedance25P3I2vInputKeyboard(draft.seedance25Ratio),
     );
   }
-  if (draft.seedance25FlashProvider === 'api_finder_kling45') {
+  if (draft.seedance25FlashProvider === 'flora_kling45') {
     return ctx.reply(
       'Kling 4.5 tidak menerima video atau audio referensi. Kirim maksimal 2 gambar (frame awal lalu frame akhir), atau lanjut tanpa gambar.',
       seedance25FlashInputKeyboard(draft.seedance25FlashRatio, true),
@@ -10637,7 +10643,7 @@ bot.on('text', async (ctx) => {
   if (session.mode === 'genjutsu') return genjutsuFlow.text(ctx, ctx.message.text);
 
   if (session.mode === 'seedance25_flash_wait_media') {
-    if (session.seedance25FlashProvider === 'api_finder_kling45') {
+    if (session.seedance25FlashProvider === 'flora_kling45') {
       return ctx.reply('Kirim maksimal 2 gambar (frame awal lalu opsional frame akhir), atau tekan tombol lanjut untuk text-to-video.');
     }
     return ctx.reply('Kirim referensi gambar/video/audio atau tekan tombol lanjut ke prompt. Tanpa referensi, Flash membuat text-to-video.');
@@ -11007,7 +11013,7 @@ bot.on('text', async (ctx) => {
       ctx,
       ctx.message.text,
       session.seedance25FlashProvider === 'api_finder_26_flash' ? 'Seedance 2.6'
-        : session.seedance25FlashProvider === 'api_finder_kling45' ? 'Kling 4.5'
+        : session.seedance25FlashProvider === 'flora_kling45' ? 'Kling 4.5'
           : 'Seedance 2.5 Flash',
     );
   }
@@ -11860,7 +11866,7 @@ bot.on('document', async (ctx) => {
     if (doc.mime_type?.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(doc.file_name ?? '')) {
       return handleSeedance25FlashImage(ctx, doc.file_id, doc.file_size);
     }
-    if (session.seedance25FlashProvider === 'api_finder_kling45') {
+    if (session.seedance25FlashProvider === 'flora_kling45') {
       return ctx.reply('Kling 4.5 hanya menerima gambar untuk frame awal/akhir. Kirim JPG, PNG, atau WebP.');
     }
     if (doc.mime_type?.startsWith('video/') || /\.(mp4|mov|webm)$/i.test(doc.file_name ?? '')) {
@@ -11895,7 +11901,7 @@ bot.on('document', async (ctx) => {
     && doc.mime_type?.startsWith('image/')) return handleKling4ReferencePhoto(ctx, doc.file_id);
 
   if (session.mode === 'seedance25_flash_wait_prompt'
-    && ['api_finder_26_flash', 'api_finder_kling45'].includes(session.seedance25FlashProvider ?? '')) {
+    && ['api_finder_26_flash', 'flora_kling45'].includes(session.seedance25FlashProvider ?? '')) {
     return handleSeedance26FlashTxt(ctx);
   }
   if (session.mode === 'seedance25_flash_wait_prompt' && session.seedance25FlashProvider === 'p3_i2v') {
@@ -14088,19 +14094,19 @@ async function runApiFinderSeedance26Flash(
   }
 }
 
-// ─── Kling 4.5 · API Finder · native 480p / 45 seconds ───
+// ─── Kling 4.5 · Flora · native 480p / 45 seconds ───
 
-async function runApiFinderKling45(
+async function runFloraKling45(
   chatId: number,
   userId: number,
   dbUserId: number,
   statusMsgId: number,
   prompt: string,
-  ratio: ApiFinderKling45Ratio,
+  ratio: FloraKling45Ratio,
   frameFileIds: string[],
 ) {
-  const price = MODEL_PRICES.kling45_api_finder;
-  if (!await apiFinderPoolAvailable() || !hasPublicMediaHost()) {
+  const price = MODEL_PRICES.kling45_flora;
+  if (!await floraKling45PoolAvailable()) {
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
       'Kling 4.5 sementara tidak tersedia. Saldo belum dipotong.',
@@ -14111,11 +14117,6 @@ async function runApiFinderKling45(
   let charged = false;
   let delivered = false;
   let stage = 'charge';
-  let submitted = false;
-  let providerCompleted = false;
-  let providerFailed = false;
-  let retainFrameUrls = false;
-  const frameUrls: string[] = [];
   try {
     const charge = await beginCharge(dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER);
     if (!charge.ok) {
@@ -14123,9 +14124,11 @@ async function runApiFinderKling45(
       return;
     }
     charged = true;
-    if (frameFileIds.length > 2) throw new Error('API_FINDER_KLING45_TOO_MANY_FRAMES');
+    if (frameFileIds.length > 2) throw new Error('FLORA_KLING45_TOO_MANY_FRAMES');
     let totalBytes = 0;
-    const firstFrame = async (fileId: string) => {
+    const frames: Array<{ buffer: Buffer; name: string; mime: string }> = [];
+    for (let i = 0; i < frameFileIds.length; i++) {
+      const fileId = frameFileIds[i];
       const link = await retryTelegramFileRead<{ href: string }>(() => bot.telegram.getFileLink(fileId));
       const response = await telegramHttp.get(link.href, {
         responseType: 'arraybuffer',
@@ -14135,67 +14138,91 @@ async function runApiFinderKling45(
       const bytes = Buffer.from(response.data);
       totalBytes += bytes.length;
       if (!bytes.length || bytes.length > SEEDANCE25_MAX_MEDIA_BYTES || totalBytes > SEEDANCE25_MAX_TOTAL_BYTES) {
-        throw new Error('API_FINDER_KLING45_FRAME_SIZE_LIMIT');
+        throw new Error('FLORA_KLING45_FRAME_SIZE_LIMIT');
       }
       const detected = detectMime(bytes);
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(detected.mime)) {
-        throw new Error('API_FINDER_KLING45_INVALID_FRAME');
+        throw new Error('FLORA_KLING45_INVALID_FRAME');
       }
-      const url = await publishMedia(bytes, false, undefined, false, detected.mime);
-      frameUrls.push(url);
-      return url;
-    };
-    stage = 'frame_upload';
-    const frames: string[] = [];
-    for (const fileId of frameFileIds) {
-      frames.push(await firstFrame(fileId));
+      frames.push({
+        buffer: bytes,
+        name: `kling45-frame-${i + 1}.${detected.ext}`,
+        mime: detected.mime,
+      });
     }
 
-    stage = 'submit';
+    stage = 'flora';
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
       '⏳ Kling 4.5 sedang membuat video 480p berdurasi 45 detik. Hasil akan dikirim otomatis...',
     ).catch(() => {});
-    const result = await withApiFinderCredential(apiFinderKeyPool, async (credential, accepted) =>
-      generateApiFinderKling45({
-        prompt,
-        ratio,
-        ...(frames[0] ? { firstImageUrl: frames[0] } : {}),
-        ...(frames[1] ? { lastImageUrl: frames[1] } : {}),
-      }, {
-        apiKey: credential.key,
-        onSubmitted: taskId => {
-          submitted = true;
-          accepted();
-          console.log(`[kling45-api-finder] accepted task=${taskId}`);
-        },
-        onPoll: (status, progress) => {
-          if (status === 'completed') { stage = 'download'; providerCompleted = true; }
-          if (status === 'failed') { stage = 'generation'; providerFailed = true; }
-          if (status === 'queued' || status === 'in_progress') {
-            const percent = Number.isFinite(progress) ? ` ${Math.max(0, Math.min(100, Math.round(progress!)))}%` : '';
-            void bot.telegram.editMessageText(
-              chatId, statusMsgId, undefined,
-              `⏳ Kling 4.5 sedang membuat video 480p${percent}...`,
-            ).catch(() => {});
-          }
-        },
-      }),
-    );
+    const result = await generateFloraKling45({
+      prompt,
+      ratio,
+      frames,
+    }, {
+      getKey: skip => getNextFloraKey(skip),
+      markDead: markFloraKeyDead,
+      workspace: async key => {
+        const workspace = await floraGetWorkspace(key);
+        if (!workspace.projectId.startsWith('prj_')) throw new Error('FLORA_NO_PROJECT: invalid project id');
+        return workspace;
+      },
+      models: async key => (await floraHttp.get(`${FLORA_BASE}/models`, {
+        params: { type: 'video' },
+        headers: { Authorization: `Bearer ${key}` },
+        timeout: 30_000,
+      })).data,
+      upload: (key, workspaceId, frame) =>
+        floraUploadImage(key, workspaceId, frame.buffer, frame.name, frame.mime),
+      generate: async (key, workspace, modelId, params, cleanPrompt) => {
+        const response = await floraHttp.post(`${FLORA_BASE}/generate`, {
+          model: modelId,
+          workspace_id: workspace.workspaceId,
+          project_id: workspace.projectId,
+          type: 'video',
+          prompt: cleanPrompt,
+          params,
+        }, {
+          headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+          timeout: 180_000,
+        });
+        const runId = response.data?.run_id || response.data?.id;
+        return typeof runId === 'string' ? runId : '';
+      },
+      poll: (key, runId, maxMs) => floraPollRun(key, runId, maxMs),
+      exhausted: error => isFloraKeyExhaustedError(describeError(error)),
+      submitRejected: error => {
+        const status = (error as any)?.response?.status;
+        return status === 401 || status === 402 || status === 403;
+      },
+      status: text => bot.telegram.editMessageText(chatId, statusMsgId, undefined, text)
+        .then(() => undefined).catch(() => undefined),
+    });
+
+    stage = 'download';
+    const response = await telegramHttp.get(result.url, {
+      responseType: 'arraybuffer',
+      timeout: 300_000,
+      maxContentLength: 250 * 1024 * 1024,
+    });
+    const video = Buffer.from(response.data);
+    if (!video.length || video.length > 250 * 1024 * 1024) throw new Error('FLORA_KLING45_OUTPUT_INVALID');
 
     stage = 'validation';
-    const facts = await inspectFloraUpscaleVideo(result.video);
+    const facts = await inspectFloraUpscaleVideo(video);
     if (Math.min(facts.width, facts.height) < 480 || facts.duration < 44 || facts.duration > 46) {
-      throw new Error('API_FINDER_KLING45_OUTPUT_SPEC_MISMATCH');
+      throw new Error('FLORA_KLING45_OUTPUT_SPEC_MISMATCH');
     }
     stage = 'delivery';
+    const ratioLabel = frames.length ? 'rasio mengikuti gambar' : `rasio ${ratio}`;
     delivered = await sendResult(
       chatId,
-      'kling-4-5-api-finder.mp4',
-      `🎬 Kling 4.5 · 45 detik · 480p · rasio ${ratio}\n\n/menu untuk buat lagi`,
+      'kling-4-5.mp4',
+      `🎬 Kling 4.5 · 45 detik · 480p · ${ratioLabel}\n\n/menu untuk buat lagi`,
       true,
       false,
-      result.video,
+      video,
     );
     if (delivered) {
       markGenSuccess(userId);
@@ -14203,12 +14230,10 @@ async function runApiFinderKling45(
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    retainFrameUrls = message === 'API_FINDER_KLING45_SUBMIT_UNCERTAIN'
-      || message === 'API_FINDER_KLING45_POLL_TIMEOUT'
-      || (submitted && !providerCompleted && !providerFailed);
-    const code = /^API_FINDER_KLING45_[A-Z0-9_]+$/.test(message)
-      ? message : 'API_FINDER_KLING45_REQUEST_FAILED';
-    console.error(`[kling45-api-finder] user=${userId} stage=${stage} code=${code}`);
+    const code = /^FLORA_KLING45_[A-Z0-9_]+$/.test(message)
+      ? message : message.startsWith('FLORA_RUN_FAILED') ? 'FLORA_KLING45_RUN_FAILED'
+        : 'FLORA_KLING45_REQUEST_FAILED';
+    console.error(`[kling45-flora] user=${userId} stage=${stage} code=${code}`);
     await notifyGenerationFailure(chatId, statusMsgId, Error(code), stage);
   } finally {
     if (charged && !delivered) {
@@ -14218,14 +14243,11 @@ async function runApiFinderKling45(
           chatId, `↩️ Saldo ${formatRupiah(price)} dikembalikan (generate tidak berhasil).`,
         ).catch(() => {});
       } catch {
-        console.error(`[kling45-api-finder] user=${userId} refund_failed`);
+        console.error(`[kling45-flora] user=${userId} refund_failed`);
         await bot.telegram.sendMessage(
           chatId, 'Refund otomatis belum berhasil. Jangan kirim ulang; minta admin memeriksa saldo order ini.',
         ).catch(() => {});
       }
-    }
-    if (!retainFrameUrls) {
-      await Promise.all(frameUrls.map(url => removePublishedMedia(url)));
     }
     if (charged) releaseGenerating(dbUserId);
   }

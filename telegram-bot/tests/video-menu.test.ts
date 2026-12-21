@@ -18,7 +18,7 @@ import { SEEDANCE25_EDAN_480 } from '../src/seedance25-edan-480';
 import { HAPPYWAN_ALRIZ } from '../src/happywan-edan-45';
 import { NEWTAKE_MODELS } from '../src/newtake-video';
 import { ONEOVER_SEEDANCE25_MAX_IMAGES } from '../src/seedance25-picsart';
-import { API_FINDER_KLING45_RATIOS } from '../src/api-finder-kling45';
+import { FLORA_KLING45_RATIOS } from '../src/flora-kling45';
 import { API_FINDER_SEEDANCE26_FLASH_RATIOS } from '../src/api-finder-seedance26-flash';
 
 // Evaluate only pure menu functions, never import the running bot or connect to its DB.
@@ -44,7 +44,7 @@ const context = vm.createContext({
   HAPPYWAN_ALRIZ,
   MAGE_HAPPYWAN_45: NEWTAKE_MODELS.happywan,
   ONEOVER_SEEDANCE25_MAX_IMAGES,
-  API_FINDER_KLING45_RATIOS,
+  FLORA_KLING45_RATIOS,
   API_FINDER_SEEDANCE26_FLASH_RATIOS,
   NEWTAKE_LABEL, NEWTAKE_PRICE, newtakeModel, octopusxMenuModel,
   Markup, CHINA_VIDEO_MODELS, buildVideoMenuScreen, isRetiredVideoCallback, BUDGET_VIDEO_MODELS, isBudgetVideoModel, GENJUTSU_PRICES,
@@ -60,7 +60,7 @@ const context = vm.createContext({
     picsart_seedance_25_flash: 6000,
     picsart_pixverse_v7_fusion: 3500,
       seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 3500, mage_happywan_45s: 12000, mage_pixverse7: 12000, posbot_seedance25: 20000,
-    kling45_api_finder: 16000,
+    kling45_flora: 16000,
     seedance26_flash: 15000,
   },
   KLING_V3_PRO: { label: 'Kling v3 Pro' },
@@ -195,6 +195,8 @@ assert.equal(vm.runInContext("generationDraftKindForContinuation('kling45_ratio_
 assert.equal(vm.runInContext("generationDraftKindForContinuation('kling45_refs_done')", context), 'kling45');
 assert.match(vm.runInContext("kling45IntroText('21:9')", context), /^🎬 \*Kling 4\.5\*/);
 assert.doesNotMatch(vm.runInContext("kling45IntroText('21:9')", context), /Seedance/);
+assert.match(vm.runInContext("kling45IntroText('21:9')", context), /45 detik.*480p/);
+assert.match(vm.runInContext("kling45IntroText('21:9')", context), /hasil mengikuti rasio gambar/);
 const kling45Keyboard = JSON.parse(JSON.stringify(vm.runInContext("kling45InputKeyboard('21:9')", context)));
 assert(kling45Keyboard.reply_markup.inline_keyboard.flat().some((button: any) =>
   button.callback_data === 'kling45_ratio_219' && button.text.startsWith('✓ Rasio 21:9')));

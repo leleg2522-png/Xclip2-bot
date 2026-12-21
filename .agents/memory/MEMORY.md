@@ -75,3 +75,4 @@
 - [Seedance Edanbot package](seedance-edanbot-480p.md) — 480p source → mandatory Renderful 1080p at Rp10,000; 1–10 images remain requested despite a failed two-image live job.
 - [OneOver Seedance reference moderation](oneover-seedance25-reference-moderation.md) — photorealistic AI portraits may be flagged as real people; use non-human reference images for predictable smoke tests.
 - [Alriz HappyWAN](alriz-happywan.md) — main model is 43s/480p with one I2V image; keep it distinct from the shorter multi-reference variant and Newtake P2.
+- [Flora Kling 4.5 45s](flora-kling45.md) — resolve account-specific 45s/480p T2V, I2V, or first/last-frame models live; frame modes follow image ratio.

@@ -88,8 +88,8 @@ async function main() {
     'API_FINDER_INSUFFICIENT_BALANCE');
   assert.equal((await apiFinderSubmitError(new Response('{"code":"invalid_api_key"}', { status: 403 }))).message,
     'API_FINDER_KEY_INVALID');
-  assert.equal((await apiFinderSubmitError(new Response('{}', { status: 400 }), 'API_FINDER_KLING45_')).message,
-    'API_FINDER_KLING45_SUBMIT_HTTP_400');
+  assert.equal((await apiFinderSubmitError(new Response('{}', { status: 400 }))).message,
+    'API_FINDER_SUBMIT_HTTP_400');
   console.log('API Finder pool passed: encrypted keys, pre-submit rotation, no post-accept replay, admin import, and safe error classification.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
