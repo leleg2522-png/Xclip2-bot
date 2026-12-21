@@ -2154,3 +2154,17 @@ mtime_ms = 1797787944101
 storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/5d0026dd-a08a-4f1a-b501-3034cb653b5c/5dd88bbd-f5d9-47dd-8b79-ac4a77a3c745"
 storage_version_token = "1797787967647938"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "aO0QxO82BYcvj3Ty2OBgN"
+uri = "file://generated-artifacts/kling45-flora-pool-test.mp4"
+type = "video"
+title = "Kling 4.5 Flora test video"
+description = "One 45-second Kling 4.5 generation through the Flora key pool, measured at 480×848."
+logical_id = "5f8b6070-5239-41e6-b356-a7705b3fbbb0"
+content_hash = "sha256:47ce2690d6d98bda890073e84ae8ef01b5c90ec02791e176d83a6e40a30fd618"
+size = 26904295
+mtime_ms = 1797879076616
+storage_uri = "gcs://replit-rams-assets-kira/rams/assets/repl:00e060bc-d3e4-4612-8bb7-69f61d46ef2e/5f8b6070-5239-41e6-b356-a7705b3fbbb0/eb5727dc-ec72-4215-80b5-f9b9e04d1d8c"
+storage_version_token = "1797879086212810"
+content_type = "video/mp4"
