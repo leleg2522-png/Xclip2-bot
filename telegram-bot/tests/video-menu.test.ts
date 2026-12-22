@@ -57,6 +57,7 @@ const context = vm.createContext({
     seedance25_12: SEEDANCE12.price,
     seedance25_p4: SML_P4.price,
     seedance25_p2: 20000, seedance25_flash_p2_15: 5000, seedance25_flash_p2_30: 9000,
+    oneover_seedance25_primary: 10000,
     picsart_seedance_25_flash: 6000,
     picsart_pixverse_v7_fusion: 3500,
       seedance25_p3_i2v: 20000, seedance25_edan_480: 10000, happywan_45s: 3500, mage_happywan_45s: 12000,

@@ -461,7 +461,8 @@ const MODEL_PRICES = {
   picsart_seedance_2: 4000, // Seedance 2.0 Mini/Fast/Standard, native 480p
   picsart_wan_v3: 4500, // Wan 3.0 Newtake T2V 480P → mandatory Renderful 1080p; preserve the existing price
   alriz_seedance_25: 5000, // Historical Alriz tariff; not used for new orders
-  picsart_seedance_25: VENICE_SEEDANCE25_PRICE, // Primary Seedance 2.5: Venice 480p → mandatory Renderful 1080p.
+  oneover_seedance25_primary: 10000, // Public OneOver Seedance 2.5 primary, 30 seconds.
+  picsart_seedance_25: VENICE_SEEDANCE25_PRICE, // Venice Seedance 2.5 route, separate from the OneOver price.
   picsart_seedance_25_flash: 6000, // Seedance 2.5 Flash: native 480p → mandatory Renderful 1080p
   oneover_seedance_25: 6000, // Seedance 2.5 I2V (OneOver) — promo
   kling_21_pro: 2300,  // Kling 2.1 Pro Picsart, 10s image-to-video.
@@ -3865,7 +3866,7 @@ function hargaText(
     line('video_seedance2_mini', `Seedance 2.0 Mini 1080p — ${formatRupiah(promoPrice('seedance_2_mini', getPicsartI2vPrice('seedance_2_mini')))}`),
     line('video_seedance2_fast', `Seedance 2.0 Fast 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2_fast'))}`),
     line('video_seedance2', `Seedance 2.0 1080p — ${formatRupiah(getPicsartI2vPrice('seedance_2'))}`),
-    line('video_seedance25_oneover', `Seedance 2.5 Teks / hingga ${ONEOVER_SEEDANCE25_MAX_IMAGES} foto (30s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25)}`),
+    line('video_seedance25_oneover', `Seedance 2.5 Teks / hingga ${ONEOVER_SEEDANCE25_MAX_IMAGES} foto (30s, 1080p) — ${formatRupiah(MODEL_PRICES.oneover_seedance25_primary)}`),
     line('video_seedance25_12', `${SEEDANCE12.label} (480p, 1–10 gambar) — ${formatRupiah(MODEL_PRICES.seedance25_12)}`),
     line('video_seedance25_flash', `Seedance 2.5 Flash Teks / Referensi (maks 15s, 1080p) — ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`),
     line('video_seedance26_flash', `Seedance 2.6 (30 detik, 720p, hingga 10 gambar/5 video/5 audio referensi) — ${formatRupiah(MODEL_PRICES.seedance26_flash)}`),
@@ -6859,8 +6860,8 @@ bot.on('callback_query', async (ctx) => {
     return ctx.editMessageText(
       `🌊 *Seedance 2.5 · Teks / hingga ${ONEOVER_SEEDANCE25_MAX_IMAGES} Foto Referensi*\n\n` +
       `Durasi tetap: *30 detik* • Hasil *1080p setelah proses 480p* • Audio bisa dipilih\n` +
-      `Harga: *${formatRupiah(MODEL_PRICES.picsart_seedance_25)}* per video\n\n` +
-      `Harga tetap Rp20.000 untuk 30 detik. Pilih text-to-video atau unggah 1–${ONEOVER_SEEDANCE25_MAX_IMAGES} foto karakter/gaya (maksimal 19MB per foto). Video/audio referensi tidak didukung. Prompt maksimal 15.000 karakter:`,
+      `Harga: *${formatRupiah(MODEL_PRICES.oneover_seedance25_primary)}* per video.\n\n` +
+      `Pilih text-to-video atau unggah 1–${ONEOVER_SEEDANCE25_MAX_IMAGES} foto karakter/gaya (maksimal 19MB per foto). Video/audio referensi tidak didukung. Prompt maksimal 15.000 karakter:`,
       { parse_mode: 'Markdown', ...Markup.inlineKeyboard([
         [Markup.button.callback('Teks → Video', 'seedance25_mode_t2v')],
         [Markup.button.callback(`Foto Referensi (maks. ${ONEOVER_SEEDANCE25_MAX_IMAGES})`, 'seedance25_mode_reference')],
@@ -13805,7 +13806,7 @@ async function runPrimarySeedance25ViaOneOver(
   chatId: number, userId: number, dbUserId: number, statusMsgId: number,
   prompt: string, imageUrls: string[], settings: Seedance25Settings,
   videoRefs: Seedance25ResolvedMedia[], audioRefs: Seedance25ResolvedMedia[],
-  price: number = MODEL_PRICES.picsart_seedance_25,
+  price: number = MODEL_PRICES.oneover_seedance25_primary,
 ) {
   let stage = 'charge';
   const orderId = crypto.randomUUID();
@@ -13964,7 +13965,9 @@ async function runPicsartSeedance25(
   settings: Seedance25Settings,
   videoRefs: Seedance25ResolvedMedia[] = [],
   audioRefs: Seedance25ResolvedMedia[] = [],
-  priceOverride: number = MODEL_PRICES.picsart_seedance_25,
+  priceOverride: number = settings.provider === 'oneover'
+    ? MODEL_PRICES.oneover_seedance25_primary
+    : MODEL_PRICES.picsart_seedance_25,
   displayLabel: string = 'Seedance 2.5',
   duration: 15 | 30 = 30,
 ) {

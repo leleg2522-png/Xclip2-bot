@@ -43,6 +43,7 @@ assert.equal(resolveOneOverAccountId({ apiKey: 'test', authorization: 'opaque-to
 assert.match(bot, /oneover_seedance_25: 6000/);
 assert.match(bot, /alriz_seedance_25: 5000/);
 assert.match(bot, /picsart_seedance_25: VENICE_SEEDANCE25_PRICE/);
+assert.match(bot, /oneover_seedance25_primary: 10000/);
 assert.doesNotMatch(bot, /picsart_seedance_25_720/);
 assert.match(bot, /picsart_wan_v3: 4500/);
 assert.match(bot, /Seedance 2\.5 • Teks \/ hingga \$\{ONEOVER_SEEDANCE25_MAX_IMAGES\} Foto Referensi/);
@@ -64,7 +65,8 @@ assert.doesNotMatch(publicSeedance25Block, /seedance25_mode_start_end/);
 assert.match(bot, /seedance25_audio_off/);
 assert.match(bot, /resolution: 1080/);
 assert.match(bot, /mode: textOnly \? 'oneover_wait_prompt' : 'oneover_wait_image'/);
-assert.match(publicSeedance25Block, /MODEL_PRICES\.picsart_seedance_25/);
+assert.match(publicSeedance25Block, /MODEL_PRICES\.oneover_seedance25_primary/);
+assert.match(bot, /priceOverride: number = settings\.provider === 'oneover'[\s\S]*?MODEL_PRICES\.oneover_seedance25_primary[\s\S]*?MODEL_PRICES\.picsart_seedance_25/);
 assert.doesNotMatch(publicSeedance25Block, /queueFreebeatBridgeSeedance25/);
 assert.match(bot, /runPicsartSeedance25/);
 assert.doesNotMatch(bot, /generateAlrizSeedance25/);

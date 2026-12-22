@@ -32,6 +32,7 @@ async function main() {
   for (const key of ['picsart_seedance_25', 'seedance25_p2', 'seedance25_p3_i2v', 'posbot_seedance25']) {
     assert.equal(price(key), 20000, `${key}: every P1/P2/P3 30-second package costs Rp20.000`);
   }
+  assert.equal(price('oneover_seedance25_primary'), 10000, 'the public OneOver primary package costs Rp10.000');
   assert.equal(price('picsart_seedance_25_flash'), 6000);
   assert.equal(price('seedance25_flash_p2_15'), 5000);
   assert.equal(price('seedance25_flash_p2_30'), 9000);
@@ -42,6 +43,6 @@ async function main() {
   } as any, 1, new Date('2026-12-01T00:00:00+07:00'));
   assert.deepEqual(expiredPromo, { active: false, eligible: false });
   assert.equal(seedance25P2WeekendPromoPrice('seedance25_p2', price('seedance25_p2'), expiredPromo), 20000);
-  console.log('Actual Seedance tariffs passed: P1/P2/P3 I2V and R2V Rp20.000/30s; P3 I2V has no 15s tier; Flash and MAGI unchanged.');
+  console.log('Actual Seedance tariffs passed: OneOver primary Rp10.000/30s; Venice/P2/P3 I2V and R2V remain Rp20.000; Flash and MAGI unchanged.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
