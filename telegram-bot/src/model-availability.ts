@@ -53,6 +53,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_mage_happywan_45s', label: 'HappyWAN 45s P2 · Newtake', group: 'Video', callbacks: ['mode_mage_happywan_45s'] },
   { key: 'video_flora_happywan45', label: 'HappyWAN 45 detik · 480p', group: 'Video', callbacks: ['mode_flora_happywan45'] },
   { key: 'video_mage_pixverse7', label: 'PixVerse 7 · Mage', group: 'Video', callbacks: ['mode_mage_pixverse7'] },
+  { key: 'video_mage_seedance26_flash', label: 'Seedance 2.6 Flash', group: 'Video', callbacks: ['mode_mage_seedance26_flash'] },
   { key: 'video_minimax_uncensored', label: 'MiniMax H3 Uncensored', group: 'Video', callbacks: ['mode_flora_minimax_h3_480'] },
   { key: 'video_wan_uncensored', label: 'Wan 3.0 Uncensored', group: 'Video', callbacks: ['mode_flora_wan_v3_480'] },
   { key: 'video_seedance2_uncensored', label: 'Seedance 2 Uncensored', group: 'Video', callbacks: ['mode_flora_seedance_2_480'] },

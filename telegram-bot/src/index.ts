@@ -179,6 +179,14 @@ import { MagePixverse7Client, MAGE_PIXVERSE7_PRICE } from './mage-pixverse7';
 import { MagePixverse7Orders } from './mage-pixverse7-orders';
 import { MagePixverse7Runner } from './mage-pixverse7-runner';
 import {
+  createMageSeedance26FlashBot,
+  type MageSeedance26FlashMode,
+  type MageSeedance26FlashDraft,
+} from './mage-seedance26-flash-bot';
+import { MageSeedance26FlashClient, MAGE_SEEDANCE26_FLASH_PRICE } from './mage-seedance26-flash';
+import { MageSeedance26FlashOrders } from './mage-seedance26-flash-orders';
+import { MageSeedance26FlashRunner } from './mage-seedance26-flash-runner';
+import {
   generatePosbotSeedance25,
   POSBOT_SEEDANCE25_PRICE,
   POSBOT_SEEDANCE25_MAX_MEDIA_BYTES,
@@ -446,6 +454,7 @@ const MODEL_PRICES = {
   mage_happywan_45s: 12000, // HappyWAN 45s P2 (Newtake), native 480p; supports T2V or up to 10 image references.
   flora_happywan45: 15000, // Flora HappyWan, 45s/480p; supports T2V or up to 10 I2V images.
   mage_pixverse7: MAGE_PIXVERSE7_PRICE, // Mage PixVerse 7.0, fixed 60s/480p package.
+  mage_seedance26_flash: MAGE_SEEDANCE26_FLASH_PRICE, // Seedance 2.6 Flash, fixed 30s/480p; T2V or up to 10 images.
   picsart_creatify_boreal: 2500, // Creatify Boreal 20s, native 1080p
   picsart_ltx_pro: 2500, // LTX 2.5 Pro 10s, native 1080p
   picsart_ltx_fast: 3000, // LTX 2.5 Fast 20s, native 1080p
@@ -2012,6 +2021,7 @@ type Mode =
   | MageHappyWanMode
   | FloraHappyWan45BotMode
   | MagePixverse7Mode
+  | MageSeedance26FlashMode
   | 'idle'
   | 'kling_wait_image'
   | 'kling_wait_video'
@@ -2131,6 +2141,7 @@ type GenerationDraftKind =
   | 'mage_happywan_45s'
   | 'flora_happywan45'
   | 'mage_pixverse7'
+  | 'mage_seedance26_flash'
   | 'runway'
   | 'sora'
   | 'veofast'
@@ -2174,6 +2185,7 @@ interface Session {
   mageHappyWanDraft?: MageHappyWanDraft;
   floraHappyWan45Draft?: FloraHappyWan45Draft;
   magePixverse7Draft?: MagePixverse7Draft;
+  mageSeedance26FlashDraft?: MageSeedance26FlashDraft;
   chinaVideoModel?: ChinaVideoModelKey;
   chinaVideoRatio?: ChinaVideoRatio;
   chinaVideoImageUrl?: string;
@@ -2434,6 +2446,7 @@ function setSession(userId: number, data: Partial<Session>) {
     ...(data.mode && !data.mode.startsWith('mage_hw45_') ? { mageHappyWanDraft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('flora_happywan45_') ? { floraHappyWan45Draft: undefined } : {}),
     ...(data.mode && !data.mode.startsWith('mage_pixverse7_') ? { magePixverse7Draft: undefined } : {}),
+    ...(data.mode && !data.mode.startsWith('mage_s26f_') ? { mageSeedance26FlashDraft: undefined } : {}),
   });
 }
 
@@ -2450,6 +2463,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
   'mage_hw45_wait_ratio', 'mage_hw45_wait_image',
   'flora_happywan45_wait_ratio', 'flora_happywan45_wait_prompt',
   'mage_pixverse7_wait_ratio', 'mage_pixverse7_wait_media',
+  'mage_s26f_wait_ratio', 'mage_s26f_wait_input',
   'posbot_s25_wait_ratio', 'posbot_s25_wait_media', 'posbot_s25_wait_prompt',
   'china_video_wait_ratio', 'china_video_wait_image', 'china_video_wait_prompt',
   'kling_wait_image', 'kling_wait_video', 'kling_wait_prompt',
@@ -2527,6 +2541,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_mage_happywan_45s: 'mage_happywan_45s',
     mode_flora_happywan45: 'flora_happywan45',
     mode_mage_pixverse7: 'mage_pixverse7',
+    mode_mage_seedance26_flash: 'mage_seedance26_flash',
     mode_posbot_s25_i2v: 'seedance25_flash',
     mode_posbot_s25_r2v: 'posbot_seedance25',
     mode_seedance_mini_edit: 'picsart_i2v',
@@ -2566,6 +2581,7 @@ function generationDraftKindForContinuation(data: string): GenerationDraftKind |
   if (data.startsWith('mage_hw45_ratio_')) return 'mage_happywan_45s';
   if (data.startsWith('flora_happywan45_ratio_')) return 'flora_happywan45';
   if (data.startsWith('mage_pixverse7_ratio_')) return 'mage_pixverse7';
+  if (data.startsWith('mage_s26f_ratio_')) return 'mage_seedance26_flash';
   if (data.startsWith('pb25_')) return 'posbot_seedance25';
   if (data.startsWith('china_ratio_')) return 'china_video';
   if (data.startsWith('har_ratio_')) return 'har_models';
@@ -3190,6 +3206,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback(`${SEEDANCE12.label} · 480p · 1–10 gambar · ${formatRupiah(MODEL_PRICES.seedance25_12)}`, 'mode_seedance12')],
     [Markup.button.callback(`⚡ Seedance 2.5 Flash · Teks + referensi · maks 15 detik · 1080p · ${formatRupiah(MODEL_PRICES.picsart_seedance_25_flash)}`, 'mode_seedance25_flash')],
     [Markup.button.callback(`⚡ Seedance 2.6 · Teks/gambar/video/audio · 30 detik · 720p · ${formatRupiah(MODEL_PRICES.seedance26_flash)}`, 'mode_seedance26_flash')],
+    [Markup.button.callback(`⚡ Seedance 2.6 Flash · Teks/gambar · 30 detik · 480p · rasio opsional · ${formatRupiah(MODEL_PRICES.mage_seedance26_flash)}`, 'mode_mage_seedance26_flash')],
     [Markup.button.callback(`🎬 Kling 4.5 · 45 detik · 480p · ${formatRupiah(MODEL_PRICES.kling45_flora)}`, 'mode_api_finder_kling45')],
     [Markup.button.callback(`${NEWTAKE_LABEL} · 30 detik · 480p · ${formatRupiah(NEWTAKE_PRICE)}`, 'mode_ntvideo')],
     [Markup.button.callback(`${octopusxMenuModel().label} · 30 detik · 480p · ${formatRupiah(octopusxMenuModel().price)} · 1–10 gambar · Prompt/TXT`, 'mode_ntvideo_standard')],
@@ -3902,6 +3919,7 @@ function hargaText(
     line('video_mage_happywan_45s', `${newtakeModel('happywan').label} (teks / maks. 10 gambar, 45 detik, 480p asli) — ${formatRupiah(MODEL_PRICES.mage_happywan_45s)}`),
     line('video_flora_happywan45', `HappyWAN (teks / maks. 10 gambar, 45 detik, 480p, audio) — ${formatRupiah(MODEL_PRICES.flora_happywan45)}`),
     line('video_mage_pixverse7', `PixVerse 7 (60 detik · 480p) — ${formatRupiah(MODEL_PRICES.mage_pixverse7)}`),
+    line('video_mage_seedance26_flash', `Seedance 2.6 Flash (teks / maks. 10 gambar, 30 detik, 480p, rasio opsional) — ${formatRupiah(MODEL_PRICES.mage_seedance26_flash)}`),
     line('video_pixverse', `PixVerse v6 (15 detik · 720p) — ${formatRupiah(promoPrice('pixverse_v6', MODEL_PRICES.picsart_i2v))}`),
     picsart.isPixverseV7FusionReady()
       ? line('video_pixverse_v7_fusion', `PixVerse V7 Fusion (25 detik · 480p) — ${formatRupiah(MODEL_PRICES.picsart_pixverse_v7_fusion)}`)
@@ -4774,6 +4792,7 @@ registerMageAdmin(bot, mageKeyPool, requireAdmin);
 let mageP2Ready = false;
 let mageImageReady = false;
 let magePixverse7Ready = false;
+let mageSeedance26FlashReady = false;
 async function downloadMageP2Image(fileId: string, maxBytes = SEEDANCE25_P2.maxBytes): Promise<Buffer> {
   const url = await retryTelegramFileRead(() => bot.telegram.getFileLink(fileId));
   const response = await telegramHttp.get(url.href, {
@@ -4884,6 +4903,61 @@ bot.use(async (ctx, next) => {
     || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
   if (!await requireLogin(ctx)) return;
   return magePixverse7Bot.message(ctx);
+});
+
+const mageSeedance26FlashOrders = new MageSeedance26FlashOrders(db);
+const mageSeedance26FlashRunner = new MageSeedance26FlashRunner({
+  orders: mageSeedance26FlashOrders,
+  pool: mageKeyPool,
+  clientFor: key => new MageSeedance26FlashClient(key),
+  charge: (job, price, debit) => beginCharge(job.dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER, debit),
+  release: releaseGenerating,
+  downloadInput: fileId => downloadMageP2Image(fileId, 19 * 1024 * 1024),
+  inspectInput: async bytes => {
+    const metadata = await sharp(bytes, { limitInputPixels: 40_000_000 }).metadata();
+    if (!['jpeg', 'png'].includes(metadata.format ?? '')) throw Error('INVALID_IMAGE');
+    return metadata.format === 'png' ? 'image/png' : 'image/jpeg';
+  },
+  deliver: async (job, bytes, price) => sendResult(
+    job.chatId, '',
+    `Seedance 2.6 Flash · ${job.ratio ?? '16:9'} · 30 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
+    true, false, bytes, error => console.error(`[mage-seedance26-flash] delivery failed ${JSON.stringify(mageP2Diagnostic(error))}`),
+  ),
+  status: async (job, text) => {
+    await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined, text).catch(() => {});
+  },
+  refunded: async (chatId, price) => {
+    await bot.telegram.sendMessage(chatId,
+      `Saldo ${formatRupiah(price)} dikembalikan karena Seedance 2.6 Flash tidak berhasil dikirim.`).catch(() => {});
+  },
+  success: async job => {
+    markGenSuccess(job.userId);
+    await bot.telegram.deleteMessage(job.chatId, job.statusMsgId).catch(() => {});
+    await incrementKlingUsage(job.dbUserId);
+  },
+  log: message => console.error(`[mage-seedance26-flash] ${message}`),
+});
+const mageSeedance26FlashBot = createMageSeedance26FlashBot({
+  getSession, setSession,
+  available: async () => {
+    try { return mageSeedance26FlashReady && await mageKeyPool.availableFlashCount() > 0; }
+    catch { return false; }
+  },
+  cooldownMs: getCooldownRemainingMs,
+  formatCooldown,
+  download: fileId => downloadMageP2Image(fileId, 19 * 1024 * 1024),
+  inspect: async bytes => {
+    const metadata = await sharp(bytes, { limitInputPixels: 40_000_000 }).metadata();
+    if (!['jpeg', 'png'].includes(metadata.format ?? '')) throw Error('INVALID_IMAGE');
+  },
+  run: job => mageSeedance26FlashRunner.run(job, MODEL_PRICES.mage_seedance26_flash),
+  failed: () => console.error('[mage-seedance26-flash] operation interrupted'),
+});
+bot.use(async (ctx, next) => {
+  if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('mage_s26f_')
+    || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
+  if (!await requireLogin(ctx)) return;
+  return mageSeedance26FlashBot.message(ctx);
 });
 
 const mageImageOrders = new MageImageOrders(db);
@@ -6153,6 +6227,9 @@ bot.on('callback_query', async (ctx) => {
   }
   if (data === 'mode_mage_pixverse7' || data.startsWith('mage_pixverse7_ratio_')) {
     return magePixverse7Bot.callback(ctx, data);
+  }
+  if (data === 'mode_mage_seedance26_flash' || data.startsWith('mage_s26f_ratio_')) {
+    return mageSeedance26FlashBot.callback(ctx, data);
   }
 
   if ((data.startsWith('mode_posbot_s25_') && data !== 'mode_posbot_s25_i2v') || data.startsWith('pb25_')) {
@@ -17633,6 +17710,24 @@ app.listen(PORT, () => {
     console.log('Mage PixVerse 7 order journal ready');
   } catch {
     console.error('Mage PixVerse 7 unavailable; new orders disabled, details withheld');
+  }
+  try {
+    await mageKeyPool.ensureSchema();
+    await mageKeyPool.verifyEncryption();
+    await mageSeedance26FlashOrders.ensureSchema();
+    const recoverMageSeedance26Flash = () => mageSeedance26FlashOrders.recover(async order => {
+      await bot.telegram.sendMessage(Number(order.chat_id),
+        `Saldo ${formatRupiah(order.price)} untuk Seedance 2.6 Flash dikembalikan karena proses terputus. ` +
+        'Permintaan tidak dijalankan ulang. /menu untuk mulai lagi.').catch(() => {});
+    });
+    await recoverMageSeedance26Flash();
+    setInterval(() => {
+      void recoverMageSeedance26Flash().catch(() => console.error('[mage-seedance26-flash] refund recovery pending'));
+    }, 30000);
+    mageSeedance26FlashReady = true;
+    console.log('Seedance 2.6 Flash order journal ready');
+  } catch {
+    console.error('Seedance 2.6 Flash unavailable; new orders disabled, details withheld');
   }
   try {
     await newtakeMcpStore.ensureSchema();

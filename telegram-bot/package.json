@@ -13,6 +13,7 @@
     "test:octopusx-import": "tsx tests/octopusx-import-pg.test.ts",
     "test:mage-p2": "tsx tests/mage-p2.test.ts",
     "test:mage-pixverse7": "tsx tests/mage-pixverse7.test.ts && tsx tests/mage-pixverse7-bot.test.ts && tsx tests/mage-pixverse7-runner.test.ts",
+    "test:mage-seedance26-flash": "tsx tests/mage-seedance26-flash.test.ts && tsx tests/mage-seedance26-flash-bot.test.ts && tsx tests/mage-seedance26-flash-runner.test.ts",
     "test:mage-p2-diagnostic": "tsx tests/mage-p2-diagnostic.test.ts",
     "test:mage-p2-pg": "tsx tests/mage-p2-pg.test.ts",
     "test:mage-image": "tsx tests/mage-image.test.ts",

@@ -42,7 +42,8 @@ export function videoFamilyForCallback(data: string): VideoFamilyId | undefined 
     || ['mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance26_flash', 'mode_seedance25_p2',
       'mode_seedance25_flash_p2_15', 'mode_seedance25_flash_p2_30', 'mode_seedance25_p4', 'mode_china_seedance2',
       'mode_flora_seedance_2_480', 'mode_flora_seedance_2_5_480',
-      'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_seedance25_edan_480'].includes(data)) return 'seedance';
+      'mode_posbot_s25_i2v', 'mode_posbot_s25_r2v', 'mode_seedance25_edan_480',
+      'mode_mage_seedance26_flash'].includes(data)) return 'seedance';
   if (['mode_veofast', 'mode_veolite', 'mode_veo31'].includes(data)) return 'veo';
   if (data.startsWith('mode_pi2v_wan_')
     || ['mode_china_wan3', 'mode_flora_wan_v3_480'].includes(data)) return 'wan';

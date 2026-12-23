@@ -22,6 +22,8 @@ async function main() {
   assert.equal(modelControlKeyForCallback('mode_mage_seedream55'), 'image_mage_seedream55_4k');
   assert.equal(modelControlKeyForCallback('mode_pi2v_pixverse_v7_fusion'), 'video_pixverse_v7_fusion');
   assert.equal(modelControlKeyForCallback('mode_mage_pixverse7'), 'video_mage_pixverse7');
+  assert.equal(modelControlKeyForCallback('mode_mage_seedance26_flash'), 'video_mage_seedance26_flash');
+  assert.equal(MODEL_CONTROL_ITEMS.find(item => item.key === 'video_mage_seedance26_flash')?.label, 'Seedance 2.6 Flash');
   assert.equal(modelControlKeyForCallback('mode_flora_happywan45'), 'video_flora_happywan45');
   assert.equal(MODEL_CONTROL_ITEMS.find(item => item.key === 'video_flora_happywan45')?.label, 'HappyWAN 45 detik · 480p');
   assert.equal(MODEL_CONTROL_ITEMS.find(item => item.key === 'video_seedance26_flash')?.label, 'Seedance 2.6');
