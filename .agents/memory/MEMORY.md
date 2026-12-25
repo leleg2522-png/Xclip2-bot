@@ -17,9 +17,9 @@
 - [Flora AI API](flora-ai-api.md) — generate pakai params.image_url/video_url (bukan inputs[]); upload form_fields snake_case; "1 key 1 task" salah (paralel jalan); tak ada endpoint saldo credits
 - [XclipAI referral scheme](xclip-referral-scheme.md) — 5% dari SETIAP top-up undangan masuk saldo utama pengundang; bonus cair hanya saat order PAID, idempotent via UNIQUE(order_id)
 - [Picsart account pools](picsart-account-pools.md) — reserve actual balances still exactly 500 for Seedance 2.5; leftovers remain usable by other models regardless of p500 tag.
-- [Seedance 2.5 routes](seedance-api.md) — P2 uses Mage; P3 I2V uses Edanbot at Rp20k/30s; P3 R2V remains Posbot; preserve Flash/MAGI.
+- [Seedance 2.5 routes](seedance-api.md) — P2 and P3 I2V use Mage; P3 I2V is Rp8.5k/30s with mandatory 1080p finishing; P3 R2V remains Posbot.
 - [Seedance 2.6 package](api-finder-seedance26-flash.md) — customer label omits “Flash”; Rp15k, native 720p/30s, references, with extra upstream billing for video references.
-- [Seedance P3 I2V Edanbot route](seedance-p3-edanbot.md) — Edanbot pool, 30s/Rp20k, one 16:9 image, no audio/video refs, required 1080p; R2V stays Posbot.
+- [Seedance P3 I2V Mage route](seedance-p3-mage.md) — Mage 2.6 Flash backend, Rp8.5k/30s, one 16:9 image, mandatory 1080p finishing; R2V stays Posbot.
 - [Seedance 12s Picsart package](picsart-seedance12-product.md) — separate Rp4,499/12s/max-10-image product; native 480p is intentional, not mandatory 1080p finishing.
 - [Kling Motion package routing](edanbot-kling-motion.md) — P2 uses SeaVi `mc26pro_server25`, P3 Edanbot, and P4/P5 Alriz; verify SeaVi token cost with account metadata.
 - [Kling 2.1 P2 Newtake backend](kling21-p2-newtake.md) — keep the 10s single-image product and Rp3,000 tariff; only reuse per-job-safe canvas metadata.

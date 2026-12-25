@@ -19,12 +19,14 @@ function harness(accountReady = true) {
     SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS: 5_000,
     MAX_PARALLEL_GENERATIONS_PER_USER: 3,
     generating: new Map(),
-    MODEL_PRICES: { seedance25_p3_i2v: 20_000 },
+    MODEL_PRICES: { seedance25_p3_i2v: 8_500 },
     SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
-    getAvailableEdanbotCookies: async () => accountReady ? [{ id: 3 }] : [],
-    runSeedance25Edan480: async (...args: any[]) => { routedJobs.push(args); },
+    mageSeedance26FlashReady: accountReady,
+    mageKeyPool: { availableFlashCount: async () => accountReady ? 1 : 0 },
+    mageSeedance26FlashRunner: { run: async (...args: any[]) => { routedJobs.push(args); } },
     validateSeedance25Prompt,
     validateSeedanceImageMentions: () => {},
+    chargeFailMsg: () => 'busy',
     bot: { telegram: {
       editMessageText: async (_chat: number, _id: number, _inline: unknown, text: string) => { progress.push(text); },
     } },
@@ -48,11 +50,10 @@ async function main() {
   assert.equal(success.routedJobs.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(success.routedJobs[0][0])), {
     userId: 2, dbUserId: 3, chatId: 1, statusMsgId: 4,
-    prompt: 'Animate the subject in @1.', imageFileIds: ['photo-1'],
+    prompt: 'Animate the subject in @1.', ratio: '16:9', imageFileIds: ['photo-1'],
+    product: 'seedance25_p3_i2v',
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(success.routedJobs[0][1])), {
-    label: 'Seedance 2.5 P3 I2V', price: 20_000, maxImages: 1,
-  });
+  assert.equal(success.routedJobs[0][1], 8_500, 'P3 uses its own Rp8.500 price');
 
   const invalid = harness();
   await invalid.context.runSeedance25P3I2v(
@@ -65,7 +66,7 @@ async function main() {
   await unavailable.context.runSeedance25P3I2v(
     1, 2, 3, 4, 'Animate @1.', ['photo-1'], '16:9',
   );
-  assert.equal(unavailable.routedJobs.length, 0, 'empty Edanbot pool is rejected before debit');
+  assert.equal(unavailable.routedJobs.length, 0, 'empty Mage Flash pool is rejected before debit');
   assert.match(unavailable.progress.at(-1)!, /Saldo belum dipotong/);
 
   const unsupportedRatio = harness();
@@ -77,18 +78,19 @@ async function main() {
 
   const routeText = declaration!.getText(ast);
   assert.equal(declaration!.parameters.length, 7, 'P3 accepts image references only and has fixed duration');
-  assert.match(routeText, /getAvailableEdanbotCookies/);
-  assert.match(routeText, /runSeedance25Edan480/);
+  assert.match(routeText, /mageSeedance26FlashReady/);
+  assert.match(routeText, /mageSeedance26FlashRunner\.run/);
+  assert.doesNotMatch(routeText, /getAvailableEdanbotCookies|runSeedance25Edan480/);
   assert.doesNotMatch(routeText, /newtakeVideoStore|newtakeAccountPool|API_FINDER|generateApiFinder|audioFiles|publishMedia/);
   assert.match(source, /P3 I2V hanya menerima foto; referensi audio tidak didukung/);
   assert.match(source, /P3 I2V tidak menerima video referensi/);
   assert.match(source, /P3 I2V sementara tidak tersedia/);
-  assert.match(source, /label: SEEDANCE25_P3_I2V_LABEL,[\s\S]*price,[\s\S]*maxImages: SEEDANCE25_P3_I2V_MAX_IMAGES/);
   assert.match(source, /SEEDANCE25_P3_I2V_RATIOS = \['16:9'\]/);
   assert.match(source, /async function runSeedance25Edan480[\s\S]*upscaleGeneratedVideo/);
-  assert.match(source, /seedance25_p3_i2v: 20000/);
+  assert.match(source, /seedance25_p3_i2v: 8500/);
   assert.match(source, /mode_posbot_s25_r2v\s*:\s*'posbot_seedance25'/);
-  console.log('Seedance P3 I2V routes through the Edanbot pool, enforces 1 image/16:9, preserves Rp20k and 1080p finishing; no paid API calls.');
+  assert.match(source, /job\.product !== 'seedance25_p3_i2v'[\s\S]*upscaleGeneratedVideo/);
+  console.log('Seedance P3 I2V routes through Mage, charges Rp8.500, enforces 1 image/16:9, and finishes to 1080p; no paid API calls.');
 }
 
 main().catch(error => {

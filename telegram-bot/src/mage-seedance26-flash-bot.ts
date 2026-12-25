@@ -22,6 +22,7 @@ export type MageSeedance26FlashJob = {
   prompt: string;
   ratio?: MageSeedance26FlashRatio;
   imageFileIds: string[];
+  product?: 'seedance26_flash' | 'seedance25_p3_i2v';
 };
 
 const ratioCallbacks = new Map<string, MageSeedance26FlashRatio | undefined>([
@@ -194,6 +195,7 @@ export function createMageSeedance26FlashBot(d: {
       prompt,
       ratio: draft.ratio,
       imageFileIds: [...draft.imageFileIds],
+      product: 'seedance26_flash',
     }).catch(d.failed);
   }
 

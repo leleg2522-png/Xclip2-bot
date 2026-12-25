@@ -20,12 +20,12 @@ provider. Admin-only setup and operational logs may retain internal names.
 
 ## Seedance 2.5 P3 I2V route
 
-The public Seedance 2.5 P3 I2V option uses Edanbot internally at Rp20,000. Show
-customers only the Seedance model name. Keep the existing P3 R2V route and the
-separate Picsart Seedance 2.5 Flash option unchanged.
+The public Seedance 2.5 P3 I2V option uses the Mage Seedance 2.6 Flash backend
+internally at Rp8,500, then finishes to 1080p. Show customers only the P3 model
+name. Keep the existing P3 R2V route and separate Seedance 2.5 Flash options unchanged.
 
-**Why:** The user approved moving P3 I2V from Newtake to Edanbot, retained the
-Rp20,000 price, and previously said customers must not know the provider.
+**Why:** The user explicitly selected the Mage backend for P3 I2V, set Rp8,500,
+asked for at least 720p output, and previously said customers must not know the provider.
 
 **How to apply:** Keep P3 I2V and P3 R2V as distinct products. Do not expose the
 provider in customer-facing copy or redirect the P3 R2V workflow to this route.

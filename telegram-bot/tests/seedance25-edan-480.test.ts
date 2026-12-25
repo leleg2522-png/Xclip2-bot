@@ -286,55 +286,6 @@ async function runnerTests() {
     assert.equal(calls.failureNotices, failure ? 1 : 0);
   }
 
-  const p3 = { charges: [] as number[], captions: [] as string[], failures: [] as string[] };
-  const p3Context = vm.createContext({
-    Buffer,
-    SEEDANCE25_EDAN_480,
-    MODEL_PRICES: { seedance25_edan_480: 10_000 },
-    EDANBOT_JOB_TIMEOUT_MS: 600_000,
-    beginCharge: async (_id: number, price: number) => { p3.charges.push(price); return { ok: true }; },
-    chargeFailMsg: () => 'not enough saldo',
-    bot: { telegram: {
-      editMessageText: async () => {},
-      deleteMessage: async () => {},
-      sendMessage: async () => {},
-    } },
-    downloadMageP2Image: async () => Buffer.from('image'),
-    inspectSmlP4Image: async () => {},
-    detectMime: () => ({ mime: 'image/png', ext: 'png' }),
-    getAvailableEdanbotCookies: async () => [{ id: 1, cookie: 'session=fixture' }],
-    markEdanbotCookieDead: async () => {},
-    uploadToEdanbot: async () => ({ type: 'image', url: 'https://edanbot.digital/uploads/image.png' }),
-    edanbotHttp: { post: async () => ({ data: { ok: true, job_id: 'accepted_job' } }) },
-    pollEdanbotJob: async () => 'https://static.freebeat.ai/source.mp4',
-    generateSeedance25Edan480: async (_prompt: string, images: any[]) => {
-      assert.equal(images.length, 1);
-      return { url: 'https://static.freebeat.ai/source.mp4', jobId: 'accepted_job' };
-    },
-    upscaleGeneratedVideo: async () => ({ url: 'https://example.test/finished.mp4', upscaled: true }),
-    sendResult: async (...args: any[]) => { p3.captions.push(args[2]); return true; },
-    formatRupiah: (value: number) => `Rp${value.toLocaleString('id-ID')}`,
-    markGenSuccess: () => {},
-    incrementKlingUsage: async () => {},
-    addSaldo: async () => {},
-    releaseGenerating: () => {},
-    notifyGenerationFailure: async (_chat: number, _status: number, error: any) => {
-      p3.failures.push(String(error?.message ?? error));
-    },
-    describeError: (error: any) => String(error?.message ?? error),
-    console: { error() {} },
-  });
-  vm.runInContext(ts.transpile(declaration.getText(ast), {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.CommonJS,
-  }), p3Context);
-  await p3Context.runSeedance25Edan480({
-    userId: 10, dbUserId: 77, chatId: 20, statusMsgId: 55,
-    prompt: 'Animate @1.', imageFileIds: ['p3-image'],
-  }, { label: 'Seedance 2.5 P3 I2V', price: 20_000, maxImages: 1 });
-  assert.deepEqual(p3.charges, [20_000], 'P3 I2V keeps its Rp20k customer price');
-  assert.deepEqual(p3.failures, []);
-  assert.match(p3.captions[0], /Seedance 2\.5 P3 I2V · 1 gambar · 16:9 · 30 detik · 1080p · Rp20\.000/);
 }
 
 async function main() {

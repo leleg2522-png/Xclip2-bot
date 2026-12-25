@@ -24,7 +24,7 @@ export class MageSeedance26FlashRunner {
     inspectInput(bytes: Buffer): Promise<'image/jpeg' | 'image/png'>;
     deliver(job: MageSeedance26FlashJob, bytes: Buffer, price: number): Promise<boolean>;
     status(job: MageSeedance26FlashJob, text: string): Promise<void>;
-    refunded(chatId: number, price: number): Promise<void>;
+    refunded(job: MageSeedance26FlashJob, chatId: number, price: number): Promise<void>;
     success(job: MageSeedance26FlashJob): Promise<void>;
     log(message: string): void;
     sleep?(ms: number): Promise<void>;
@@ -33,6 +33,8 @@ export class MageSeedance26FlashRunner {
 
   async run(job: MageSeedance26FlashJob, price: number) {
     const d = this.d, trace = randomUUID(), orderId = `${job.chatId}:${job.statusMsgId}`;
+    const product = job.product ?? 'seedance26_flash';
+    const label = product === 'seedance25_p3_i2v' ? 'Seedance 2.5 P3 I2V' : 'Seedance 2.6 Flash';
     let stage = 'validation', accepted = false, orderCharged = false;
     const logFailure = (error: unknown, charged: boolean, delivered: boolean) => {
       try { d.log(JSON.stringify({ trace, stage, charged, delivered, providerAccepted: accepted, ...mageP2Diagnostic(error) })); }
@@ -42,7 +44,12 @@ export class MageSeedance26FlashRunner {
     try { mageSeedance26FlashConfig(job.prompt, job.ratio); }
     catch (error) {
       logFailure(error, false, false);
-      await d.status(job, 'Permintaan Seedance 2.6 Flash tidak valid. Saldo belum dipotong.');
+      await d.status(job, `Permintaan ${label} tidak valid. Saldo belum dipotong.`);
+      return;
+    }
+    if (product === 'seedance25_p3_i2v'
+      && (job.ratio !== '16:9' || job.imageFileIds.length !== 1)) {
+      await d.status(job, `${label} memerlukan tepat 1 foto dengan rasio 16:9. Saldo belum dipotong.`);
       return;
     }
 
@@ -87,6 +94,7 @@ export class MageSeedance26FlashRunner {
                 status_message_id: job.statusMsgId,
                 price,
                 key_hash: selected.hash,
+                product_code: product,
               });
             } catch {
               const saved = await d.orders.get(orderId);
@@ -150,7 +158,9 @@ export class MageSeedance26FlashRunner {
             }
           }
 
-          await d.status(job, 'Seedance 2.6 Flash sedang membuat video 30 detik · 480p.');
+          await d.status(job, product === 'seedance25_p3_i2v'
+            ? `${label} sedang membuat video 30 detik. Hasil 1080p akan dikirim otomatis.`
+            : `${label} sedang membuat video 30 detik · 480p.`);
           const now = d.now ?? Date.now;
           const sleep = d.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
           const deadline = now() + 30 * 60 * 1000;
@@ -178,14 +188,14 @@ export class MageSeedance26FlashRunner {
           }
           logFailure(error, charged, delivered);
           await d.status(job, charged
-            ? 'Seedance 2.6 Flash gagal dikirim. Pengembalian saldo sedang diproses.'
-            : 'Seedance 2.6 Flash belum tersedia. Saldo belum dipotong.').catch(() => {});
+            ? `${label} gagal dikirim. Pengembalian saldo sedang diproses.`
+            : `${label} belum tersedia. Saldo belum dipotong.`).catch(() => {});
         } finally {
           try {
             if (charged && !delivered) {
               stage = 'refund';
               const refunded = await order.refund();
-              if (refunded) await d.refunded(Number(refunded.chat_id), refunded.price).catch(() => {});
+              if (refunded) await d.refunded(job, Number(refunded.chat_id), refunded.price).catch(() => {});
             }
           } finally {
             if (charged) d.release(job.dbUserId);
@@ -195,8 +205,8 @@ export class MageSeedance26FlashRunner {
     } catch (error) {
       logFailure(error, orderCharged, false);
       await d.status(job, orderCharged
-        ? 'Seedance 2.6 Flash gagal dikirim. Pengembalian saldo sedang diproses.'
-        : 'Seedance 2.6 Flash gagal disiapkan. Saldo belum dipotong.').catch(() => {});
+        ? `${label} gagal dikirim. Pengembalian saldo sedang diproses.`
+        : `${label} gagal disiapkan. Saldo belum dipotong.`).catch(() => {});
     }
   }
 }

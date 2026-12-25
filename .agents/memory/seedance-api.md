@@ -133,21 +133,20 @@ to Picsart or legacy Edan. See [Mage scope](mage-space-api.md).
 
 ### P3 I2V route
 
-The API Finder P3 I2V route below is retired. Current public P3 I2V uses the
-Edanbot pool at Rp20,000: 30 seconds, one image, 16:9, 480p source, and
-mandatory Renderful 1080p finishing. Text/TXT prompts remain supported;
-reference audio and video are not. The supplied HAR had no session credential,
-so the existing pool is used. P3 R2V stays on Posbot at Rp20,000/30 seconds.
+Current public P3 I2V uses the Mage Seedance 2.6 Flash model internally at
+Rp8,500: 30 seconds, one image, fixed 16:9, native 480p, then mandatory 1080p
+finishing (above the user's 720p minimum). Text/TXT prompts remain supported;
+reference audio and video are not. P3 R2V stays on Posbot at Rp20,000/30 seconds.
 
-**Why:** The user most recently approved moving P3 I2V from Newtake to Edanbot,
-retaining Rp20,000 and 1080p finishing. The capture only verifies one 16:9 image,
-so the active bot limits remain at that conservative subset.
+**Why:** The user asked to change only P3 I2V to the Mage 2.6 Flash backend,
+set Rp8,500, and deliver at least 720p. The existing 1080p finish satisfies
+that minimum while preserving the public output contract.
 
 **How to apply:** Keep P3 I2V separate from P3 R2V, P2, Flash, P3 Hemat and P4.
-Use the Edanbot pool's existing single-submit safeguards, require successful
-1080p finishing, and refund on any generation, finishing or delivery failure.
+Do not expose the internal provider or model to customers. Require successful
+1080p finishing, and refund on generation, finishing, or delivery failure.
 Do not run paid tests or deploy without separate approval. See
-[current P3 route](seedance-p3-edanbot.md) and
+[current P3 route](seedance-p3-mage.md) and
 [retired API Finder route](api-finder-seedance-p3.md).
 
 For P2, “dua jalur” means two prompt-input methods after reference uploads:

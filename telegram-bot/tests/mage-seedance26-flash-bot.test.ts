@@ -28,6 +28,7 @@ async function main() {
   assert.equal(jobs[0].ratio, undefined);
   assert.deepEqual(jobs[0].imageFileIds, []);
   assert.equal(jobs[0].prompt, 'A cinematic city at sunrise');
+  assert.equal(jobs[0].product, 'seedance26_flash');
 
   await bot.callback(ctx, 'mode_mage_seedance26_flash');
   await bot.callback(ctx, 'mage_s26f_ratio_1_1');
@@ -39,6 +40,7 @@ async function main() {
   assert.equal(jobs.length, 2);
   assert.equal(jobs[1].ratio, '1:1');
   assert.deepEqual(jobs[1].imageFileIds, ['ref-1', 'ref-2']);
+  assert.equal(jobs[1].product, 'seedance26_flash');
   assert.equal(state.mode, 'idle');
 
   await bot.callback(ctx, 'mode_mage_seedance26_flash');

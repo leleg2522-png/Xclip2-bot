@@ -422,7 +422,7 @@ const MODEL_PRICES = {
   seedance25_flash_p2_30: 9000, // Seedance 2.5 Flash P2, 30 seconds, mandatory 1080p finishing.
   seedance25_p4: SML_P4.price,
   seedance25_12: SEEDANCE12.price, // Separate Picsart 12s package, native 480p, no upscale.
-  seedance25_p3_i2v: 20000, // Seedance 2.5 P3 I2V, 30 seconds, mandatory 1080p finishing.
+  seedance25_p3_i2v: 8500, // Seedance 2.5 P3 I2V on Mage Seedance 2.6 Flash, finished to 1080p.
   seedance26_flash: 15000, // Seedance 2.6, 30 seconds, native 720p.
   kling45_flora: 16000, // Kling 4.5, fixed per-video, 45 seconds, native 480p.
   seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
@@ -4932,17 +4932,62 @@ const mageSeedance26FlashRunner = new MageSeedance26FlashRunner({
     if (!['jpeg', 'png'].includes(metadata.format ?? '')) throw Error('INVALID_IMAGE');
     return metadata.format === 'png' ? 'image/png' : 'image/jpeg';
   },
-  deliver: async (job, bytes, price) => sendResult(
-    job.chatId, '',
-    `Seedance 2.6 Flash · ${job.ratio ?? '16:9'} · 30 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
-    true, false, bytes, error => console.error(`[mage-seedance26-flash] delivery failed ${JSON.stringify(mageP2Diagnostic(error))}`),
-  ),
+  deliver: async (job, bytes, price) => {
+    if (job.product !== 'seedance25_p3_i2v') {
+      return sendResult(
+        job.chatId, '',
+        `Seedance 2.6 Flash · ${job.ratio ?? '16:9'} · 30 detik · 480p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
+        true, false, bytes, error => console.error(`[mage-seedance26-flash] delivery failed ${JSON.stringify(mageP2Diagnostic(error))}`),
+      );
+    }
+
+    const label = SEEDANCE25_P3_I2V_LABEL;
+    let nativeUrl: string | undefined;
+    let finalUrl: string | undefined;
+    try {
+      try { nativeUrl = await publishMedia(bytes, true, undefined, true); }
+      catch (error) { throw new MageDiagnosticError('MAGE_RESULT_PUBLISH_FAILED', error); }
+      let finishFailure: unknown;
+      const finished = await upscaleGeneratedVideo(
+        nativeUrl,
+        job.userId,
+        job.chatId,
+        job.statusMsgId,
+        `⏳ ${label}: menyiapkan hasil minimal 720p. Hasil 1080p akan dikirim otomatis.`,
+        error => { finishFailure = new MageDiagnosticError('MAGE_1080_FINISH_FAILED', error); },
+      );
+      if (!finished.upscaled || !finished.url) {
+        throw finishFailure ?? new MageDiagnosticError('MAGE_1080_FINISH_FAILED');
+      }
+      finalUrl = finished.url;
+      if (finalUrl !== nativeUrl) await removePublishedMedia(nativeUrl).catch(() => {});
+
+      let deliveryFailure: unknown;
+      const delivered = await sendResult(
+        job.chatId,
+        finalUrl,
+        `${label} · 16:9 · 30 detik · 1080p · ${formatRupiah(price)}\n\n/menu untuk buat lagi`,
+        true,
+        false,
+        undefined,
+        error => { deliveryFailure = new MageDiagnosticError('MAGE_DELIVERY_FAILED', error); },
+      );
+      if (!delivered && deliveryFailure) throw deliveryFailure;
+      if (!delivered) await removePublishedMedia(finalUrl).catch(() => {});
+      return delivered;
+    } catch (error) {
+      if (nativeUrl) await removePublishedMedia(nativeUrl).catch(() => {});
+      if (finalUrl && finalUrl !== nativeUrl) await removePublishedMedia(finalUrl).catch(() => {});
+      throw error;
+    }
+  },
   status: async (job, text) => {
     await bot.telegram.editMessageText(job.chatId, job.statusMsgId, undefined, text).catch(() => {});
   },
-  refunded: async (chatId, price) => {
+  refunded: async (job, chatId, price) => {
+    const label = job.product === 'seedance25_p3_i2v' ? SEEDANCE25_P3_I2V_LABEL : 'Seedance 2.6 Flash';
     await bot.telegram.sendMessage(chatId,
-      `Saldo ${formatRupiah(price)} dikembalikan karena Seedance 2.6 Flash tidak berhasil dikirim.`).catch(() => {});
+      `Saldo ${formatRupiah(price)} dikembalikan karena ${label} tidak berhasil dikirim.`).catch(() => {});
   },
   success: async job => {
     markGenSuccess(job.userId);
@@ -4964,7 +5009,12 @@ const mageSeedance26FlashBot = createMageSeedance26FlashBot({
     const metadata = await sharp(bytes, { limitInputPixels: 40_000_000 }).metadata();
     if (!['jpeg', 'png'].includes(metadata.format ?? '')) throw Error('INVALID_IMAGE');
   },
-  run: job => mageSeedance26FlashRunner.run(job, MODEL_PRICES.mage_seedance26_flash),
+  run: job => mageSeedance26FlashRunner.run(
+    job,
+    job.product === 'seedance25_p3_i2v'
+      ? MODEL_PRICES.seedance25_p3_i2v
+      : MODEL_PRICES.mage_seedance26_flash,
+  ),
   failed: () => console.error('[mage-seedance26-flash] operation interrupted'),
 });
 bot.use(async (ctx, next) => {
@@ -14495,7 +14545,7 @@ async function runFloraKling45(
   }
 }
 
-// ─── Seedance 2.5 P3 I2V on the Edanbot pool + mandatory 1080p finish ───
+// ─── Seedance 2.5 P3 I2V on the Mage Flash route + mandatory 1080p finish ───
 
 async function runSeedance25P3I2v(
   chatId: number,
@@ -14507,7 +14557,11 @@ async function runSeedance25P3I2v(
   ratio: typeof SEEDANCE25_RATIOS[number],
 ) {
   const price = MODEL_PRICES.seedance25_p3_i2v;
-  if (!await getAvailableEdanbotCookies().then(cookies => cookies.length > 0).catch(() => false)) {
+  let available = false;
+  try {
+    available = mageSeedance26FlashReady && await mageKeyPool.availableFlashCount() > 0;
+  } catch {}
+  if (!available) {
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
       'Seedance 2.5 P3 I2V sementara tidak tersedia. Saldo belum dipotong.'
@@ -14528,20 +14582,23 @@ async function runSeedance25P3I2v(
     }
     prompt = validateSeedance25Prompt(prompt, SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS, true);
     validateSeedanceImageMentions(prompt, imageFileIds.length);
-    await runSeedance25Edan480({
-      userId, dbUserId, chatId, statusMsgId, prompt, imageFileIds,
-    }, {
-      label: SEEDANCE25_P3_I2V_LABEL,
-      price,
-      maxImages: SEEDANCE25_P3_I2V_MAX_IMAGES,
-    });
+    await mageSeedance26FlashRunner.run({
+      userId,
+      dbUserId,
+      chatId,
+      statusMsgId,
+      prompt,
+      ratio: '16:9',
+      imageFileIds,
+      product: 'seedance25_p3_i2v',
+    }, price);
   } catch (error: any) {
     console.error(`[seedance-2.5-p3-i2v] user=${userId} dbUser=${dbUserId} code=${describeError(error)}`);
     await bot.telegram.editMessageText(
       chatId, statusMsgId, undefined,
       error?.message === 'SEEDANCE25_P3_I2V_INVALID_REFERENCES'
         ? 'Seedance 2.5 P3 I2V memerlukan tepat 1 foto dengan rasio 16:9. Saldo belum dipotong.'
-        : 'Seedance 2.5 P3 I2V belum berhasil disiapkan. Saldo belum dipotong.',
+        : 'Seedance 2.5 P3 I2V gagal disiapkan. Jika saldo terpotong, tunggu pengembalian otomatis.',
     ).catch(() => {});
   }
 }
@@ -17741,8 +17798,11 @@ app.listen(PORT, () => {
     await mageKeyPool.verifyEncryption();
     await mageSeedance26FlashOrders.ensureSchema();
     const recoverMageSeedance26Flash = () => mageSeedance26FlashOrders.recover(async order => {
+      const label = order.product_code === 'seedance25_p3_i2v'
+        ? SEEDANCE25_P3_I2V_LABEL
+        : 'Seedance 2.6 Flash';
       await bot.telegram.sendMessage(Number(order.chat_id),
-        `Saldo ${formatRupiah(order.price)} untuk Seedance 2.6 Flash dikembalikan karena proses terputus. ` +
+        `Saldo ${formatRupiah(order.price)} untuk ${label} dikembalikan karena proses terputus. ` +
         'Permintaan tidak dijalankan ulang. /menu untuk mulai lagi.').catch(() => {});
     });
     await recoverMageSeedance26Flash();

@@ -9,9 +9,11 @@ const job: any = {
 
 function makeOrder() {
   let stage = 'new';
+  let createdOrder: any;
   return {
     get currentStage() { return stage; },
-    create: async () => { stage = 'preparing'; return true; },
+    get createdOrder() { return createdOrder; },
+    create: async (input: any) => { createdOrder = input; stage = 'preparing'; return true; },
     accountLock: async (run: any) => run(),
     submitting: async () => { stage = 'submitting'; return 'idempotency'; },
     accepted: async () => { stage = 'accepted'; },
@@ -23,13 +25,17 @@ function makeOrder() {
 
 function dependencies(options: any = {}) {
   const order = options.order ?? makeOrder();
-  const calls: any = { reserve: 0, marked: [], uploads: 0, quotes: 0, submits: 0, refunds: 0, delivered: undefined, released: 0 };
+  const calls: any = {
+    reserve: 0, marked: [], uploads: 0, quotes: 0, quotedConfigs: [],
+    submits: 0, refunds: 0, delivered: undefined, released: 0,
+  };
   const clients = options.clients ?? [{
     check: async () => 5365,
     fingerprint: () => 'key-hash',
     upload: async () => { calls.uploads++; return 'https://mage.space/uploads/ref.png'; },
     quoteSeedance26Flash: async (config: any) => {
       calls.quotes++;
+      calls.quotedConfigs.push(config);
       assert.equal(config.model_id, 'seedance-2.6-flash');
       assert.equal(config.duration, '30');
       assert.equal(config.resolution, '480p');
@@ -51,7 +57,7 @@ function dependencies(options: any = {}) {
     } as any,
     clientFor: () => clients[Math.min(calls.reserve - 1, clients.length - 1)],
     charge: async (_job, price, debit) => {
-      assert.equal(price, 10_000);
+      assert.equal(price, options.price ?? 10_000);
       return { ok: await debit() };
     },
     release: () => { calls.released++; },
@@ -76,6 +82,30 @@ async function main() {
   assert.equal(success.calls.refunds, 0);
   assert.equal(success.calls.released, 1);
   assert.deepEqual(success.calls.delivered, Buffer.from('video'));
+  assert.equal(success.order.createdOrder.product_code, 'seedance26_flash');
+
+  const p3Job = {
+    ...job,
+    prompt: 'Animate the character in @1',
+    ratio: '16:9',
+    imageFileIds: ['reference-1'],
+    product: 'seedance25_p3_i2v',
+  } as any;
+  const p3 = dependencies({ price: 8_500 });
+  await p3.runner.run(p3Job, 8_500);
+  assert.equal(p3.order.currentStage, 'delivered');
+  assert.equal(p3.order.createdOrder.product_code, 'seedance25_p3_i2v');
+  assert.equal(p3.calls.submits, 1);
+  assert.equal(p3.calls.refunds, 0);
+  assert.equal(p3.calls.quotedConfigs[0].aspect_ratio, '16:9');
+  assert.equal(p3.calls.quotedConfigs[0].image, 'https://mage.space/uploads/ref.png');
+
+  const invalidP3Job = { ...p3Job, imageFileIds: [] };
+  const invalidP3 = dependencies({ price: 8_500 });
+  await invalidP3.runner.run(invalidP3Job, 8_500);
+  assert.equal(invalidP3.calls.submits, 0, 'P3 without exactly one image is rejected before submit');
+  assert.equal(invalidP3.calls.reserve, 0, 'invalid P3 is rejected before account selection');
+  assert.equal(invalidP3.order.currentStage, 'new', 'invalid P3 does not debit/create an order');
 
   const rotatedOrder = makeOrder();
   const goodClient = {
@@ -141,7 +171,7 @@ async function main() {
   assert.equal(ambiguousSubmits, 1);
   assert.equal(failed.calls.refunds, 1);
   assert.equal(failed.calls.released, 1);
-  console.log('Mage Seedance 2.6 Flash runner passed: quote before submit, safe pre-submit rotation, delivery, and full refund without replay.');
+  console.log('Mage Seedance runner passed: 2.6 Flash and P3 product tagging, P3 one-image validation, quote-before-submit, safe key rotation, delivery, and refund without replay.');
 }
 
 let firstQuoteKey = 0;

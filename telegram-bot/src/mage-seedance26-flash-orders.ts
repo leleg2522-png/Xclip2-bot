@@ -7,6 +7,7 @@ export type MageSeedance26FlashOrder = {
   chat_id: string;
   status_message_id: number;
   price: number;
+  product_code: 'seedance26_flash' | 'seedance25_p3_i2v';
   stage: string;
   provider_id: string | null;
   key_hash: string;
@@ -20,9 +21,12 @@ export class MageSeedance26FlashOrders {
       id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
       chat_id BIGINT NOT NULL, status_message_id BIGINT NOT NULL,
       price INTEGER NOT NULL CHECK(price>0), stage TEXT NOT NULL, key_hash TEXT NOT NULL,
+      product_code TEXT NOT NULL DEFAULT 'seedance26_flash',
       provider_id TEXT, quote_gems NUMERIC, idempotency_key UUID NOT NULL UNIQUE,
       refunded_at TIMESTAMPTZ, delivered_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+    await this.db.query(`ALTER TABLE mage_seedance26_flash_orders
+      ADD COLUMN IF NOT EXISTS product_code TEXT NOT NULL DEFAULT 'seedance26_flash'`);
     await this.db.query('CREATE INDEX IF NOT EXISTS mage_seedance26_flash_pending ON mage_seedance26_flash_orders(stage)');
   }
 
@@ -61,6 +65,7 @@ export class MageSeedance26FlashSession {
 
   async create(order: {
     user_id: number; chat_id: number; status_message_id: number; price: number; key_hash: string;
+    product_code: MageSeedance26FlashOrder['product_code'];
   }) {
     const client = this.client;
     try {
@@ -77,9 +82,10 @@ export class MageSeedance26FlashSession {
         return false;
       }
       await client.query(`INSERT INTO mage_seedance26_flash_orders
-        (id,user_id,chat_id,status_message_id,price,stage,key_hash,idempotency_key)
-        VALUES($1,$2,$3,$4,$5,'preparing',$6,$7)`,
-      [this.id, order.user_id, order.chat_id, order.status_message_id, order.price, order.key_hash, randomUUID()]);
+        (id,user_id,chat_id,status_message_id,price,stage,key_hash,product_code,idempotency_key)
+        VALUES($1,$2,$3,$4,$5,'preparing',$6,$7,$8)`,
+      [this.id, order.user_id, order.chat_id, order.status_message_id, order.price,
+        order.key_hash, order.product_code, randomUUID()]);
       const debit = await client.query('UPDATE users SET saldo=saldo-$2 WHERE id=$1 AND saldo>=$2 RETURNING id',
         [order.user_id, order.price]);
       if (debit.rowCount !== 1) throw Error('MAGE_SEEDANCE26_FLASH_DEBIT_FAILED');
