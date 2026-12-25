@@ -43,6 +43,7 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 - Telegram product **SD 2,5 P4** uses SML Seedance 2.5 VIP, costs customers **Rp18.000** for 30s/720p, and stays separate from P1–P3. See `telegram-bot/SML-P4.md`.
 - Kling Motion Control P2 uses SeaVi `mc26pro_server25` with an encrypted Railway DB key pool; P3 remains on Edanbot, and P4/P5 use Alriz MC (`mc-kling-2.6-pro`). Keep customer labels and prices separate.
+- Wan 3.0 Uncensored uses Flora's existing key pool at Rp15.000 for 30s/480p with optional finishing up to 1K; keep regular Wan 3.0 separate and do not expose the provider name to customers.
 - Seedance 2.5 P4 reads encrypted keys from **Railway DB `sml_key_pool`**, using the existing Railway `SESSION_SECRET`; no separate SML runtime secret is required. Do not release/restart Railway without approval.
 
 _Populate as you build — sharp edges, "always run X before Y" rules._

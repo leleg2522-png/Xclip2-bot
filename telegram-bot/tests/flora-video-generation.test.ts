@@ -10,6 +10,7 @@ import {
   resolveFlora480VideoModel,
   resolveFlora480VideoModelContract,
   buildFlora480VideoParams,
+  validateFloraWan3Prompt,
   type Flora480VideoModelKey,
 } from '../src/flora-video-models';
 
@@ -34,6 +35,10 @@ assert.match(source, /Seedance 2 Uncensored \(15 detik · 1080p\)/);
 assert.doesNotMatch(source, /Seedance 2\.0 480p/);
 assert.equal(FLORA_480_VIDEO_MODELS.minimax_h3_480.label, 'MiniMax H3 Uncensored');
 assert.equal(FLORA_480_VIDEO_MODELS.wan_v3_480.label, 'Wan 3.0 Uncensored');
+assert.equal(validateFloraWan3Prompt('  A garden at sunrise  '), 'A garden at sunrise');
+assert.throws(() => validateFloraWan3Prompt(''), /tidak boleh kosong/);
+assert.throws(() => validateFloraWan3Prompt('x'.repeat(20_001)), /20.000 karakter/);
+assert.throws(() => validateFloraWan3Prompt('bad\u0000prompt'), /karakter kontrol/);
 assert.match(source, /MiniMax H3 Uncensored • 15 detik • hingga 1K/);
 assert.match(source, /Wan 3\.0 Uncensored • 30 detik • hingga 1K/);
 assert.doesNotMatch(source, /MiniMax H3 P2|Wan 3\.0 P2|Video selesai dibuat\. Menyiapkan hasil akhir/);

@@ -161,26 +161,17 @@ async function mediaAndRouting() {
   }
   const text = fs.readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
   assert.match(text, /flora_wan_v3_480:\s*15000/);
-  const start = text.indexOf("    if (modelKey === 'wan_v3_480') {");
-  const end = text.indexOf("\n    runFlora480Video(", start);
-  assert.ok(start > 0 && end > start);
-  const branch = text.slice(start, end);
-  const js = ts.transpileModule(`async function dispatch(modelKey, ctx, userId, dbUserId, statusMsg, imageUrl, prompt, ratio) {
-    ${branch}
-    throw Error('FELL_THROUGH');
-  }`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
-  const calls: any[] = [];
-  const context = vm.createContext({ console, runVeniceWan3: async (...args: any[]) => { calls.push(args); } });
-  vm.runInContext(js, context);
-  await context.dispatch('wan_v3_480', { chat: { id: 1 } }, 2, 3, { message_id: 4 }, 'image', 'prompt', '16:9');
-  assert.deepEqual(calls[0], [1, 2, 3, 4, 'image', 'prompt', '16:9']);
-  const runner = text.slice(text.indexOf('async function runVeniceWan3('), text.indexOf('async function runVeniceSeedance25('));
-  assert.match(runner, /INSERT INTO venice_seedance25_jobs/);
-  assert.match(runner, /new PooledVeniceWan3\(veniceKeyPool\)/);
-  assert.doesNotMatch(runner, /getNextFloraKey|floraGenerate|runFlora480Video|Vivareel/);
+  const floraWizard = text.slice(
+    text.indexOf("if (\n    session.mode === 'flora_minimax_h3_480_wait_prompt'"),
+    text.indexOf('// ── Runway Gen-4.5 prompt'),
+  );
+  assert.match(floraWizard, /validateFloraWan3Prompt\(prompt\)/);
+  assert.match(floraWizard, /runFlora480Video\(/);
+  assert.doesNotMatch(floraWizard, /runVeniceWan3|validateVeniceWan3Prompt/);
+  assert.doesNotMatch(text, /async function runVeniceWan3\(|PooledVeniceWan3|executeVeniceWan3/);
 }
 
 (async () => {
   await provider(); await orders(); await mediaAndRouting();
-  console.log('PASS Venice WAN Uncensored: I2V/30s/480p/audio, ratio frames, safe quote/one submit/persistence, delivery/refunds, optional upscale and Telegram routing.');
+  console.log('PASS Wan 3 Uncensored: legacy Venice client stays off the bot route; Flora wizard and shared 30s/480p delivery are covered.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

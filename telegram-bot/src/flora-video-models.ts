@@ -3,6 +3,19 @@ import { FLORA_SEEDANCE2_MAX_IMAGES } from './flora-seedance2-references';
 export type Flora480VideoModelKey = 'minimax_h3_480' | 'wan_v3_480' | 'seedance_2_480' | 'seedance_2_5_480';
 export type Flora480AspectRatio = '9:16' | '16:9';
 
+export const FLORA_WAN3_PROMPT_LIMIT = 20_000;
+
+export function validateFloraWan3Prompt(value: string): string {
+  const prompt = value.trim();
+  if (!prompt || prompt.length > FLORA_WAN3_PROMPT_LIMIT) {
+    throw Error('Prompt Wan 3.0 maksimal 20.000 karakter dan tidak boleh kosong. Isi tidak dipotong.');
+  }
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(prompt)) {
+    throw Error('Prompt mengandung karakter kontrol. Gunakan teks biasa UTF-8.');
+  }
+  return prompt;
+}
+
 type Flora480VideoConfig = {
   label: string;
   durationSeconds?: number;

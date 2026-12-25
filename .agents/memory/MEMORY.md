@@ -1,7 +1,7 @@
 - [Leonardo AI i2v endpoint](leonardo-i2v.md) — correct image-to-video endpoint is /generations-image-to-video with model strings KLING2_1/KLING2_5; Kling 2.6 does not exist on Leonardo AI
 - [Picsart AI Playground internal API](picsart-ai-playground-api.md) — routes vary; model-v1 uses `/gw-v2/workflows/v1/models/*`; check HAR for gateway auth and Drive metadata.
 - [Regular Wan 3.0 Newtake route](picsart-wan3-video.md) — Newtake Wanx3.0 30s/480P text-only → mandatory Renderful 1080p at Rp4,500; Uncensored stays separate.
-- [Wan Uncensored provider](wan-uncensored-venice.md) — user chose Venice instead of Flora for Uncensored only; preserve photo input and keep regular Wan separate.
+- [Wan 3.0 Uncensored backend](wan-uncensored-flora.md) — use Flora's existing account pool for Uncensored only; preserve product settings and keep regular Wan separate.
 - [Video delivery](picsart-i2v-1080-delivery.md) — selected Wan/MiniMax routes and Seedance 2 I2V variants use automatic finishing; Seedance 2/Mini/Fast advertise 1080p.
 - [Picsart PixVerse v6](picsart-pixverse-v6.md) — v6 requests direct 720p/15s without export; ratio is determined by the cropped source frame.
 - [Picsart PixVerse V7 Fusion](picsart-pixverse-v7-fusion.md) — API Platform requires its own bearer key; 480p/25s supported, provider pricing unpublished.

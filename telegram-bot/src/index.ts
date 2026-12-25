@@ -55,9 +55,7 @@ import { registerApiFinderAdmin } from './api-finder-admin';
 import { VeniceSeedance25, VENICE_SEEDANCE25_PRICE, validateVenicePrompt, type VeniceJob } from './venice-seedance25';
 import { prepareVeniceReference, type VeniceMediaKind } from './venice-seedance25-media';
 import { executeVeniceSeedance25 } from './venice-seedance25-order';
-import { executeVeniceWan3, prepareVeniceWan3Image, validateVeniceWan3Prompt } from './venice-wan3';
 import { VeniceKeyPool } from './venice-key-pool';
-import { PooledVeniceWan3 } from './venice-pooled-wan3';
 import { registerVeniceAdmin } from './venice-admin';
 import { NewtakeAccountPool } from './newtake-account-pool';
 import { registerNewtakeAdmin } from './newtake-admin';
@@ -102,6 +100,7 @@ import {
   FLORA_480_VIDEO_MODELS,
   buildFlora480VideoParams,
   resolveFlora480VideoModelContract,
+  validateFloraWan3Prompt,
   type Flora480AspectRatio,
   type Flora480VideoModelKey,
 } from './flora-video-models';
@@ -11282,7 +11281,7 @@ bot.on('text', async (ctx) => {
     const activeDraft = getSession(userId);
     const minimax = activeDraft.mode === 'flora_minimax_h3_480_wait_prompt';
     if (activeDraft.mode === 'flora_wan_v3_480_wait_prompt') {
-      try { validateVeniceWan3Prompt(prompt); }
+      try { validateFloraWan3Prompt(prompt); }
       catch (error: any) { return ctx.reply(error.message); }
     }
     const seedance = activeDraft.mode === 'flora_seedance_2_480_wait_prompt';
@@ -11372,11 +11371,6 @@ bot.on('text', async (ctx) => {
       `⏳ Memproses ${displayLabel} • ${durationSeconds} detik${config.autoUpscale ? ` • hingga ${config.deliveryResolution}` : ' • 480p'} ` +
       `(${ratio})${referenceVideoFileId ? ' · video referensi' : ''} · ${formatRupiah(price)}...\nHasil dikirim otomatis setelah selesai.`
     );
-    if (modelKey === 'wan_v3_480') {
-      runVeniceWan3(ctx.chat.id, userId, dbUserId, statusMsg.message_id, imageUrl ?? '', prompt, ratio)
-        .catch(() => console.error(`[${userId}] Wan Uncensored runner failed; details withheld`));
-      return;
-    }
     runFlora480Video(
       ctx.chat.id, userId, dbUserId, statusMsg.message_id, modelKey, imageUrl ?? '', prompt, ratio, durationSeconds,
       referenceVideoFileId, referenceVideoMime, referenceAudios, referenceImageFileIds,
@@ -13795,94 +13789,6 @@ async function runPicsartI2v(
       await bot.telegram.sendMessage(chatId, `↩️ Saldo ${formatRupiah(PRICE)} dikembalikan (generate tidak berhasil).`).catch(() => {});
     }
     releaseGenerating(dbUserId);
-  }
-}
-
-// ─── Background: Picsart Seedance 2.5 → mandatory 1080p finishing ────────────
-
-async function runVeniceWan3(
-  chatId: number, userId: number, dbUserId: number, statusMsgId: number,
-  imageUrl: string, prompt: string, ratio: Flora480AspectRatio,
-) {
-  let stage = 'download';
-  const orderId = crypto.randomUUID();
-  let hostedImage: string | undefined;
-  try {
-    validateVeniceWan3Prompt(prompt);
-    if (!hasPublicMediaHost()) throw Error('VENICE_MEDIA_HOST_UNCONFIGURED');
-    const source = await downloadBuffer(imageUrl);
-    const image = await prepareVeniceWan3Image(source.buf, ratio);
-    hostedImage = await publishMedia(image, false, undefined, true);
-    const client = new PooledVeniceWan3(veniceKeyPool);
-    const persist = async (job: VeniceJob) => {
-      // Existing provider-job store is model-keyed and accepts all Venice video
-      // model IDs; retaining it avoids a destructive table rename or migration.
-      await dbq(`
-        INSERT INTO venice_seedance25_jobs (id, db_user_id, model, stage, quote_usd, queue_id, download_url, venice_key_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-        ON CONFLICT (id) DO UPDATE SET stage=EXCLUDED.stage, queue_id=EXCLUDED.queue_id,
-          download_url=EXCLUDED.download_url, venice_key_id=EXCLUDED.venice_key_id,
-          quote_usd=EXCLUDED.quote_usd, updated_at=NOW()
-      `, [orderId, dbUserId, job.model, job.stage, job.quoteUsd, job.queueId ?? null, job.downloadUrl ?? null, job.keyId ?? client.keyId]);
-      console.log(`[wan-venice] order=${orderId} stage=${job.stage}`);
-    };
-    const delivered = await executeVeniceWan3({ prompt, imageUrl: hostedImage, ratio }, {
-      client,
-      price: MODEL_PRICES.flora_wan_v3_480,
-      persist,
-      charge: async price => {
-        stage = 'charge';
-        const charge = await beginCharge(dbUserId, price, 3);
-        if (!charge.ok) await bot.telegram.editMessageText(chatId, statusMsgId, undefined,
-          chargeFailMsg(charge.reason, price)).catch(() => {});
-        return charge.ok;
-      },
-      refund: async price => {
-        try {
-          await addSaldo(dbUserId, price);
-        } catch {
-          const reference = `video-${chatId}-${statusMsgId}`;
-          console.error(`[REFUND_UNCONFIRMED] ref=${reference} dbUserId=${dbUserId} model=wan_uncensored amount=${price}`);
-          await bot.telegram.sendMessage(chatId,
-            `⚠️ Pengembalian saldo ${formatRupiah(price)} belum dapat dikonfirmasi. Hubungi admin dengan kode ${reference}.`
-          ).catch(() => {});
-          throw Error('VENICE_REFUND_UNCONFIRMED');
-        }
-        await bot.telegram.sendMessage(chatId,
-          `↩️ Saldo ${formatRupiah(price)} dikembalikan (generate tidak berhasil).`).catch(() => {});
-      },
-      release: () => releaseGenerating(dbUserId),
-      publish: async bytes => {
-        const facts = await inspectFloraUpscaleVideo(bytes);
-        if (Math.abs(facts.duration - 30) > 0.35 || Math.min(facts.width, facts.height) !== 480
-          || Math.abs((facts.width / facts.height) / (ratio === '9:16' ? 9 / 16 : 16 / 9) - 1) > 0.026) {
-          throw Error('VENICE_OUTPUT_SETTINGS_MISMATCH');
-        }
-        return publishMedia(bytes, true);
-      },
-      finish: url => upscaleGeneratedVideo(url, userId, chatId, statusMsgId),
-      deliver: (url, upscaled) => sendResult(chatId, url,
-        `✨ Wan 3.0 Uncensored (${ratio} · 30 detik · ${upscaled ? '1K' : '480p'})\n\n/menu untuk buat lagi`, true),
-      status: next => {
-        stage = next;
-        const text = next === 'quote' ? '⏳ Wan 3.0 Uncensored: memeriksa permintaan...'
-          : next === 'finishing' ? '⏳ Wan 3.0 Uncensored: menyiapkan hasil...'
-            : '⏳ Wan 3.0 Uncensored: video sedang dibuat. Hasil dikirim otomatis.';
-        bot.telegram.editMessageText(chatId, statusMsgId, undefined, text).catch(() => {});
-      },
-    });
-    if (delivered) {
-      markGenSuccess(userId);
-      await incrementKlingUsage(dbUserId).catch(() => {});
-      await bot.telegram.deleteMessage(chatId, statusMsgId).catch(() => {});
-      await removePublishedMedia(hostedImage);
-    }
-  } catch (error) {
-    const code = error instanceof Error && /^VENICE_[A-Z0-9_]+$/.test(error.message)
-      ? error.message : 'VENICE_REQUEST_FAILED';
-    console.error(`[wan-venice] order=${orderId} stage=${stage} code=${code}`);
-    await notifyGenerationFailure(chatId, statusMsgId, Error(code), stage);
-    // Keep references until normal TTL after failures; never fall back to Flora.
   }
 }
 
