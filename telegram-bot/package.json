@@ -62,6 +62,7 @@
     "test:kling21p2": "tsx tests/kling21-p2-newtake.test.ts",
     "test:gomni11flora": "tsx tests/gemini-omni-11-flora.test.ts",
     "test:klingp2": "tsx tests/kling-p2-s4.test.ts && tsx tests/kling-picsart-p23.test.ts && tsx tests/kling-motion-edan.test.ts",
+    "test:seavi-p2": "tsx tests/seavi-p2.test.ts",
     "test:klingp4": "tsx tests/kling-p4-flora.test.ts",
     "test:klingv3pro": "tsx tests/kling-v3-pro-edan.test.ts",
     "test:seedance25-edan": "tsx tests/api-finder-seedance25.test.ts && tsx tests/seedance25-flash-edan.test.ts && tsx tests/seedance25-edan-480.test.ts",

@@ -7,7 +7,7 @@ import { generateKlingMotionEdan, KLING_MOTION_EDAN } from '../src/kling-motion-
 
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
 const runnerStart = source.indexOf('async function runKlingMotionEdan(');
-const wrappersStart = source.indexOf('async function runKlingP2(', runnerStart);
+const wrappersStart = source.indexOf('async function runKlingP3(', runnerStart);
 const wrappersEnd = source.indexOf('// ─── Background: Picsart Image-to-Video', wrappersStart);
 const runnerEnd = source.indexOf('\n}\n', runnerStart) + 3;
 assert.ok(runnerStart >= 0 && runnerEnd > runnerStart && wrappersStart > runnerEnd && wrappersEnd > wrappersStart);
@@ -15,6 +15,7 @@ const runnerAndWrappers = source.slice(runnerStart, runnerEnd)
   + source.slice(wrappersStart, wrappersEnd);
 assert.match(runnerAndWrappers, /generateKlingMotionEdan/);
 assert.doesNotMatch(runnerAndWrappers, /picsart\.generateKlingMotionControl|Kling Motion Control \(Picsart\)/);
+assert.match(source.slice(source.indexOf('async function runKlingP2('), wrappersStart), /generateSeaviKlingP2/);
 assert.match(source, /KLING_P2_P3_MAX_REF_SECONDS\s*=\s*30/);
 
 function compile(text: string) {
@@ -105,13 +106,11 @@ function harness(failure?: 'provider' | 'delivery') {
   return { calls, context, image, video };
 }
 
-async function checkVariant(variant: 'p2' | 'p3') {
+async function checkP3() {
   const h = harness();
-  const label = variant === 'p2' ? 'Kling MC V3 PRO P2'
-    : 'Kling MC V3.0 PRO P3';
+  const label = 'Kling MC V3.0 PRO P3';
   const model = 'kling-motion-26-pro';
-  const run = variant === 'p2' ? h.context.runKlingP2
-    : h.context.runKlingP3;
+  const run = h.context.runKlingP3;
   await run(1, 2, 3, 4, 'photo-id', 'video-id', 14.3, 'Follow this motion.');
 
   assert.deepEqual(h.calls.charges, [4000]);
@@ -140,39 +139,31 @@ async function checkVariant(variant: 'p2' | 'p3') {
 }
 
 async function checkThirtyOneSecondsRejectedBeforeCharge() {
-  for (const variant of ['p2', 'p3'] as const) {
-    const h = harness();
-    const run = variant === 'p2' ? h.context.runKlingP2
-      : h.context.runKlingP3;
-    await run(1, 2, 3, 4, 'photo-id', 'video-id', 31, 'too long');
-    assert.deepEqual(h.calls.charges, []);
-    assert.deepEqual(h.calls.submissions, []);
-    assert.match(h.calls.statuses.join(' '), /Maksimal 30 detik/);
-  }
+  const h = harness();
+  await h.context.runKlingP3(1, 2, 3, 4, 'photo-id', 'video-id', 31, 'too long');
+  assert.deepEqual(h.calls.charges, []);
+  assert.deepEqual(h.calls.submissions, []);
+  assert.match(h.calls.statuses.join(' '), /Maksimal 30 detik/);
 }
 
 async function checkFailuresRefundTheExistingPackagePrice() {
-  for (const variant of ['p2', 'p3'] as const) {
-    for (const failure of ['provider', 'delivery'] as const) {
-      const h = harness(failure);
-      const run = variant === 'p2' ? h.context.runKlingP2 : h.context.runKlingP3;
-      await run(1, 2, 3, 4, 'photo-id', 'video-id', 14.3, 'move');
-      assert.deepEqual(h.calls.charges, [4000]);
-      assert.deepEqual(h.calls.refunds, [4000]);
-      assert.equal(h.calls.usage, 0);
-      assert.equal(h.calls.successes, 0);
-      assert.equal(h.calls.releases, 1);
-      if (failure === 'provider') assert.equal(h.calls.submissions.length, 1, 'accepted jobs must not be resubmitted');
-    }
+  for (const failure of ['provider', 'delivery'] as const) {
+    const h = harness(failure);
+    await h.context.runKlingP3(1, 2, 3, 4, 'photo-id', 'video-id', 14.3, 'move');
+    assert.deepEqual(h.calls.charges, [4000]);
+    assert.deepEqual(h.calls.refunds, [4000]);
+    assert.equal(h.calls.usage, 0);
+    assert.equal(h.calls.successes, 0);
+    assert.equal(h.calls.releases, 1);
+    if (failure === 'provider') assert.equal(h.calls.submissions.length, 1, 'accepted jobs must not be resubmitted');
   }
 }
 
 async function main() {
-  await checkVariant('p2');
-  await checkVariant('p3');
+  await checkP3();
   await checkThirtyOneSecondsRejectedBeforeCharge();
   await checkFailuresRefundTheExistingPackagePrice();
-  console.log('Kling MC P2/P3 Edanbot model routing, HAR payload, 30s cap, package prices and refunds passed.');
+  console.log('Kling MC P3 remains on Edanbot: model routing, HAR payload, 30s cap, package price and refunds passed.');
 }
 
 main().catch(error => {

@@ -130,6 +130,10 @@ import { SmlP4Orders } from './sml-p4-orders';
 import { SmlP4Runner } from './sml-p4-runner';
 import { SmlKeyPool } from './sml-key-pool';
 import { registerSmlAdmin } from './sml-admin';
+import { SeaviKeyPool } from './seavi-key-pool';
+import { registerSeaviAdmin } from './seavi-admin';
+import { SEAVI_KLING_P2, validateSeaviKlingP2Media, generateSeaviKlingP2 } from './seavi-kling-p2';
+import { SeaviError } from './seavi-client';
 import { createSmlP4Bot, type SmlP4Mode, type SmlP4Draft } from './sml-p4-bot';
 import { MageDiagnosticError, mageP2Diagnostic } from './mage-p2-diagnostic';
 import { MageKeyPool } from './mage-key-pool';
@@ -413,7 +417,7 @@ const MODEL_PRICES = {
   chat: 100,           // Chat AI per pesan
   kling_mc: 3500,      // Kling MC3.0 PRO (Picsart Motion Control)
   kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Edanbot primary model)
-  kling_p2: 4000,      // Kling MC V3 PRO P2 (same Edanbot primary model as P3)
+  kling_p2: 4000,      // Kling MC V3 PRO P2 (SeaVi)
   seedance25_p2: 20000, // Seedance 2.5 P2, 30 seconds, mandatory 1080p finishing.
   seedance25_flash_p2_15: 5000, // Seedance 2.5 Flash P2, 15 seconds, mandatory 1080p finishing.
   seedance25_flash_p2_30: 9000, // Seedance 2.5 Flash P2, 30 seconds, mandatory 1080p finishing.
@@ -2915,6 +2919,7 @@ async function publishMedia(
   sourceUrl?: string,
   includeExtension = false,
   mimeHint?: string,
+  ttlMs = MEDIA_TTL_MS,
 ): Promise<string> {
   await fsp.mkdir(MEDIA_DIR, { recursive: true });
   // Derive the real format from the bytes (with the URL as a hint) so the link's
@@ -2929,7 +2934,7 @@ async function publishMedia(
     filePath,
     filename: `output.${ext}`,
     contentType: mime,
-    expiresAt: Date.now() + MEDIA_TTL_MS,
+    expiresAt: Date.now() + ttlMs,
   });
   return `${publicBaseUrl()}/dl/${token}${includeExtension ? `.${ext}` : ''}`;
 }
@@ -4785,6 +4790,16 @@ let apiFinderPoolReady = false;
 async function apiFinderPoolAvailable() {
   try { return apiFinderPoolReady && await apiFinderKeyPool.availableCount() > 0; }
   catch { return false; }
+}
+const seaviKeyPool = new SeaviKeyPool(db, process.env.SESSION_SECRET);
+registerSeaviAdmin(bot, seaviKeyPool, requireAdmin);
+let seaviKlingP2Ready = false;
+async function seaviKlingP2Available() {
+  try {
+    return seaviKlingP2Ready && hasPublicMediaHost() && await seaviKeyPool.availableCount() > 0;
+  } catch {
+    return false;
+  }
 }
 const mageP2Orders = new MageP2Orders(db);
 const mageKeyPool = new MageKeyPool(db, process.env.SESSION_SECRET);
@@ -7553,7 +7568,7 @@ bot.on('callback_query', async (ctx) => {
       '• Tampilkan seluruh tubuh dari depan\n' +
       '• Bukan close-up wajah\n' +
       '• Resolusi min. 300px, maks 10MB\n' +
-      '• Format: JPG, PNG\n\n' +
+      '• Format: JPG, PNG, WEBP\n\n' +
       `ℹ️ Nanti di langkah 2, video referensi gerakan *maksimal ${KLING_MAX_REF_SECONDS} detik*.`,
       { parse_mode: 'Markdown' }
     );
@@ -7642,6 +7657,10 @@ bot.on('callback_query', async (ctx) => {
   // ── Kling MC V3 PRO P2 wizard ──
   if (data === 'mode_klingp2') {
     if (!await requireLogin(ctx)) return;
+    if (!await seaviKlingP2Available()) {
+      await ctx.answerCbQuery('Paket sedang tidak tersedia. Saldo belum dipotong.', { show_alert: true }).catch(() => {});
+      return;
+    }
     setSession(userId, {
       mode: 'klingp2_wait_image',
       characterUrlP2: undefined,
@@ -7657,9 +7676,9 @@ bot.on('callback_query', async (ctx) => {
       '⚠️ *Syarat foto:*\n' +
       '• Tampilkan seluruh tubuh dari depan\n' +
       '• Bukan close-up wajah\n' +
-      '• Resolusi min. 300px, maks 10MB\n' +
+      '• Resolusi min. 300px, maks 4MB\n' +
       '• Format: JPG, PNG\n\n' +
-      'ℹ️ Video referensi gerakan: *3–30 detik*, maksimal *15MB*.',
+      'ℹ️ Video referensi gerakan: *3–30 detik*, maksimal *4MB*.',
       { parse_mode: 'Markdown' }
     );
   }
@@ -9820,7 +9839,7 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string, file
 
   if (session.mode === 'klingp2_wait_image') {
     const photo = ctx.message?.photo?.at(-1);
-    if ((photo?.file_size ?? ctx.message?.document?.file_size ?? 0) > 10 * 1024 * 1024) return ctx.reply('❌ Foto maksimal 10MB.');
+    if ((photo?.file_size ?? ctx.message?.document?.file_size ?? 0) > SEAVI_KLING_P2.maxImageBytes) return ctx.reply('❌ Foto maksimal 4MB.');
     if (photo && (photo.width < 300 || photo.height < 300)) return ctx.reply('❌ Foto harus min. 300px.');
     setSession(userId, { characterUrlP2: fileUrl, klingP2ImageFileId: fileId, mode: 'klingp2_wait_video' });
     return ctx.reply(
@@ -9829,7 +9848,7 @@ async function handleImageInput(ctx: any, fileUrl: string, fileId?: string, file
       '⚠️ *Syarat video:*\n' +
       '• Orang terlihat jelas dalam video\n' +
       '• Durasi *3–30 detik*\n' +
-      '• Maks ukuran file: 15MB',
+      '• Maks ukuran file: 4MB',
       { parse_mode: 'Markdown' }
     );
   }
@@ -10546,9 +10565,9 @@ bot.on('video', async (ctx) => {
   if (session.mode === 'klingp2_wait_video' && session.characterUrlP2) {
     const invalid = klingV3StandardVideoError(vid.file_size, vid.duration);
     if (invalid) return ctx.reply(`❌ ${invalid}`);
-    const P2_MAX_BYTES = 15 * 1024 * 1024;
+    const P2_MAX_BYTES = SEAVI_KLING_P2.maxVideoBytes;
     if (vid.file_size && vid.file_size > P2_MAX_BYTES) {
-      return ctx.reply(`❌ Video terlalu besar (${(vid.file_size / 1024 / 1024).toFixed(1)} MB).\nUntuk P2 maksimal *15MB*. Potong/kompres videonya dulu ya.`, { parse_mode: 'Markdown' });
+      return ctx.reply(`❌ Video terlalu besar (${(vid.file_size / 1024 / 1024).toFixed(1)} MB).\nUntuk P2 maksimal *4MB*. Potong/kompres videonya dulu ya.`, { parse_mode: 'Markdown' });
     }
     if (vid.duration && vid.duration > KLING_P2_P3_MAX_REF_SECONDS) {
       return ctx.reply(
@@ -11934,7 +11953,7 @@ bot.on('text', async (ctx) => {
   }
   if (session.mode === 'klingp2_wait_video') {
     return ctx.reply(
-      `🎥 Kirim *video referensi gerakan* (durasi maksimal *${KLING_P2_P3_MAX_REF_SECONDS} detik*), atau /menu untuk batal.`,
+      `🎥 Kirim *video referensi gerakan* (3–${KLING_P2_P3_MAX_REF_SECONDS} detik, maksimal *4MB*), atau /menu untuk batal.`,
       { parse_mode: 'Markdown' }
     );
   }
@@ -12249,9 +12268,9 @@ bot.on('document', async (ctx) => {
   if (doc.mime_type?.startsWith('video/') && session.mode === 'klingp2_wait_video' && session.characterUrlP2) {
     const invalid = klingV3StandardVideoError(doc.file_size, (doc as any).duration);
     if (invalid) return ctx.reply(`❌ ${invalid}`);
-    const P2_MAX_BYTES = 15 * 1024 * 1024;
+    const P2_MAX_BYTES = SEAVI_KLING_P2.maxVideoBytes;
     if (doc.file_size && doc.file_size > P2_MAX_BYTES) {
-      return ctx.reply(`❌ Video terlalu besar (${(doc.file_size / 1024 / 1024).toFixed(1)} MB).\nUntuk P2 maksimal *15MB*. Potong/kompres videonya dulu ya.`, { parse_mode: 'Markdown' });
+      return ctx.reply(`❌ Video terlalu besar (${(doc.file_size / 1024 / 1024).toFixed(1)} MB).\nUntuk P2 maksimal *4MB*. Potong/kompres videonya dulu ya.`, { parse_mode: 'Markdown' });
     }
     setSession(userId, { klingP2VideoFileId: doc.file_id, klingP2VideoDuration: (doc as any).duration ?? undefined, mode: 'klingp2_wait_prompt' });
     return ctx.reply(
@@ -13181,7 +13200,7 @@ async function runNewtakeWan3(
   }
 }
 
-// ─── Background: Kling MC P2/P3 on Edanbot ───────────────────────────────────
+// ─── Background: Kling MC P2/P3 ──────────────────────────────────────────────
 
 async function runKlingMotionEdan(
   chatId: number,
@@ -13287,7 +13306,7 @@ async function runKlingMotionEdan(
   }
 }
 
-// P2/P3 both use Edanbot's primary model; P4/P5 use Alriz MC.
+// P2 uses the encrypted SeaVi key pool; P3 remains on Edanbot.
 // Each tier keeps its customer-facing name and current package price.
 async function runKlingP2(
   chatId: number,
@@ -13299,22 +13318,114 @@ async function runKlingP2(
   videoDuration: number | undefined,
   prompt: string = ''
 ) {
-  return runKlingMotionEdan(
-    chatId,
-    userId,
-    dbUserId,
-    statusMsgId,
-    characterUrl,
-    videoFileId,
-    prompt,
-    {
-      label: 'Kling MC V3 PRO P2',
-      price: MODEL_PRICES.kling_p2,
-      icon: '🎭',
-      model: KLING_MOTION_EDAN.primaryModel,
-    },
-    videoDuration,
-  );
+  const label = 'Kling MC V3 PRO P2';
+  const price = MODEL_PRICES.kling_p2;
+  if (videoDuration !== undefined && (videoDuration < SEAVI_KLING_P2.minReferenceSeconds
+    || videoDuration > SEAVI_KLING_P2.maxReferenceSeconds)) {
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined,
+      `❌ Video referensi harus ${SEAVI_KLING_P2.minReferenceSeconds}–${SEAVI_KLING_P2.maxReferenceSeconds} detik.`,
+    ).catch(() => {});
+    return;
+  }
+  if (!await seaviKlingP2Available()) {
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined,
+      'Paket Kling MC P2 sedang tidak tersedia. Saldo belum dipotong.',
+    ).catch(() => {});
+    return;
+  }
+
+  const charge = await beginCharge(dbUserId, price, 3);
+  if (!charge.ok) {
+    await bot.telegram.editMessageText(chatId, statusMsgId, undefined, chargeFailMsg(charge.reason, price)).catch(() => {});
+    return;
+  }
+
+  let refund = true;
+  const hostedInputs: string[] = [];
+  const downloadInput = async (fileId: string, maxBytes: number): Promise<Buffer> => {
+    const link = await retryTelegramFileRead(() => bot.telegram.getFileLink(fileId));
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer',
+      timeout: 60_000,
+      maxContentLength: maxBytes,
+    });
+    const bytes = Buffer.from(response.data);
+    if (!bytes.length || bytes.length > maxBytes) throw new Error('SEAVI_MEDIA_SIZE_INVALID');
+    return bytes;
+  };
+
+  try {
+    if (!hasPublicMediaHost()) throw new Error('SEAVI_PUBLIC_MEDIA_HOST_MISSING');
+    const [imageBytes, videoBytes] = await Promise.all([
+      downloadInput(characterUrl, SEAVI_KLING_P2.maxImageBytes),
+      downloadInput(videoFileId, SEAVI_KLING_P2.maxVideoBytes),
+    ]);
+    const imageMetadata = await sharp(imageBytes, { limitInputPixels: 40_000_000 }).metadata();
+    const imageMime = imageMetadata.format === 'jpeg' ? 'image/jpeg'
+      : imageMetadata.format === 'png' ? 'image/png'
+      : imageMetadata.format === 'webp' ? 'image/webp' : '';
+    if (!imageMime || !imageMetadata.width || !imageMetadata.height) {
+      throw new Error('SEAVI_IMAGE_TYPE_INVALID');
+    }
+    if (imageMetadata.width < 300 || imageMetadata.height < 300) {
+      throw new Error('SEAVI_IMAGE_DIMENSIONS_INVALID');
+    }
+    const videoType = detectVideoType(videoBytes);
+    const videoSeconds = await inspectSeedance25Media(videoBytes, 'video');
+    validateSeaviKlingP2Media({
+      imageBytes: imageBytes.length,
+      imageMime,
+      videoBytes: videoBytes.length,
+      videoMime: videoType.mime,
+      videoSeconds,
+      prompt,
+    });
+
+    await bot.telegram.editMessageText(
+      chatId, statusMsgId, undefined, `⏳ ${label}: menyiapkan media referensi...`,
+    ).catch(() => {});
+    const inputTtlMs = 60 * 60 * 1000;
+    hostedInputs.push(await publishMedia(imageBytes, false, undefined, true, imageMime, inputTtlMs));
+    hostedInputs.push(await publishMedia(videoBytes, true, undefined, true, videoType.mime, inputTtlMs));
+
+    const result = await generateSeaviKlingP2(
+      { imageUrl: hostedInputs[0], videoUrl: hostedInputs[1], prompt },
+      seaviKeyPool,
+      {
+        onStatus: status => {
+          const text = status === 'queued' ? 'sedang mengantre...' : 'video sedang dibuat...';
+          void bot.telegram.editMessageText(
+            chatId, statusMsgId, undefined, `⏳ ${label}: ${text} Hasil dikirim otomatis.`,
+          ).catch(() => {});
+        },
+      },
+    );
+
+    const delivered = await sendResult(chatId, result.resultUrl, `🎭 ${label}\n\n/menu untuk buat lagi`, true);
+    if (!delivered) throw new Error('KLING_MOTION_DELIVERY_FAILED');
+    refund = false;
+    const newCount = await incrementKlingUsage(dbUserId);
+    markGenSuccess(userId);
+    await bot.telegram.deleteMessage(chatId, statusMsgId).catch(() => {});
+    console.log(`[kling-p2] completed usage=${newCount}`);
+  } catch (error: unknown) {
+    const safeCode = error instanceof SeaviError ? error.code
+      : error instanceof Error && /^SEAVI_[A-Z0-9_]+$/.test(error.message) ? error.message
+      : Number.isInteger((error as any)?.response?.status)
+        ? `TELEGRAM_FILE_HTTP_${Number((error as any).response.status)}`
+        : 'KLING_MC_P2_FAILED';
+    console.error(`[kling-p2] failed code=${safeCode}`);
+    await notifyGenerationFailure(chatId, statusMsgId, error);
+  } finally {
+    await Promise.all(hostedInputs.map(url => removePublishedMedia(url)));
+    if (refund) {
+      await addSaldo(dbUserId, price).catch(() => {});
+      await bot.telegram.sendMessage(chatId, `↩️ Saldo ${formatRupiah(price)} dikembalikan (generate tidak berhasil).`).catch(() => {});
+    }
+    releaseGenerating(dbUserId);
+  }
 }
 
 async function runKlingP3(
@@ -17659,6 +17770,14 @@ app.listen(PORT, () => {
     console.log('API Finder encrypted key pool ready');
   } catch {
     console.error('API Finder key pool unavailable; new orders disabled, details withheld');
+  }
+  try {
+    await seaviKeyPool.ensureSchema();
+    await seaviKeyPool.verifyEncryption();
+    seaviKlingP2Ready = true;
+    console.log('Kling MC P2 encrypted credential pool ready');
+  } catch {
+    console.error('Kling MC P2 unavailable; credential pool not ready, details withheld');
   }
   try {
     await mageP2Orders.ensureSchema();

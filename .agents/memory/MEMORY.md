@@ -21,7 +21,7 @@
 - [Seedance 2.6 package](api-finder-seedance26-flash.md) — customer label omits “Flash”; Rp15k, native 720p/30s, references, with extra upstream billing for video references.
 - [Seedance P3 I2V Edanbot route](seedance-p3-edanbot.md) — Edanbot pool, 30s/Rp20k, one 16:9 image, no audio/video refs, required 1080p; R2V stays Posbot.
 - [Seedance 12s Picsart package](picsart-seedance12-product.md) — separate Rp4,499/12s/max-10-image product; native 480p is intentional, not mandatory 1080p finishing.
-- [Kling Motion package routing](edanbot-kling-motion.md) — P2/P3 share Edanbot primary; P4/P5 share Alriz MC and its database key pool.
+- [Kling Motion package routing](edanbot-kling-motion.md) — P2 uses SeaVi `mc26pro_server25`, P3 Edanbot, and P4/P5 Alriz; verify SeaVi token cost with account metadata.
 - [Kling 2.1 P2 Newtake backend](kling21-p2-newtake.md) — keep the 10s single-image product and Rp3,000 tariff; only reuse per-job-safe canvas metadata.
 - [Picsart Kling 4 and Omni](picsart-kling4.md) — all Kling 4 delivers native 720p without upscale; non-Pro Flash/Flash Omni 10/15s; Pro/start–end stays regular.
 - [Picsart Kling 4.5 Preview](picsart-kling45.md) — separate 25s/480p draft package; T2V and one start image at Rp5k, with per-request credit quotes.
