@@ -657,6 +657,34 @@ async function checkFlashContinuationDraftGuard() {
   assert.equal(context.generationDraftKindForContinuation('seedance25_inputs_done'), 'oneover');
 }
 
+async function checkUnavailableSeedance26ReleasesDraftLock() {
+  const entry = fragment(
+    botSource,
+    "  if (data === 'mode_seedance26_flash') {",
+    "  if (data === 'mode_api_finder_kling45') {",
+  );
+  const session: any = {
+    mode: 'idle',
+    generationDraft: true,
+    generationDraftKind: 'seedance25_flash',
+  };
+  const context = vm.createContext({
+    apiFinderPoolAvailable: async () => false,
+    hasPublicMediaHost: () => true,
+    setSession: (_id: number, patch: any) => Object.assign(session, patch),
+  });
+  vm.runInContext(compile(`async function startSeedance26(ctx, data) {
+    const userId = 7;
+    ${entry}
+  }`), context);
+  await context.startSeedance26({
+    answerCbQuery: async (text: string, options: any) => ({ text, options }),
+  }, 'mode_seedance26_flash');
+  assert.equal(session.mode, 'idle');
+  assert.equal(session.generationDraft, false);
+  assert.equal(session.generationDraftKind, undefined);
+}
+
 async function checkFlashRatioCallback() {
   const callback = fragment(
     botSource,
@@ -791,6 +819,7 @@ async function main() {
   await checkBotBillingDeliveryAndRefund();
   await checkFlashMediaIntake();
   await checkFlashContinuationDraftGuard();
+  await checkUnavailableSeedance26ReleasesDraftLock();
   await checkFlashRatioCallback();
   await checkEditRejectedBeforePromptAndCharge();
   const flashMenuRow = botSource.split('\n').find(line => line.includes("'mode_seedance25_flash')"));

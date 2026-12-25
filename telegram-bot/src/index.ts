@@ -6978,6 +6978,7 @@ bot.on('callback_query', async (ctx) => {
 
   if (data === 'mode_seedance26_flash') {
     if (!await apiFinderPoolAvailable() || !hasPublicMediaHost()) {
+      setSession(userId, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
       return ctx.answerCbQuery('Seedance 2.6 sementara tidak tersedia. Saldo belum dipotong.', { show_alert: true });
     }
     setSession(userId, {

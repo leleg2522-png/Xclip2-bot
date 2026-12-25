@@ -21,6 +21,21 @@ generation input. Prefer `/cancel` or `/menu` for a single user's draft; do not
 claim a restart requires `/login`. Before restarting, assess any in-memory
 operations separately from persisted jobs and their recovery workers.
 
+## Release reserved draft locks when a model cannot start
+
+The callback guard reserves `generationDraft` before dispatching a model start.
+Any availability or media-host preflight that exits before entering the model's
+draft mode must clear both `generationDraft` and `generationDraftKind`, and
+return the session to `idle`.
+
+**Why:** Seedance 2.6's unavailable-pool branch returned after reservation
+without clearing it, so every later model selection was blocked as if an input
+draft were still active.
+
+**How to apply:** Whenever adding or changing an early return in a model-start
+callback, check whether the global callback guard has already reserved the
+draft lock and release it on every non-started path.
+
 Keep the global guards (`bot.catch` and process-level rejection/exception
 handlers) in place. Never interpolate user/free text into a Markdown reply
 without escaping Markdown control characters (helper: `mdEscape`).
