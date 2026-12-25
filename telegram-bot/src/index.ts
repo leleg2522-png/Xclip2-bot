@@ -521,7 +521,7 @@ const KLING_P2_P3_MAX_REF_SECONDS = 30;
 const SEEDANCE25_P3_I2V_LABEL = 'Seedance 2.5 P3';
 const SEEDANCE25_P3_I2V_MAX_IMAGES = 10;
 const SEEDANCE25_P3_I2V_RATIOS = ['16:9'] as const;
-const SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS = 5_000;
+const SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS = 20_000;
 
 // Deskripsi error yang tahan banting untuk logging/notif admin: message kosong,
 // axios error (status + body), atau nilai non-Error tetap menghasilkan info berguna.
@@ -7200,8 +7200,9 @@ bot.on('callback_query', async (ctx) => {
     }
     const apiFinder26 = draft.seedance25FlashProvider === 'api_finder_26_flash';
     const floraKling45 = draft.seedance25FlashProvider === 'flora_kling45';
-    const maxPromptChars = draft.seedance25FlashProvider === 'p3_i2v' || apiFinder26 || floraKling45
-      ? FLORA_KLING45_MAX_PROMPT_CHARS : 20_000;
+    const maxPromptChars = draft.seedance25FlashProvider === 'p3_i2v'
+      ? SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS
+      : apiFinder26 || floraKling45 ? FLORA_KLING45_MAX_PROMPT_CHARS : 20_000;
     setSession(userId, { mode: 'seedance25_flash_wait_prompt' });
     return ctx.editMessageText(
       (draft.seedance25FlashProvider === 'p3_i2v'
@@ -8795,8 +8796,10 @@ async function submitSeedance25FlashPrompt(
   const userId = ctx.from.id;
   const activeProvider = getSession(userId).seedance25FlashProvider;
   const isFloraKling45 = activeProvider === 'flora_kling45';
-  const promptLimit = activeProvider === 'p3_i2v' || activeProvider === 'api_finder_26_flash' || isFloraKling45
-    ? FLORA_KLING45_MAX_PROMPT_CHARS : undefined;
+  const promptLimit = activeProvider === 'p3_i2v'
+    ? SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS
+    : activeProvider === 'api_finder_26_flash' || isFloraKling45
+      ? FLORA_KLING45_MAX_PROMPT_CHARS : undefined;
   let prompt: string;
   try {
     prompt = validateSeedance25Prompt(rawPrompt, promptLimit, promptLimit !== undefined);

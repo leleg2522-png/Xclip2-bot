@@ -17,7 +17,7 @@ function harness(accountReady = true) {
   const context = vm.createContext({
     SEEDANCE25_P3_I2V_MAX_IMAGES: 10,
     SEEDANCE25_P3_I2V_RATIOS: ['16:9'],
-    SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS: 5_000,
+    SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS: 20_000,
     MAX_PARALLEL_GENERATIONS_PER_USER: 3,
     generating: new Map(),
     MODEL_PRICES: { seedance25_p3_i2v: 8_500 },
@@ -56,6 +56,18 @@ async function main() {
     product: 'seedance25_p3_i2v',
   });
   assert.equal(success.routedJobs[0][1], 8_500, 'P3 uses its own Rp8.500 price');
+
+  const maxPrompt = harness();
+  await maxPrompt.context.runSeedance25P3I2v(
+    1, 2, 3, 4, 'x'.repeat(20_000), ['photo-1'], '16:9',
+  );
+  assert.equal(maxPrompt.routedJobs.length, 1, 'P3 accepts a prompt of 20,000 characters');
+
+  const overMaxPrompt = harness();
+  await overMaxPrompt.context.runSeedance25P3I2v(
+    1, 2, 3, 4, 'x'.repeat(20_001), ['photo-1'], '16:9',
+  );
+  assert.equal(overMaxPrompt.routedJobs.length, 0, 'P3 rejects prompts over 20,000 characters');
 
   const tenImages = harness();
   const tenImageIds = Array.from({ length: 10 }, (_, index) => `photo-${index + 1}`);
@@ -99,6 +111,7 @@ async function main() {
   assert.match(source, /SEEDANCE25_P3_I2V_LABEL} sementara tidak tersedia/);
   assert.match(source, /SEEDANCE25_P3_I2V_RATIOS = \['16:9'\]/);
   assert.match(source, /const SEEDANCE25_P3_I2V_LABEL = 'Seedance 2\.5 P3'/);
+  assert.match(source, /const SEEDANCE25_P3_I2V_MAX_PROMPT_CHARS = 20_000/);
   assert.match(source, /async function runSeedance25Edan480[\s\S]*upscaleGeneratedVideo/);
   assert.match(source, /seedance25_p3_i2v: 8500/);
   assert.match(source, /mode_posbot_s25_r2v\s*:\s*'posbot_seedance25'/);
