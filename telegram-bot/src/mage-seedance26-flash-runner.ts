@@ -160,7 +160,7 @@ export class MageSeedance26FlashRunner {
             }
           }
 
-          await d.status(job, `${label} sedang membuat video 30 detik · 480p.`);
+          await d.status(job, `${label} sedang membuat video 30 detik · 720p.`);
           const now = d.now ?? Date.now;
           const sleep = d.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
           const deadline = now() + 30 * 60 * 1000;

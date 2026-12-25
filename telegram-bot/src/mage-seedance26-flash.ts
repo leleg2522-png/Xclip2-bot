@@ -4,7 +4,7 @@ import { mageUrl } from './mage-seedance25';
 export const MAGE_SEEDANCE26_FLASH_MODEL_ID = 'seedance-2.6-flash';
 export const MAGE_SEEDANCE26_FLASH_PRICE = 10_000;
 export const MAGE_SEEDANCE26_FLASH_DURATION = '30';
-export const MAGE_SEEDANCE26_FLASH_RESOLUTION = '480p';
+export const MAGE_SEEDANCE26_FLASH_RESOLUTION = '720p';
 export const MAGE_SEEDANCE26_FLASH_MAX_IMAGES = 10;
 export const MAGE_SEEDANCE26_FLASH_MAX_PROMPT_CHARS = 20_000;
 export const MAGE_SEEDANCE26_FLASH_RATIOS = ['16:9', '9:16', '1:1'] as const;

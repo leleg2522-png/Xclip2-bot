@@ -9,7 +9,7 @@ async function main() {
     model_id: 'seedance-2.6-flash',
     prompt: 'A clear scene',
     duration: '30',
-    resolution: '480p',
+    resolution: '720p',
   });
   assert.deepEqual(mageSeedance26FlashConfig('A person walks', '9:16', [
     'https://mage.space/a.jpg',
@@ -18,7 +18,7 @@ async function main() {
     model_id: 'seedance-2.6-flash',
     prompt: 'A person walks',
     duration: '30',
-    resolution: '480p',
+    resolution: '720p',
     aspect_ratio: '9:16',
     image: 'https://mage.space/a.jpg',
     additional_images: ['https://cdn.mage.space/b.png'],
@@ -47,7 +47,7 @@ async function main() {
   assert.equal(await client.submitSeedance26Flash(config, 'unit-test-idempotency'),
     '12345678-1234-4234-9234-123456789abc');
   assert.equal(calls[1].url, 'https://api.mage.space/v1/seedance/generate');
-  console.log('Mage Seedance 2.6 Flash config and API passed: 30s/480p, optional ratio, T2V/I2V, quote and submit contract.');
+  console.log('Mage Seedance 2.6 Flash config and API passed: 30s/720p, optional ratio, T2V/I2V, quote and submit contract.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

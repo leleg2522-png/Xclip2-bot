@@ -91,7 +91,7 @@ assert.equal(modelControlKeyForCallback('mode_mage_seedance26_flash'), 'video_ma
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_mage_seedance26_flash')", context), 'mage_seedance26_flash');
 assert.equal(vm.runInContext("generationDraftKindForContinuation('mage_s26f_ratio_9_16')", context), 'mage_seedance26_flash');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_mage_seedance26_flash').text,
-  /Seedance 2\.6 Flash.*30 detik.*480p.*rasio opsional.*Rp10\.000/);
+  /Seedance 2\.6 Flash.*30 detik.*720p.*rasio opsional.*Rp10\.000/);
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_p4')", context), 'seedance25_p4');
 assert.equal(vm.runInContext("generationDraftKindForContinuation('s25p4_done:token')", context), 'seedance25_p4');
 assert.equal(vm.runInContext("generationDraftKindForStart('mode_seedance25_flash_p2_15')", context), 'seedance25_p2');
@@ -151,7 +151,7 @@ assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_se
 const flashButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text;
 const p3I2vButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text;
 assert.match(flashButton, /Rp6\.000/);
-assert.match(p3I2vButton, /Seedance 2\.5 P3 · 30s · 1–10 gambar · Rp8\.500 · 480p/);
+assert.match(p3I2vButton, /Seedance 2\.5 P3 · 30s · 1–10 gambar · Rp8\.500 · 720p/);
 const edan480Button = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_edan_480').text;
 assert.match(edan480Button, /Seedance 2\.5 P3 Hemat · 30 detik · 1080p · 1–10 gambar · Rp10\.000/);
 assert.equal(videoFamilyForCallback('mode_seedance25_edan_480'), 'seedance');

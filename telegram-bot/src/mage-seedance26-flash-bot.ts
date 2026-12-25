@@ -83,7 +83,7 @@ export function createMageSeedance26FlashBot(d: {
         mageSeedance26FlashDraft: { id: randomUUID(), imageFileIds: [] },
       });
       return ctx.editMessageText(
-        `Seedance 2.6 Flash · 30 detik · 480p · Rp${MAGE_SEEDANCE26_FLASH_PRICE.toLocaleString('id-ID')} per video.\n` +
+        `Seedance 2.6 Flash · 30 detik · 720p · Rp${MAGE_SEEDANCE26_FLASH_PRICE.toLocaleString('id-ID')} per video.\n` +
         'Pilih rasio (opsional; default 16:9):',
         ratioKeyboard(),
       );
@@ -101,7 +101,7 @@ export function createMageSeedance26FlashBot(d: {
       mageSeedance26FlashDraft: { ...draft, ratio },
     });
     return ctx.editMessageText(
-      `Seedance 2.6 Flash · 30 detik · 480p · Rp${MAGE_SEEDANCE26_FLASH_PRICE.toLocaleString('id-ID')}\n\n` +
+      `Seedance 2.6 Flash · 30 detik · 720p · Rp${MAGE_SEEDANCE26_FLASH_PRICE.toLocaleString('id-ID')}\n\n` +
       'Kirim prompt teks untuk T2V. Untuk I2V, kirim 1–10 gambar JPG/PNG terlebih dahulu, lalu prompt.\n' +
       'Setiap gambar yang diterima bisa diikuti gambar berikutnya; prompt akan mulai proses.\n/menu untuk batal.',
     );
@@ -186,7 +186,7 @@ export function createMageSeedance26FlashBot(d: {
       generationDraft: false,
       generationDraftKind: undefined,
     });
-    const status = await ctx.reply('Seedance 2.6 Flash sedang disiapkan · 30 detik · 480p.');
+    const status = await ctx.reply('Seedance 2.6 Flash sedang disiapkan · 30 detik · 720p.');
     void d.run({
       userId,
       dbUserId: session.dbUserId,

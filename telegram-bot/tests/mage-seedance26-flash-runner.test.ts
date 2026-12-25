@@ -41,7 +41,7 @@ function dependencies(options: any = {}) {
       calls.quotedConfigs.push(config);
       assert.equal(config.model_id, 'seedance-2.6-flash');
       assert.equal(config.duration, '30');
-      assert.equal(config.resolution, '480p');
+      assert.equal(config.resolution, '720p');
       return 1800;
     },
     submitSeedance26Flash: async () => {

@@ -115,13 +115,13 @@ async function main() {
   assert.match(source, /async function runSeedance25Edan480[\s\S]*upscaleGeneratedVideo/);
   assert.match(source, /seedance25_p3_i2v: 8500/);
   assert.match(source, /mode_posbot_s25_r2v\s*:\s*'posbot_seedance25'/);
-  assert.match(source, /SEEDANCE25_P3_I2V_LABEL} · 16:9 · 30 detik · 480p/);
+  assert.match(source, /SEEDANCE25_P3_I2V_LABEL} · 16:9 · 30 detik · 720p/);
   const mageDelivery = source.slice(
     source.indexOf('const mageSeedance26FlashRunner'),
     source.indexOf('const mageSeedance26FlashBot'),
   );
   assert.doesNotMatch(mageDelivery, /upscaleGeneratedVideo|normalizeFlora1080|publishMedia/);
-  console.log('Seedance 2.5 P3 uses Mage 2.6 Flash at Rp8.500, native 480p, up to 10 images/16:9, indexed references, no finishing or provider leak; no paid API calls.');
+  console.log('Seedance 2.5 P3 uses Mage 2.6 Flash at Rp8.500, native 720p, up to 10 images/16:9, indexed references, no finishing or provider leak; no paid API calls.');
 }
 
 main().catch(error => {
