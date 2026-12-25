@@ -53,7 +53,7 @@ const context = vm.createContext({
   filterModelRows, modelControlKeyForCallback,
   picsart: { isPixverseV7FusionReady: () => true, PIXVERSE_V7_FUSION_MAX_IMAGES: 30 },
   modelAvailability: { isEnabled: (key: string) => !disabledModelKeys.has(key) },
-  SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3 I2V',
+  SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3',
   MODEL_PRICES: {
     vgenv_h3: 4000,
     seedance25_12: SEEDANCE12.price,
@@ -151,7 +151,7 @@ assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_se
 const flashButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text;
 const p3I2vButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text;
 assert.match(flashButton, /Rp6\.000/);
-assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 30s Rp8\.500 · 480p/);
+assert.match(p3I2vButton, /Seedance 2\.5 P3 · 30s · 1–10 gambar · Rp8\.500 · 480p/);
 const edan480Button = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_edan_480').text;
 assert.match(edan480Button, /Seedance 2\.5 P3 Hemat · 30 detik · 1080p · 1–10 gambar · Rp10\.000/);
 assert.equal(videoFamilyForCallback('mode_seedance25_edan_480'), 'seedance');
@@ -165,7 +165,7 @@ assert.equal(vm.runInContext("generationDraftKindForStart('mode_posbot_s25_r2v')
 assert.equal(vm.runInContext("generationDraftKindForContinuation('seedance25_p3_i2v_duration_15')", context), 'seedance25_flash');
 assert.equal(vm.runInContext("generationDraftKindForContinuation('seedance25_p3_i2v_ratio_916')", context), 'seedance25_flash');
 assert(!modelRows.flat().some((b: any) => b.callback_data === 'mode_seedance25_flash_edanbot'),
-  'The former extra Edanbot Flash menu entry is folded into P3 I2V');
+  'The former extra Edanbot Flash menu entry is folded into Seedance 2.5 P3');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_genjutsu').text, /15s Rp4\.500 · 30s Rp8\.000/);
   assert.equal(videoFamilyForCallback('mode_pi2v_happywan'), 'wan');
   assert.equal(modelControlKeyForCallback('mode_pi2v_happywan'), 'video_happywan');

@@ -536,7 +536,8 @@ async function checkFlashMediaIntake() {
     SEEDANCE25_MAX_REFERENCE_SECONDS: 30,
     SEEDANCE25_MAX_VIDEOS: 10,
     SEEDANCE25_MAX_AUDIOS: 10,
-    SEEDANCE25_P3_I2V_MAX_IMAGES: 1,
+    SEEDANCE25_P3_I2V_MAX_IMAGES: 10,
+    SEEDANCE25_P3_I2V_LABEL: 'Seedance 2.5 P3',
     SEEDANCE25_P2: { maxVideos: 10, maxAudios: 10 },
     picsart: {
       SEEDANCE25_FLASH_MAX_IMAGES: 10,
@@ -612,6 +613,13 @@ async function checkFlashMediaIntake() {
     seedance25FlashPendingUploads: 0,
   };
   for (let i = 0; i < 10; i++) {
+    await context.handleSeedance25FlashImage(ctx, `p3-image-${i + 1}`, 1024);
+  }
+  assert.equal(session.seedance25FlashImageFileIds.length, 10, 'P3 accepts ten photos');
+  await context.handleSeedance25FlashImage(ctx, 'p3-image-11', 1024);
+  assert(replies.some(text => text.includes('Maksimal 10 gambar')), 'P3 refuses an eleventh photo');
+  session = { ...session, seedance25FlashImageFileIds: [] };
+  for (let i = 0; i < 10; i++) {
     await context.handleSeedance25FlashMedia(ctx, 'video', {
       file_id: `p3-video-${i}`, file_size: 2048, mime_type: 'video/mp4', duration: 1,
     });
@@ -653,7 +661,7 @@ async function checkFlashRatioCallback() {
   const callback = fragment(
     botSource,
     "  if (data.startsWith('seedance25_flash_ratio_')) {",
-    "  if (data === 'seedance25_flash_refs_done') {",
+    "  if (data === 'seedance25_flash_refs_done' || data === 'seedance26_flash_refs_done'",
   );
   let session: any = {
     mode: 'seedance25_flash_wait_media',
@@ -682,7 +690,7 @@ async function checkFlashRatioCallback() {
 }
 
 async function checkEditRejectedBeforePromptAndCharge() {
-  const callback = fragment(botSource, "  if (data === 'seedance25_flash_refs_done') {",
+  const callback = fragment(botSource, "  if (data === 'seedance25_flash_refs_done' || data === 'seedance26_flash_refs_done'",
     "  if (data.startsWith('seedance25_mode_')) {");
   const promptPrefix = fragment(botSource,
     'async function submitSeedance25FlashPrompt(', "  let totalBytes = 0;");
@@ -789,7 +797,7 @@ async function main() {
   assert.match(flashMenuRow!, /1080p/);
   assert.doesNotMatch(flashMenuRow!, /480p/);
   const entry = fragment(botSource, "  if (data === 'mode_seedance25_flash' || data === 'mode_seedance25_flash_edanbot'",
-    "  if (data === 'seedance25_flash_refs_done') {");
+    "  if (data === 'seedance25_flash_refs_done' || data === 'seedance26_flash_refs_done'");
    assert.match(entry, /p3I2v \?/);
    assert.match(entry, /seedance25_p3_i2v/);
    assert.match(entry, /seedance25FlashIntroText\(picsart\.SEEDANCE25_FLASH_RATIO\)/);

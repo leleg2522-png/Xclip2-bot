@@ -18,16 +18,16 @@ The user explicitly wants automatic upscaling to remain invisible to customers.
 messages, result captions, and refund/failure notices when adding or changing a
 provider. Admin-only setup and operational logs may retain internal names.
 
-## Seedance 2.5 P3 I2V route
+## Seedance 2.5 P3 route
 
-The public Seedance 2.5 P3 I2V option uses the Mage Seedance 2.6 Flash backend
-internally at Rp8,500 and delivers native 480p without finishing. Show customers
-only the P3 model name. Keep the existing P3 R2V route and separate Seedance
-2.5 Flash options unchanged.
+The public Seedance 2.5 P3 option uses the Mage Seedance 2.6 Flash backend
+internally at Rp8,500 and delivers native 480p without finishing. Do not append
+“I2V” to its customer-facing name. Keep the existing P3 R2V route and separate
+Seedance 2.5 Flash options unchanged.
 
-**Why:** The user explicitly selected the Mage backend for P3 I2V, set Rp8,500,
-then clarified it must match the existing Mage Seedance 2.6 Flash route with only
-the customer-facing name changed; customers must not know the provider.
+**Why:** The user explicitly selected the Mage backend and Rp8,500, asked to
+remove “I2V” from the bot label and allow 1–10 images; customers must not know
+the provider.
 
 **How to apply:** Keep P3 I2V and P3 R2V as distinct products. Do not expose the
 provider in customer-facing copy or redirect the P3 R2V workflow to this route.

@@ -131,20 +131,20 @@ tariff. Use Mage native 480p with mandatory 1080p finishing and full refunds on
 generation, finishing, or delivery failure. Do not route new public P2 jobs
 to Picsart or legacy Edan. See [Mage scope](mage-space-api.md).
 
-### P3 I2V route
+### Public P3 route
 
-Current public P3 I2V uses the Mage Seedance 2.6 Flash model internally at
-Rp8,500: 30 seconds, one image, fixed 16:9, native 480p, delivered without
+Current public Seedance 2.5 P3 uses the Mage Seedance 2.6 Flash model internally
+at Rp8,500: 30 seconds, 1–10 images, fixed 16:9, native 480p, delivered without
 finishing. Text/TXT prompts remain supported;
 reference audio and video are not. P3 R2V stays on Posbot at Rp20,000/30 seconds.
 
-**Why:** The user asked to change only P3 I2V to the Mage 2.6 Flash backend,
-set Rp8,500, and clarified that it must use the same Mage route as Seedance 2.6
-Flash with only a different customer-facing label.
+**Why:** The user asked to use the same Mage 2.6 Flash route, remove “I2V” from
+the customer-facing label, and accept up to 10 images.
 
-**How to apply:** Keep P3 I2V separate from P3 R2V, P2, Flash, P3 Hemat and P4.
-Do not expose the internal provider or model to customers. Deliver native 480p
-without finishing, and refund on generation or delivery failure.
+**How to apply:** Keep this P3 product separate from P3 R2V, P2, Flash, P3 Hemat
+and P4. Show only “Seedance 2.5 P3” to customers; do not expose the provider.
+Accept 1–10 images, deliver native 480p without finishing, and refund on
+generation or delivery failure.
 Do not run paid tests or deploy without separate approval. See
 [current P3 route](seedance-p3-mage.md) and
 [retired API Finder route](api-finder-seedance-p3.md).

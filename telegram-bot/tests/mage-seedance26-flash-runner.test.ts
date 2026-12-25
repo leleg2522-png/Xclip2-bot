@@ -32,7 +32,10 @@ function dependencies(options: any = {}) {
   const clients = options.clients ?? [{
     check: async () => 5365,
     fingerprint: () => 'key-hash',
-    upload: async () => { calls.uploads++; return 'https://mage.space/uploads/ref.png'; },
+    upload: async () => {
+      calls.uploads++;
+      return `https://mage.space/uploads/ref-${calls.uploads}.png`;
+    },
     quoteSeedance26Flash: async (config: any) => {
       calls.quotes++;
       calls.quotedConfigs.push(config);
@@ -86,7 +89,7 @@ async function main() {
 
   const p3Job = {
     ...job,
-    prompt: 'Animate the character in @1',
+    prompt: 'Animate the character in @image1',
     ratio: '16:9',
     imageFileIds: ['reference-1'],
     product: 'seedance25_p3_i2v',
@@ -98,14 +101,31 @@ async function main() {
   assert.equal(p3.calls.submits, 1);
   assert.equal(p3.calls.refunds, 0);
   assert.equal(p3.calls.quotedConfigs[0].aspect_ratio, '16:9');
-  assert.equal(p3.calls.quotedConfigs[0].image, 'https://mage.space/uploads/ref.png');
+  assert.equal(p3.calls.quotedConfigs[0].image, 'https://mage.space/uploads/ref-1.png');
+  assert.equal(p3.calls.quotedConfigs[0].prompt, 'Animate the character in @image1');
+  const p3TenImages = dependencies({ price: 8_500 });
+  await p3TenImages.runner.run({
+    ...p3Job,
+    prompt: 'Use @image1 through @image10 as references',
+    imageFileIds: Array.from({ length: 10 }, (_, index) => `reference-${index + 1}`),
+  }, 8_500);
+  assert.equal(p3TenImages.order.currentStage, 'delivered');
+  assert.equal(p3TenImages.calls.quotedConfigs[0].additional_images.length, 9);
+  assert.equal(p3TenImages.calls.quotedConfigs[0].prompt, 'Use @image1 through @image10 as references');
 
   const invalidP3Job = { ...p3Job, imageFileIds: [] };
   const invalidP3 = dependencies({ price: 8_500 });
   await invalidP3.runner.run(invalidP3Job, 8_500);
-  assert.equal(invalidP3.calls.submits, 0, 'P3 without exactly one image is rejected before submit');
+  assert.equal(invalidP3.calls.submits, 0, 'P3 without an image is rejected before submit');
   assert.equal(invalidP3.calls.reserve, 0, 'invalid P3 is rejected before account selection');
   assert.equal(invalidP3.order.currentStage, 'new', 'invalid P3 does not debit/create an order');
+  const elevenImagesP3 = dependencies({ price: 8_500 });
+  await elevenImagesP3.runner.run({
+    ...p3Job,
+    imageFileIds: Array.from({ length: 11 }, (_, index) => `reference-${index + 1}`),
+  }, 8_500);
+  assert.equal(elevenImagesP3.calls.submits, 0, 'P3 over ten images is rejected before submit');
+  assert.equal(elevenImagesP3.calls.reserve, 0, 'over-limit P3 is rejected before account selection');
 
   const rotatedOrder = makeOrder();
   const goodClient = {
@@ -171,7 +191,7 @@ async function main() {
   assert.equal(ambiguousSubmits, 1);
   assert.equal(failed.calls.refunds, 1);
   assert.equal(failed.calls.released, 1);
-  console.log('Mage Seedance runner passed: 2.6 Flash and P3 product tagging, P3 one-image validation, quote-before-submit, safe key rotation, delivery, and refund without replay.');
+  console.log('Mage Seedance runner passed: 2.6 Flash and P3 product tagging, P3 1–10-image validation, quote-before-submit, safe key rotation, delivery, and refund without replay.');
 }
 
 let firstQuoteKey = 0;

@@ -6,6 +6,7 @@ import type { MageSeedance26FlashJob } from './mage-seedance26-flash-bot';
 import {
   mageSeedance26FlashConfig,
   MageSeedance26FlashClient,
+  MAGE_SEEDANCE26_FLASH_MAX_IMAGES,
   type MageSeedance26FlashConfig,
 } from './mage-seedance26-flash';
 import type { MageSeedance26FlashOrders } from './mage-seedance26-flash-orders';
@@ -34,7 +35,7 @@ export class MageSeedance26FlashRunner {
   async run(job: MageSeedance26FlashJob, price: number) {
     const d = this.d, trace = randomUUID(), orderId = `${job.chatId}:${job.statusMsgId}`;
     const product = job.product ?? 'seedance26_flash';
-    const label = product === 'seedance25_p3_i2v' ? 'Seedance 2.5 P3 I2V' : 'Seedance 2.6 Flash';
+    const label = product === 'seedance25_p3_i2v' ? 'Seedance 2.5 P3' : 'Seedance 2.6 Flash';
     let stage = 'validation', accepted = false, orderCharged = false;
     const logFailure = (error: unknown, charged: boolean, delivered: boolean) => {
       try { d.log(JSON.stringify({ trace, stage, charged, delivered, providerAccepted: accepted, ...mageP2Diagnostic(error) })); }
@@ -48,8 +49,9 @@ export class MageSeedance26FlashRunner {
       return;
     }
     if (product === 'seedance25_p3_i2v'
-      && (job.ratio !== '16:9' || job.imageFileIds.length !== 1)) {
-      await d.status(job, `${label} memerlukan tepat 1 foto dengan rasio 16:9. Saldo belum dipotong.`);
+      && (job.ratio !== '16:9' || job.imageFileIds.length < 1
+        || job.imageFileIds.length > MAGE_SEEDANCE26_FLASH_MAX_IMAGES)) {
+      await d.status(job, `${label} memerlukan 1–${MAGE_SEEDANCE26_FLASH_MAX_IMAGES} foto dengan rasio 16:9. Saldo belum dipotong.`);
       return;
     }
 
