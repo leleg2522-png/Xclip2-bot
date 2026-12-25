@@ -7,8 +7,8 @@ description: Reverse-engineered submit/poll shape for the Picsart AI Playground 
 
 The primary public product's newer Venice provider/price decision is recorded
 in [Seedance provider choice](alriz-seedance-route.md). The active public P2
-route is Mage and P3 I2V is API Finder Flat; the Picsart contract here is
-relevant to legacy jobs and other explicitly Picsart-backed routes.
+and P3 I2V routes use Mage; the Picsart contract here is relevant to legacy jobs
+and other explicitly Picsart-backed routes.
 
 ## Official documentation versus historical capture
 
@@ -134,17 +134,17 @@ to Picsart or legacy Edan. See [Mage scope](mage-space-api.md).
 ### P3 I2V route
 
 Current public P3 I2V uses the Mage Seedance 2.6 Flash model internally at
-Rp8,500: 30 seconds, one image, fixed 16:9, native 480p, then mandatory 1080p
-finishing (above the user's 720p minimum). Text/TXT prompts remain supported;
+Rp8,500: 30 seconds, one image, fixed 16:9, native 480p, delivered without
+finishing. Text/TXT prompts remain supported;
 reference audio and video are not. P3 R2V stays on Posbot at Rp20,000/30 seconds.
 
 **Why:** The user asked to change only P3 I2V to the Mage 2.6 Flash backend,
-set Rp8,500, and deliver at least 720p. The existing 1080p finish satisfies
-that minimum while preserving the public output contract.
+set Rp8,500, and clarified that it must use the same Mage route as Seedance 2.6
+Flash with only a different customer-facing label.
 
 **How to apply:** Keep P3 I2V separate from P3 R2V, P2, Flash, P3 Hemat and P4.
-Do not expose the internal provider or model to customers. Require successful
-1080p finishing, and refund on generation, finishing, or delivery failure.
+Do not expose the internal provider or model to customers. Deliver native 480p
+without finishing, and refund on generation or delivery failure.
 Do not run paid tests or deploy without separate approval. See
 [current P3 route](seedance-p3-mage.md) and
 [retired API Finder route](api-finder-seedance-p3.md).

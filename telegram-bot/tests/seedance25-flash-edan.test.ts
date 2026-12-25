@@ -89,8 +89,13 @@ async function main() {
   assert.match(source, /async function runSeedance25Edan480[\s\S]*upscaleGeneratedVideo/);
   assert.match(source, /seedance25_p3_i2v: 8500/);
   assert.match(source, /mode_posbot_s25_r2v\s*:\s*'posbot_seedance25'/);
-  assert.match(source, /job\.product !== 'seedance25_p3_i2v'[\s\S]*upscaleGeneratedVideo/);
-  console.log('Seedance P3 I2V routes through Mage, charges Rp8.500, enforces 1 image/16:9, and finishes to 1080p; no paid API calls.');
+  assert.match(source, /SEEDANCE25_P3_I2V_LABEL} · 16:9 · 30 detik · 480p/);
+  const mageDelivery = source.slice(
+    source.indexOf('const mageSeedance26FlashRunner'),
+    source.indexOf('const mageSeedance26FlashBot'),
+  );
+  assert.doesNotMatch(mageDelivery, /upscaleGeneratedVideo|normalizeFlora1080|publishMedia/);
+  console.log('Seedance P3 I2V uses the Mage 2.6 Flash route at Rp8.500, native 480p, one image/16:9, and no finishing; no paid API calls.');
 }
 
 main().catch(error => {

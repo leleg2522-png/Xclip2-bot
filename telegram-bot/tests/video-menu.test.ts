@@ -151,7 +151,7 @@ assert.match(promoModelRows.flat().find((b: any) => b.callback_data === 'mode_se
 const flashButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash').text;
 const p3I2vButton = modelRows.flat().find((b: any) => b.callback_data === 'mode_posbot_s25_i2v').text;
 assert.match(flashButton, /Rp6\.000/);
-assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 30s Rp8\.500 · 1080p/);
+assert.match(p3I2vButton, /Seedance 2\.5 P3 I2V · 30s Rp8\.500 · 480p/);
 const edan480Button = modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_edan_480').text;
 assert.match(edan480Button, /Seedance 2\.5 P3 Hemat · 30 detik · 1080p · 1–10 gambar · Rp10\.000/);
 assert.equal(videoFamilyForCallback('mode_seedance25_edan_480'), 'seedance');
