@@ -22,7 +22,12 @@ function keyPool() {
 }
 
 async function contracts() {
-  for (const c of Object.values(BUDGET_VIDEO_MODELS)) assert.equal(c.price, 500);
+  for (const model of ['vela', 'muse', 'deapi_ltx', 'deapi_h3'] as const) {
+    assert.equal(BUDGET_VIDEO_MODELS[model].price, 500);
+  }
+  assert.equal(BUDGET_VIDEO_MODELS.muse2.price, 3000);
+  assert.equal(BUDGET_VIDEO_MODELS.muse2.duration, 30);
+  assert.equal(BUDGET_VIDEO_MODELS.muse2.quality, '720p');
   for (const model of ['vela', 'muse'] as const) {
     let submits = 0, polls = 0;
     const api = new BudgetVideoApi(keyPool(), 'snapgen-fixture', async (url, options) => {
@@ -47,6 +52,35 @@ async function contracts() {
     if (model === 'vela') request.images.push({ bytes: Buffer.from('end'), mime: 'image/png' });
     assert.equal(await api.generate(request), 'https://cdn.test/result.mp4');
     assert.equal(submits, 1); assert.equal(polls, 1);
+  }
+  {
+    const submits: string[] = [], polls: string[] = [];
+    const api = new BudgetVideoApi(keyPool(), 'snapgen-fixture', async (url, options) => {
+      assert.equal(new Headers(options?.headers).get('x-api-key'), 'snapgen-fixture');
+      if (options?.method === 'POST') {
+        submits.push(String(url));
+        assert.equal(String(url), 'https://api.snapgen.ai/uapi/v1/video-gen/muse-2');
+        const body = options.body as FormData;
+        assert.equal(body.get('model'), null, 'MUSE 2 uses its dedicated endpoint, not the legacy model field');
+        assert.equal(body.get('duration'), '30');
+        assert.equal(body.get('orientation'), 'landscape');
+        assert.equal(body.get('resolution'), null, 'The documented output is fixed at 720p');
+        assert.equal(body.getAll('files').length, 10);
+        assert.equal((body.getAll('files')[9] as File).name, 'frame-10.jpg');
+        return Response.json({ uuid: 'muse2-job', model_name: 'muse-2', status: 1 });
+      }
+      polls.push(String(url));
+      return Response.json({ model_name: 'muse-2', status: 2,
+        generated_video: [{ status: 2, video_url: 'https://cdn.test/muse2.mp4' }] });
+    }, wait);
+    const request = input('muse2');
+    request.ratio = '16:9';
+    request.images = Array.from({ length: 10 }, () => image);
+    assert.equal(await api.generate(request), 'https://cdn.test/muse2.mp4');
+    assert.deepEqual(submits, ['https://api.snapgen.ai/uapi/v1/video-gen/muse-2']);
+    assert.deepEqual(polls, ['https://api.snapgen.ai/uapi/v1/history/muse2-job']);
+    await assert.rejects(api.generate({ ...request, images: [...request.images, image] }), /VIDEO_IMAGE_INVALID/);
+    assert.equal(submits.length, 1, 'Invalid references are rejected before any paid submit');
   }
   for (const model of ['deapi_ltx', 'deapi_h3'] as const) {
     for (const hasImage of [false, true]) {
@@ -137,12 +171,13 @@ async function contracts() {
 async function billing() {
   for (const model of Object.keys(BUDGET_VIDEO_MODELS) as BudgetVideoModel[]) {
     for (const outcome of ['success', 'generate-failed', 'delivery-failed', 'delivery-threw', 'insufficient', 'refund-failed']) {
-      let balance = 1000, charges = 0, refunds = 0, releases = 0, generated = 0, delivered = 0, refundNotices = 0;
+      const price = BUDGET_VIDEO_MODELS[model].price;
+      let balance = price * 2, charges = 0, refunds = 0, releases = 0, generated = 0, delivered = 0, refundNotices = 0;
       const run = () => executeBudgetVideoOrder(input(model), {
         async charge() {
           charges++;
           if (outcome === 'insufficient') return { ok: false, reason: 'insufficient' };
-          balance -= 500; return { ok: true };
+          balance -= price; return { ok: true };
         },
         async rejected() {},
         async generate() { generated++; if (outcome === 'generate-failed') throw Error('failed'); return 'https://cdn.test/video.mp4'; },
@@ -151,12 +186,12 @@ async function billing() {
           if (outcome === 'delivery-threw') throw Error('delivery failed');
           return outcome === 'success';
         },
-        async refund() { refunds++; if (outcome === 'refund-failed') throw Error('DB unavailable'); balance += 500; },
+        async refund() { refunds++; if (outcome === 'refund-failed') throw Error('DB unavailable'); balance += price; },
         async refunded() { refundNotices++; }, async failed() {}, release() { releases++; },
       });
       if (outcome === 'refund-failed') await assert.rejects(run(), /DB unavailable/); else await run();
       assert.equal(charges, 1);
-      assert.equal(balance, outcome === 'success' || outcome === 'refund-failed' ? 500 : 1000);
+      assert.equal(balance, outcome === 'success' || outcome === 'refund-failed' ? price : price * 2);
       assert.equal(refunds, outcome === 'success' || outcome === 'insufficient' ? 0 : 1);
       assert.equal(releases, outcome === 'insufficient' ? 0 : 1);
       if (outcome === 'insufficient') assert.equal(generated + delivered, 0);
@@ -221,7 +256,7 @@ async function wizard() {
       error(error) { throw error; },
     });
     await bot.callback(ctx, `mode_bvideo_${model}`);
-    assert(replies[0].includes('Rp500'));
+    assert(replies[0].includes(`Rp${BUDGET_VIDEO_MODELS[model].price.toLocaleString('id-ID')}`));
     const id = session.budgetVideo.id;
     await bot.callback(ctx, 'bvideo_skip:stale');
     assert.equal(session.mode, 'budget_video_ratio');
@@ -234,7 +269,13 @@ async function wizard() {
       if (withImage) {
         ctx.message = { photo: [{ file_id: 'end', file_size: 100 }] }; await bot.message(ctx);
       } else await bot.callback(ctx, `bvideo_skip:${id}`);
-    } else if (withImage) {
+      } else if (model === 'muse2' && withImage) {
+        ctx.message = { photo: [{ file_id: 'ref-1', file_size: 100 }] }; await bot.message(ctx);
+        assert.equal(session.mode, 'budget_video_image', 'MUSE 2 keeps accepting reference images');
+        await bot.callback(ctx, `bvideo_skip:${id}`);
+        assert.equal(session.mode, 'budget_video_image', 'A stale Prompt Saja button cannot discard uploaded MUSE 2 references');
+        await bot.callback(ctx, `bvideo_images_done:${id}`);
+      } else if (withImage) {
       ctx.message = { photo: [{ file_id: 'start', file_size: 100 }] }; await bot.message(ctx);
     } else {
       await bot.callback(ctx, `bvideo_skip:${id}`);
@@ -247,6 +288,29 @@ async function wizard() {
     assert.equal(requests[0].images.length, model === 'vela' ? (withImage ? 2 : 1) : (withImage ? 1 : 0));
     }
   }
+  {
+    let session: any = { mode: 'idle', dbUserId: 7 }, request: BudgetVideoInput | undefined;
+    const ctx: any = { from: { id: 1 }, chat: { id: 1 }, message: {},
+      async reply() { return { message_id: 1 }; }, async editMessageText() {} };
+    const bot = createBudgetVideoBot({
+      session: () => session, set: (_id, patch) => { session = { ...session, ...patch }; },
+      async download() { return image; },
+      async run(_ctx, _dbId, input) { request = input; },
+      error(error) { throw error; },
+    });
+    await bot.callback(ctx, 'mode_bvideo_muse2');
+    const id = session.budgetVideo.id;
+    await bot.callback(ctx, `bvideo_ratio_169:${id}`);
+    for (let i = 1; i <= 10; i++) {
+      ctx.message = { photo: [{ file_id: `ref-${i}`, file_size: 100 }] };
+      await bot.message(ctx);
+      assert.equal(session.budgetVideo.images.length, i);
+      assert.equal(session.mode, i < 10 ? 'budget_video_image' : 'budget_video_prompt');
+    }
+    ctx.message = { text: 'Create a cinematic scene' };
+    await bot.message(ctx);
+    assert.equal(request?.images.length, 10);
+  }
   const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
   assert(source.includes("return budgetVideoBot.callback(ctx, data)"));
   assert(source.includes("return budgetVideoBot.message(ctx)"));
@@ -258,6 +322,6 @@ async function wizard() {
 
 async function main() {
   await contracts(); await suspendedAccounts(); await billing(); await wizard();
-  console.log('PASS four Rp500 video packages: real request contracts, menu wizard, stale buttons, duplicate prompts, persistent cooldown scopes, accepted-job safety and full failed-delivery refunds. No paid API calls.');
+  console.log('PASS five budget video packages: MUSE 2 30s/720p contract and 10-image wizard, legacy routes, pricing, stale buttons, duplicate prompts and full failed-delivery refunds. No paid API calls.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

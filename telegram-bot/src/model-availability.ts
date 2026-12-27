@@ -8,6 +8,7 @@ export type ModelControlItem = {
 export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_vela', label: 'Vela AI', group: 'Video', callbacks: ['mode_bvideo_vela'] },
   { key: 'video_muse', label: 'MUSE AI', group: 'Video', callbacks: ['mode_bvideo_muse'] },
+  { key: 'video_muse2', label: 'MUSE 2 · 30 detik · 720p', group: 'Video', callbacks: ['mode_bvideo_muse2'] },
   { key: 'video_ltx_budget', label: 'LTX 2.5 Paket Hemat', group: 'Video', callbacks: ['mode_bvideo_deapi_ltx'] },
   { key: 'video_h3_budget', label: 'MiniMax H3 Turbo Paket Hemat', group: 'Video', callbacks: ['mode_bvideo_deapi_h3'] },
   { key: 'video_genjutsu', label: 'Genjutsu', group: 'Video', callbacks: ['mode_genjutsu'] },

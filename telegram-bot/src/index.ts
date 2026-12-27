@@ -3199,7 +3199,7 @@ function isKlingMotionControlAvailable(): boolean {
 function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
   const rows = [
     ...Object.entries(BUDGET_VIDEO_MODELS).map(([key, config]) => [
-      Markup.button.callback(`${config.label} · ${config.duration} detik · ${config.quality} · Rp500`, `mode_bvideo_${key}`),
+      Markup.button.callback(`${config.label} · ${config.duration} detik · ${config.quality} · ${formatRupiah(config.price)}`, `mode_bvideo_${key}`),
     ]),
     [Markup.button.callback('🕹️ Kling Motion Control', 'menu_kling_list')],
     [Markup.button.callback('🎬 Heygen Video · 15 detik · 1080p', 'mode_har_heygen')],
@@ -3950,7 +3950,7 @@ function hargaText(
     line('audio_lipsync', `AI Lipsync (semua model) — ${formatRupiah(MODEL_PRICES.lipsync)}`),
     line('audio_generation', `AI Audio (semua model) — ${formatRupiah(MODEL_PRICES.audio)}`),
     ...Object.entries(BUDGET_VIDEO_MODELS).map(([key, config]) =>
-      line(`video_${key === 'deapi_ltx' ? 'ltx_budget' : key === 'deapi_h3' ? 'h3_budget' : key}`, `${config.label} (${config.duration} detik · ${config.quality}) — Rp500`)),
+      line(`video_${key === 'deapi_ltx' ? 'ltx_budget' : key === 'deapi_h3' ? 'h3_budget' : key}`, `${config.label} (${config.duration} detik · ${config.quality}) — ${formatRupiah(config.price)}`)),
   ].filter(Boolean);
   const imageLines = [
     line('image_seedream', `Seedream 2.7 4K — ${formatRupiah(MODEL_PRICES.seedream)} 🔥PROMO`),
@@ -4532,7 +4532,7 @@ const budgetVideoBot = createBudgetVideoBot({
       }),
       deliver: async url => {
         const delivered = await sendResult(chatId, url,
-          `${config.label} · ${config.duration} detik · ${input.ratio} · ${config.quality}\nRp500/video\n\n/menu untuk buat lagi`, true);
+          `${config.label} · ${config.duration} detik · ${input.ratio} · ${config.quality}\n${formatRupiah(config.price)}/video\n\n/menu untuk buat lagi`, true);
         if (delivered) {
           markGenSuccess(userId);
           await bot.telegram.deleteMessage(chatId, statusId).catch(() => {});
@@ -4546,14 +4546,14 @@ const budgetVideoBot = createBudgetVideoBot({
         await notifyGenerationFailure(chatId, statusId, error);
       },
       refund: async () => { await addSaldo(dbUserId, config.price); },
-      refunded: async () => { await bot.telegram.sendMessage(chatId, 'Saldo Rp500 dikembalikan karena video tidak berhasil dikirim.').catch(() => {}); },
+      refunded: async () => { await bot.telegram.sendMessage(chatId, `Saldo ${formatRupiah(config.price)} dikembalikan karena video tidak berhasil dikirim.`).catch(() => {}); },
       release: () => releaseGenerating(dbUserId),
     });
   },
   error: () => {
     console.error('[budget-video] background completion/refund failed');
     const owner = process.env.PICSART_OWNER_CHAT_ID;
-    if (owner) void bot.telegram.sendMessage(owner, 'Paket video Rp500 mengalami kegagalan penyelesaian. Periksa log dan saldo; jangan ulangi job provider secara otomatis.').catch(() => {});
+    if (owner) void bot.telegram.sendMessage(owner, 'Paket video hemat mengalami kegagalan penyelesaian. Periksa log dan saldo; jangan ulangi job provider secara otomatis.').catch(() => {});
   },
 });
 

@@ -223,7 +223,7 @@ const expected = [
   'mode_seedance12',
   'mode_ntvideo', 'mode_ntvideo_magi', 'mode_ntvideo_standard',
   'mode_genjutsu',
-  'mode_bvideo_vela', 'mode_bvideo_muse', 'mode_bvideo_deapi_ltx', 'mode_bvideo_deapi_h3',
+  'mode_bvideo_vela', 'mode_bvideo_muse', 'mode_bvideo_muse2', 'mode_bvideo_deapi_ltx', 'mode_bvideo_deapi_h3',
   'menu_kling_list', 'mode_har_heygen',
   'mode_pi2v_seedance_2_mini', 'mode_pi2v_seedance_2_fast', 'mode_pi2v_seedance_2',
   'mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance26_flash', 'mode_api_finder_kling45', 'mode_seedance25_p2',
@@ -241,6 +241,9 @@ const expected = [
   'mode_gomni11_flora', 'mode_rw', 'mode_sora', 'mode_veofast', 'mode_veolite', 'mode_veo31',
   'mode_minimax_h3', 'mode_vgenv_h3', 'mode_gomni', 'mode_gomni12',
 ];
+const muse2Button = modelRows.flat().find((button: any) => button.callback_data === 'mode_bvideo_muse2');
+assert.equal(muse2Button.text, 'MUSE 2 · 30 detik · 720p · Rp3.000');
+assert.doesNotMatch(muse2Button.text, /SnapGen/i, 'Customer-facing menu hides the backend name');
 assert.deepEqual(modelRows.flat().map((b: any) => b.callback_data).sort(), [...expected].sort());
 assert.equal(main.flat().filter((b: any) => b.callback_data === 'menu_video').length, 1);
 assert(!main.flat().some((b: any) => expected.includes(b.callback_data)), 'No flat video list in main menu');
@@ -280,7 +283,7 @@ for (const family of VIDEO_FAMILIES) {
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
 assert.deepEqual(counts, { kling: 14, seedance: 19, magi: 1, genjutsu: 1, veo: 3, wan: 6, minimax: 4, xclip: 1,
-  gemini: 3, ltx: 3, grok: 1, pixverse: 3, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 1 });
+  gemini: 3, ltx: 3, grok: 1, pixverse: 3, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 2 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);
 assert.equal(buildVideoMenuScreen('menu_video_family_invalid', modelRows), undefined);
@@ -318,6 +321,6 @@ async function mainTest() {
   const mcStart = source.indexOf("if (data === 'menu_kling_list')");
   const mcBranch = source.slice(mcStart, source.indexOf('\n  }\n', mcStart));
   for (const back of ['menu_video_family_kling', 'menu_video', 'back_main']) assert(mcBranch.includes(`'${back}'`));
-  console.log(`Video menu passed: ${VIDEO_FAMILIES.length} families, all ${expected.length} entries including four Rp500 packages, navigation and draft guards; no paid API calls.`);
+  console.log(`Video menu passed: ${VIDEO_FAMILIES.length} families, all ${expected.length} entries including five budget packages, navigation and draft guards; no paid API calls.`);
 }
 mainTest().catch(error => { console.error(error); process.exitCode = 1; });

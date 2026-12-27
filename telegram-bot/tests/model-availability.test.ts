@@ -20,6 +20,7 @@ async function main() {
   assert.equal(modelControlKeyForCallback('floraimg_select_0_2'), 'image_flora');
   assert.equal(modelControlKeyForCallback('mode_mage_banana3'), 'image_mage_banana3_8k');
   assert.equal(modelControlKeyForCallback('mode_mage_seedream55'), 'image_mage_seedream55_4k');
+  assert.equal(modelControlKeyForCallback('mode_bvideo_muse2'), 'video_muse2');
   assert.equal(modelControlKeyForCallback('mode_pi2v_pixverse_v7_fusion'), 'video_pixverse_v7_fusion');
   assert.equal(modelControlKeyForCallback('mode_mage_pixverse7'), 'video_mage_pixverse7');
   assert.equal(modelControlKeyForCallback('mode_mage_seedance26_flash'), 'video_mage_seedance26_flash');

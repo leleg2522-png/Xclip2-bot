@@ -19,7 +19,7 @@ export const VIDEO_FAMILIES = [
   { id: 'heygen', label: 'Heygen' },
   { id: 'creatify', label: 'Creatify' },
   { id: 'vela', label: 'Vela AI' },
-  { id: 'muse', label: 'MUSE AI' },
+  { id: 'muse', label: 'MUSE' },
 ] as const;
 export type VideoFamilyId = typeof VIDEO_FAMILIES[number]['id'];
 const FAMILY_PREFIX = 'menu_video_family_';
@@ -33,7 +33,7 @@ export function videoFamilyForCallback(data: string): VideoFamilyId | undefined 
   if (data === 'mode_genjutsu') return 'genjutsu';
   if (data === 'mode_api_finder_kling45') return 'kling';
   if (data === 'mode_bvideo_vela') return 'vela';
-  if (data === 'mode_bvideo_muse') return 'muse';
+  if (data === 'mode_bvideo_muse' || data === 'mode_bvideo_muse2') return 'muse';
   if (data === 'mode_bvideo_deapi_ltx') return 'ltx';
   if (data === 'mode_bvideo_deapi_h3') return 'minimax';
   if (data === 'menu_kling_list' || data.startsWith('mode_pi2v_kling_')

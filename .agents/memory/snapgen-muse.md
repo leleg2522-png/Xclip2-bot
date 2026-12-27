@@ -15,6 +15,20 @@ gambar harga 500” and the video price with “harga 500 per video”.
 saldo and failed-delivery refund rules. This selling-price decision does not
 authorize owner-funded live generation tests or establish video durations.
 
+MUSE 2 Video is a separate package from the existing ten-second MUSE AI Video.
+The user selected 30 seconds at 720p for Rp3,000 per video. The official
+SnapGen documentation supports 3–30 seconds, up to 10 images, and estimates
+six credits for a 26–30 second request. Keep the older MUSE AI package and
+price unchanged.
+
+**Why:** The user requested MUSE 2 at 30 seconds and explicitly set its sale
+price to Rp3,000; official documentation identifies the separate endpoint,
+fixed 720p output, and image limit.
+
+**How to apply:** Use the MUSE 2-specific route and response name, omit the
+legacy MUSE `model` form field, and do not infer provider credits as the
+customer selling price. Reference: https://docs.snapgen.ai/resources/video-generation-muse-2
+
 Vela AI Video also sells for Rp500 per video.
 
 **Why:** The user explicitly answered 500 when asked the selling price for Vela.
