@@ -17,17 +17,21 @@ authorize owner-funded live generation tests or establish video durations.
 
 MUSE 2 Video is a separate package from the existing ten-second MUSE AI Video.
 The user selected 30 seconds at 720p for Rp3,000 per video. The official
-SnapGen documentation supports 3–30 seconds, up to 10 images, and estimates
-six credits for a 26–30 second request. Keep the older MUSE AI package and
-price unchanged.
+SnapGen documentation supports 3–30 seconds, up to 10 images, or up to 5
+reference videos, and estimates six credits for a 26–30 second request.
+Reference videos cannot be mixed with reference images and should total no
+more than 30 seconds. Keep the older MUSE AI package and price unchanged.
 
 **Why:** The user requested MUSE 2 at 30 seconds and explicitly set its sale
 price to Rp3,000; official documentation identifies the separate endpoint,
-fixed 720p output, and image limit.
+fixed 720p output, and reference-media limits.
 
 **How to apply:** Use the MUSE 2-specific route and response name, omit the
 legacy MUSE `model` form field, and do not infer provider credits as the
-customer selling price. Reference: https://docs.snapgen.ai/resources/video-generation-muse-2
+customer selling price. SnapGen accepts video references up to 50 MB, but
+Telegram's hosted Bot API `getFile` download limit is 20 MB, so cap the bot at
+20 MB per video. References: https://docs.snapgen.ai/resources/video-generation-muse-2
+and https://core.telegram.org/bots/api#getfile
 
 Vela AI Video also sells for Rp500 per video.
 

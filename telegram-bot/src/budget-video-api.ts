@@ -7,14 +7,15 @@ import type { DeapiKeySource } from './deapi-key-pool';
 export const BUDGET_VIDEO_MODELS = {
   vela: { label: 'Vela AI', duration: 5, quality: '720p', price: 500, imageRequired: true, endFrame: true, maxImages: 2 },
   muse: { label: 'MUSE AI', duration: 10, quality: 'resolusi otomatis', price: 500, imageRequired: false, endFrame: false, maxImages: 1 },
-  muse2: { label: 'MUSE 2', duration: 30, quality: '720p', price: 3000, imageRequired: false, endFrame: false, maxImages: 10 },
-  deapi_ltx: { label: 'LTX 2.5 · Paket Hemat', duration: 10, quality: 'native', price: 500, imageRequired: false, endFrame: false, maxImages: 1 },
-  deapi_h3: { label: 'MiniMax H3 Turbo · Paket Hemat', duration: 10, quality: 'native', price: 500, imageRequired: false, endFrame: false, maxImages: 1 },
+  muse2: { label: 'MUSE 2', duration: 30, quality: '720p', price: 3000, imageRequired: false, endFrame: false, maxImages: 10, maxVideos: 5 },
+  deapi_ltx: { label: 'LTX 2.5 · Paket Hemat', duration: 10, quality: 'native', price: 500, imageRequired: false, endFrame: false, maxImages: 1, maxVideos: 0 },
+  deapi_h3: { label: 'MiniMax H3 Turbo · Paket Hemat', duration: 10, quality: 'native', price: 500, imageRequired: false, endFrame: false, maxImages: 1, maxVideos: 0 },
 } as const;
 export type BudgetVideoModel = keyof typeof BUDGET_VIDEO_MODELS;
 export type VideoRatio = '9:16' | '16:9' | '1:1';
 export interface VideoImage { bytes: Buffer; mime: string }
-export interface BudgetVideoInput { model: BudgetVideoModel; ratio: VideoRatio; prompt: string; images: VideoImage[] }
+export interface VideoReference { bytes: Buffer; mime: string }
+export interface BudgetVideoInput { model: BudgetVideoModel; ratio: VideoRatio; prompt: string; images: VideoImage[]; videos: VideoReference[] }
 export function isBudgetVideoModel(value: string): value is BudgetVideoModel {
   return Object.hasOwn(BUDGET_VIDEO_MODELS, value);
 }
@@ -34,6 +35,13 @@ export function validateBudgetVideo(input: BudgetVideoInput) {
   if ((config.imageRequired && !input.images.length) || input.images.length > config.maxImages
     || input.images.some(i => !i.bytes.length || i.bytes.length > 10 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(i.mime))) {
     throw Error('VIDEO_IMAGE_INVALID');
+  }
+  if (input.videos.length && input.model !== 'muse2') throw Error('VIDEO_REFERENCE_MODEL_INVALID');
+  if (input.videos.length > ('maxVideos' in config ? config.maxVideos : 0)
+    || (input.images.length > 0 && input.videos.length > 0)) throw Error('VIDEO_REFERENCE_MODE_CONFLICT');
+  if (input.videos.some(video => !video.bytes.length || video.bytes.length > 50 * 1024 * 1024
+    || !['video/mp4','video/webm','video/quicktime'].includes(video.mime))) {
+    throw Error('VIDEO_REFERENCE_INVALID');
   }
 }
 
@@ -82,6 +90,10 @@ export class BudgetVideoApi {
       const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[image.mime];
       // SnapGen validates the filename extension as well as the Content-Type.
       body.append('files', new Blob([new Uint8Array(image.bytes)], { type: image.mime }), `frame-${i + 1}.${extension}`);
+    });
+    input.videos.forEach((video, i) => {
+      const extension = ({ 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' } as Record<string, string>)[video.mime];
+      body.append('ref_videos', new Blob([new Uint8Array(video.bytes)], { type: video.mime }), `reference-${i + 1}.${extension}`);
     });
     const r = await this.request(`https://api.snapgen.ai/uapi/v1/video-gen/${endpoint}`, {
       method: 'POST', headers, body, signal: AbortSignal.timeout(120_000),

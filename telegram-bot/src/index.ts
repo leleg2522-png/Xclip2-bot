@@ -24,7 +24,7 @@ import { retiredSeedanceVideoEditGuard } from './retired-seedance-video-edit';
 import { isRetiredVideoCallback, retiredVideoModelsGuard } from './retired-video-models';
 import { retiredFloraImagesGuard } from './retired-flora-images';
 import { BUDGET_VIDEO_MODELS, BudgetVideoApi, isBudgetVideoModel } from './budget-video-api';
-import { createBudgetVideoBot, executeBudgetVideoOrder, type BudgetVideoMode, type BudgetVideoDraft } from './budget-video-bot';
+import { createBudgetVideoBot, executeBudgetVideoOrder, MAX_TELEGRAM_VIDEO_REFERENCE_BYTES, type BudgetVideoMode, type BudgetVideoDraft } from './budget-video-bot';
 import { buildVideoMenuScreen } from './video-menu';
 import FormData from 'form-data';
 import { Client, Pool } from 'pg';
@@ -2458,7 +2458,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
   'ntvideo_ratio', 'ntvideo_images', 'ntvideo_prompt',
   'vgenv_ratio', 'vgenv_image', 'vgenv_prompt',
   'genjutsu',
-  'budget_video_ratio', 'budget_video_image', 'budget_video_end', 'budget_video_prompt',
+  'budget_video_ratio', 'budget_video_media', 'budget_video_image', 'budget_video_video', 'budget_video_end', 'budget_video_prompt',
   's25p2_wait_ratio', 's25p2_wait_media', 's25p2_wait_prompt',
   's25p4_ratio', 's25p4_images', 's25p4_prompt',
   'seedance25_edan_480_wait_image', 'seedance25_edan_480_wait_prompt',
@@ -4518,6 +4518,15 @@ const budgetVideoBot = createBudgetVideoBot({
     const mime = ({ jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as Record<string, string>)[m.format ?? ''];
     if (!mime || !bytes.length || bytes.length > 10 * 1024 * 1024 || !m.width || !m.height
       || Math.min(m.width, m.height) < 64 || Math.max(m.width, m.height) > 5000) throw Error('VIDEO_REFERENCE_INVALID');
+    return { bytes, mime };
+  },
+  downloadVideo: async (ctx, fileId, mime) => {
+    const link = await ctx.telegram.getFileLink(fileId);
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer', timeout: 120_000, maxContentLength: MAX_TELEGRAM_VIDEO_REFERENCE_BYTES,
+    });
+    const bytes = Buffer.from(response.data);
+    if (!bytes.length || bytes.length > MAX_TELEGRAM_VIDEO_REFERENCE_BYTES) throw Error('VIDEO_REFERENCE_SIZE_INVALID');
     return { bytes, mime };
   },
   run: async (ctx, dbUserId, input, statusId) => {
