@@ -32,6 +32,10 @@ assert.equal(
   klingMotionEdanRequest('follow the reference', image, video, 14.3, KLING_MOTION_EDAN.primaryModel).model,
   'kling-motion-26-pro',
 );
+assert.equal(
+  klingMotionEdanRequest('follow the reference', image, video, 14.3, KLING_MOTION_EDAN.standardModel).model,
+  'kling-motion-26-standard',
+);
 
 for (const duration of [2.99, 30.01, Number.NaN]) {
   assert.throws(() => klingMotionEdanRequest('', image, video, duration), /INVALID_INPUT/);

@@ -416,6 +416,7 @@ const MODEL_PRICES = {
   chat: 100,           // Chat AI per pesan
   kling_mc: 3500,      // Kling MC3.0 PRO (Picsart Motion Control)
   kling_p3: 4000,      // Kling MC V3.0 PRO P3 (Edanbot primary model)
+  kling_mc_std: 3000,  // Kling MC V3 STD (Edanbot)
   kling_p2: 4000,      // Kling MC V3 PRO P2 (SeaVi)
   seedance25_p2: 20000, // Seedance 2.5 P2, 30 seconds, mandatory 1080p finishing.
   seedance25_flash_p2_15: 5000, // Seedance 2.5 Flash P2, 15 seconds, mandatory 1080p finishing.
@@ -2215,6 +2216,7 @@ interface Session {
   klingP3ImageFileId?: string;
   klingP3VideoFileId?: string;
   klingP3VideoDuration?: number;
+  klingP3Standard?: boolean;
   klingP4ImageFileId?: string;
   klingP4VideoFileId?: string;
   klingP4VideoDuration?: number;
@@ -2519,6 +2521,7 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_kling: 'kling',
     mode_klingp2: 'klingp2',
     mode_klingp3: 'klingp3',
+    mode_klingmcstd: 'klingp3',
     mode_klingp4: 'klingp4',
     mode_klingv3std: 'klingv3std',
     mode_kling21: 'kling21',
@@ -3192,7 +3195,7 @@ const genjutsuFlow = createGenjutsuFlow({
 function isKlingMotionControlAvailable(): boolean {
   return [
     'video_kling_mc_p1', 'video_kling_mc_p2', 'video_kling_mc_p3',
-    'video_kling_mc_p4', 'video_kling_mc_p5', 'video_xclip_motion',
+    'video_kling_mc_p4', 'video_kling_mc_p5', 'video_kling_mc_std', 'video_xclip_motion',
   ].some(key => modelAvailability.isEnabled(key));
 }
 
@@ -3941,6 +3944,7 @@ function hargaText(
     line('video_kling_mc_p1', `Kling MC3.0 PRO — ${formatRupiah(MODEL_PRICES.kling_mc)} 🔥PROMO`),
     line('video_kling_mc_p2', `Kling MC V3 PRO P2 — ${formatRupiah(MODEL_PRICES.kling_p2)} 🔥PROMO`),
     line('video_kling_mc_p3', `Kling MC V3.0 PRO P3 — ${formatRupiah(MODEL_PRICES.kling_p3)} 🔥PROMO`),
+    line('video_kling_mc_std', `Kling MC V3 STD — ${formatRupiah(MODEL_PRICES.kling_mc_std)}`),
     line('video_kling_mc_p4', `${KLING_P4.label} (native) — ${formatRupiah(MODEL_PRICES.kling_p4)}`),
     line('video_kling_mc_p5', `${ALRIZ_KLING_P5.label} (1K/1080p) — ${formatRupiah(MODEL_PRICES.kling_v3_standard)}`),
     line('video_heygen', `Heygen Video (15 detik · 1080p) — ${formatRupiah(promoPrice('heygen', MODEL_PRICES.heygen))}`),
@@ -6396,6 +6400,7 @@ bot.on('callback_query', async (ctx) => {
           [Markup.button.callback('🕹️ Kling MC3.0 PRO 🔥PROMO', 'mode_kling')],
           [Markup.button.callback('🎭 Kling MC V3 PRO P2 🔥PROMO', 'mode_klingp2')],
           [Markup.button.callback('🎭 Kling MC V3.0 PRO P3 🔥PROMO', 'mode_klingp3')],
+          [Markup.button.callback(`🎭 Kling MC V3 STD · ${formatRupiah(MODEL_PRICES.kling_mc_std)}`, 'mode_klingmcstd')],
           [Markup.button.callback(`🎭 ${KLING_P4.label} · native · ${formatRupiah(MODEL_PRICES.kling_p4)}`, 'mode_klingp4')],
           [Markup.button.callback(`🕺 Xclip Motion · 1080p · ${formatRupiah(MODEL_PRICES.xclip_motion)}`, 'mode_har_xclip_motion')],
           [Markup.button.callback(`🎭 ${ALRIZ_KLING_P5.label} · 1K · ${formatRupiah(MODEL_PRICES.kling_v3_standard)}`, 'mode_klingv3std')],
@@ -7712,10 +7717,35 @@ bot.on('callback_query', async (ctx) => {
   // ── Kling MC V3.0 PRO P3 wizard ──
   if (data === 'mode_klingp3') {
     if (!await requireLogin(ctx)) return;
-    setSession(userId, { mode: 'klingp3_wait_image', characterUrlP3: undefined, klingP3ImageFileId: undefined, klingP3VideoFileId: undefined, klingP3VideoDuration: undefined });
+    setSession(userId, { mode: 'klingp3_wait_image', characterUrlP3: undefined, klingP3ImageFileId: undefined, klingP3VideoFileId: undefined, klingP3VideoDuration: undefined, klingP3Standard: false });
     return ctx.editMessageText(
       `🎭 *Kling MC V3.0 PRO P3*\n\n` +
       `Harga: *${formatRupiah(MODEL_PRICES.kling_p3)}* per video\n\n` +
+      'Resolusi mengikuti hasil asli model.\n\n' +
+      '*Langkah 1:* Kirim *foto karakter* yang ingin dianimasikan.\n\n' +
+      '⚠️ *Syarat foto:*\n' +
+      '• Tampilkan seluruh tubuh dari depan\n' +
+      '• Bukan close-up wajah\n' +
+      '• Resolusi min. 300px, maks 10MB\n' +
+      '• Format: JPG, PNG\n\n' +
+      'ℹ️ Video referensi gerakan: *3–30 detik*, maksimal *15MB*.',
+      { parse_mode: 'Markdown' }
+    );
+  }
+
+  if (data === 'mode_klingmcstd') {
+    if (!await requireLogin(ctx)) return;
+    setSession(userId, {
+      mode: 'klingp3_wait_image',
+      characterUrlP3: undefined,
+      klingP3ImageFileId: undefined,
+      klingP3VideoFileId: undefined,
+      klingP3VideoDuration: undefined,
+      klingP3Standard: true,
+    });
+    return ctx.editMessageText(
+      `🎭 *Kling MC V3 STD*\n\n` +
+      `Harga: *${formatRupiah(MODEL_PRICES.kling_mc_std)}* per video\n\n` +
       'Resolusi mengikuti hasil asli model.\n\n' +
       '*Langkah 1:* Kirim *foto karakter* yang ingin dianimasikan.\n\n' +
       '⚠️ *Syarat foto:*\n' +
@@ -10961,10 +10991,12 @@ bot.on('text', async (ctx) => {
     const characterUrlP3 = draft.klingP3ImageFileId ?? draft.characterUrlP3;
     const videoFileIdP3 = draft.klingP3VideoFileId;
     const videoDurationP3 = draft.klingP3VideoDuration;
+    const isStandard = draft.klingP3Standard === true;
     const dbUserId = draft.dbUserId;
-    setSession(userId, { mode: 'idle', characterUrlP3: undefined, klingP3ImageFileId: undefined, klingP3VideoFileId: undefined, klingP3VideoDuration: undefined });
-    const statusMsg = await ctx.reply(`⏳ Memproses Kling MC V3.0 PRO P3...\nHasil dikirim otomatis (~5-20 menit).`);
-    runKlingP3(ctx.chat.id, userId, dbUserId, statusMsg.message_id, characterUrlP3, videoFileIdP3, videoDurationP3, prompt)
+    setSession(userId, { mode: 'idle', characterUrlP3: undefined, klingP3ImageFileId: undefined, klingP3VideoFileId: undefined, klingP3VideoDuration: undefined, klingP3Standard: undefined });
+    const label = isStandard ? 'Kling MC V3 STD' : 'Kling MC V3.0 PRO P3';
+    const statusMsg = await ctx.reply(`⏳ Memproses ${label}...\nHasil dikirim otomatis (~5-20 menit).`);
+    (isStandard ? runKlingMcV3Std : runKlingP3)(ctx.chat.id, userId, dbUserId, statusMsg.message_id, characterUrlP3, videoFileIdP3, videoDurationP3, prompt)
       .catch(e => console.error(`[${userId}] KlingP3 gen error:`, e.message));
     return;
   }
@@ -13474,6 +13506,34 @@ async function runKlingP3(
       price: MODEL_PRICES.kling_p3,
       icon: '🎭',
       model: KLING_MOTION_EDAN.primaryModel,
+    },
+    videoDuration,
+  );
+}
+
+async function runKlingMcV3Std(
+  chatId: number,
+  userId: number,
+  dbUserId: number,
+  statusMsgId: number,
+  characterUrl: string,
+  videoFileId: string,
+  videoDuration: number | undefined,
+  prompt: string = ''
+) {
+  return runKlingMotionEdan(
+    chatId,
+    userId,
+    dbUserId,
+    statusMsgId,
+    characterUrl,
+    videoFileId,
+    prompt,
+    {
+      label: 'Kling MC V3 STD',
+      price: MODEL_PRICES.kling_mc_std,
+      icon: '🎭',
+      model: KLING_MOTION_EDAN.standardModel,
     },
     videoDuration,
   );

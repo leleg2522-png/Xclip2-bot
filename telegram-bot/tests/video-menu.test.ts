@@ -28,6 +28,9 @@ assert.match(source, /if \(model === 'happywan'\) return MODEL_PRICES\.picsart_h
 assert.match(source, /line\('video_seedance25_flash_p2_15', `Seedance 2\.5 Flash P2.*MODEL_PRICES\.seedance25_flash_p2_15/);
 assert.match(source, /line\('video_seedance25_flash_p2_30', `Seedance 2\.5 Flash P2.*MODEL_PRICES\.seedance25_flash_p2_30/);
 assert.match(source, /seedance26_flash:\s*15000/);
+assert.match(source, /kling_mc_std:\s*3000/);
+assert.match(source, /line\('video_kling_mc_std'.*Kling MC V3 STD.*MODEL_PRICES\.kling_mc_std/);
+assert.match(source, /Kling MC V3 STD.*mode_klingmcstd/);
 assert.match(source, /line\('video_seedance26_flash'.*MODEL_PRICES\.seedance26_flash/);
 assert.match(source, /mage_seedance26_flash:\s*MAGE_SEEDANCE26_FLASH_PRICE/);
 assert.match(source, /line\('video_mage_seedance26_flash'.*MODEL_PRICES\.mage_seedance26_flash/);
@@ -133,10 +136,12 @@ disabledModelKeys.add('video_kling_mc_p2');
 const availableVideoRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert(!availableVideoRows.flat().some((button: any) => button.callback_data === 'mode_klingp2'));
 assert(availableVideoRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
-for (const key of ['video_kling_mc_p1', 'video_kling_mc_p3', 'video_kling_mc_p4', 'video_kling_mc_p5', 'video_xclip_motion']) disabledModelKeys.add(key);
+for (const key of ['video_kling_mc_p1', 'video_kling_mc_p3', 'video_kling_mc_p4', 'video_kling_mc_p5', 'video_kling_mc_std', 'video_xclip_motion']) disabledModelKeys.add(key);
 const noMotionControlRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert(!noMotionControlRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
 disabledModelKeys.clear();
+assert.equal(modelControlKeyForCallback('mode_klingmcstd'), 'video_kling_mc_std');
+assert.equal(vm.runInContext("generationDraftKindForStart('mode_klingmcstd')", context), 'klingp3');
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_p2').text, /Rp20\.000/);
 assert.match(modelRows.flat().find((b: any) => b.callback_data === 'mode_seedance25_flash_p2_15').text,
   /Seedance 2\.5 Flash P2.*15s.*1080p.*Rp5\.000/);

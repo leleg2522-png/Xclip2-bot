@@ -86,6 +86,19 @@ Edanbot-backed products, with separate request builders and model identifiers.
 Use the verified Edanbot Motion contract and primary model for P3. P2 now has
 its own SeaVi contract and encrypted pool. Do not route P4/P5 through Edanbot.
 
+## Kling Motion V3 Standard
+
+Edanbot's Standard Motion Control uses model ID `kling-motion-26-standard`,
+separate from the Pro model. It accepts the same Motion Control fields and
+reference-media pair; the user-facing product is **Kling MC V3 STD**.
+
+**Why:** The supplied HAR showed a successful Standard submission with the
+same image/video/prompt contract used by Motion Control.
+
+**How to apply:** Keep Standard and Pro as distinct selectable models and
+prices. Use the existing Edanbot cookie pool, direct connection, upload, and
+polling flow; never expose the provider name in customer-facing messages.
+
 ## Edanbot API flow
 - Auth: `EDANBOT_COOKIE` secret. It is the value of a Flask **signed** `session=` cookie. Normalize: prepend `session=` if missing (users often paste only the value → 401 without the prefix).
 - **Never route edanbot via Decodo proxy:** on Railway the proxy answers 407 (proxy auth) for these calls. Use a plain no-proxy axios client. The cookie is signed, not IP-bound, so direct calls work from any IP.

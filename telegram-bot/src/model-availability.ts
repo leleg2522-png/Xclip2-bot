@@ -75,6 +75,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_kling_mc_p2', label: 'Kling Motion Control P2', group: 'Video', callbacks: ['mode_klingp2'] },
   { key: 'video_kling_mc_p3', label: 'Kling Motion Control P3', group: 'Video', callbacks: ['mode_klingp3'] },
   { key: 'video_kling_mc_p4', label: 'Kling Motion Control P4', group: 'Video', callbacks: ['mode_klingp4'] },
+  { key: 'video_kling_mc_std', label: 'Kling MC V3 STD', group: 'Video', callbacks: ['mode_klingmcstd'] },
   { key: 'video_xclip_motion', label: 'Xclip Motion', group: 'Video', callbacks: ['mode_har_xclip_motion'] },
   { key: 'video_kling_mc_p5', label: 'Kling Motion Control P5', group: 'Video', callbacks: ['mode_klingv3std'] },
   { key: 'image_seedream', label: 'Seedream 2.7', group: 'Gambar', callbacks: ['mode_seedream'] },

@@ -3,12 +3,14 @@ import { randomUUID } from 'node:crypto';
 export const KLING_MOTION_EDAN = {
   model: 'kling-motion-26-pro--secondary',
   primaryModel: 'kling-motion-26-pro',
+  standardModel: 'kling-motion-26-standard',
   minReferenceSeconds: 3,
   maxReferenceSeconds: 30,
 } as const;
 export type KlingMotionEdanModel =
   | typeof KLING_MOTION_EDAN.model
-  | typeof KLING_MOTION_EDAN.primaryModel;
+  | typeof KLING_MOTION_EDAN.primaryModel
+  | typeof KLING_MOTION_EDAN.standardModel;
 
 export type KlingMotionEdanAsset = {
   type: 'image' | 'video';
@@ -54,7 +56,7 @@ export function klingMotionEdanRequest(
   if (typeof prompt !== 'string'
     || !isEdanbotAsset(image, 'image')
     || !isEdanbotAsset(video, 'video')
-    || ![KLING_MOTION_EDAN.model, KLING_MOTION_EDAN.primaryModel].includes(model)
+    || ![KLING_MOTION_EDAN.model, KLING_MOTION_EDAN.primaryModel, KLING_MOTION_EDAN.standardModel].includes(model)
     || !Number.isFinite(duration)
     || duration < KLING_MOTION_EDAN.minReferenceSeconds
     || duration > KLING_MOTION_EDAN.maxReferenceSeconds) {

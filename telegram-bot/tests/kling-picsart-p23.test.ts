@@ -44,7 +44,7 @@ function harness(failure?: 'provider' | 'delivery') {
     Buffer,
     KLING_MOTION_EDAN,
     generateKlingMotionEdan,
-    MODEL_PRICES: { kling_mc: 3500, kling_p2: 4000, kling_p3: 4000, kling_p4: 2500 },
+    MODEL_PRICES: { kling_mc: 3500, kling_p2: 4000, kling_p3: 4000, kling_mc_std: 3000, kling_p4: 2500 },
     KLING_P4: { label: 'Kling MC V3 Pro P4' },
     KLING_MAX_REF_SECONDS: 16,
     KLING_P2_P3_MAX_REF_SECONDS: 30,
@@ -146,21 +146,37 @@ async function checkThirtyOneSecondsRejectedBeforeCharge() {
   assert.match(h.calls.statuses.join(' '), /Maksimal 30 detik/);
 }
 
+async function checkStandard() {
+  const h = harness();
+  await h.context.runKlingMcV3Std(1, 2, 3, 4, 'photo-id', 'video-id', 14.3, 'Follow this motion.');
+  assert.deepEqual(h.calls.charges, [3000]);
+  assert.equal(h.calls.submissions.length, 1);
+  assert.equal(h.calls.submissions[0].model, 'kling-motion-26-standard');
+  assert.equal(h.calls.deliveries[0].caption, '🎭 Kling MC V3 STD\n\n/menu untuk buat lagi');
+  assert.deepEqual(h.calls.refunds, []);
+  assert.equal(h.calls.usage, 1);
+  assert.doesNotMatch(h.calls.statuses.join(' ') + h.calls.messages.join(' '), /Edanbot|edanbot\.digital|provider/i);
+}
+
 async function checkFailuresRefundTheExistingPackagePrice() {
   for (const failure of ['provider', 'delivery'] as const) {
-    const h = harness(failure);
-    await h.context.runKlingP3(1, 2, 3, 4, 'photo-id', 'video-id', 14.3, 'move');
-    assert.deepEqual(h.calls.charges, [4000]);
-    assert.deepEqual(h.calls.refunds, [4000]);
-    assert.equal(h.calls.usage, 0);
-    assert.equal(h.calls.successes, 0);
-    assert.equal(h.calls.releases, 1);
-    if (failure === 'provider') assert.equal(h.calls.submissions.length, 1, 'accepted jobs must not be resubmitted');
+    for (const price of [4000, 3000] as const) {
+      const h = harness(failure);
+      const runner = price === 3000 ? h.context.runKlingMcV3Std : h.context.runKlingP3;
+      await runner(1, 2, 3, 4, 'photo-id', 'video-id', 14.3, 'move');
+      assert.deepEqual(h.calls.charges, [price]);
+      assert.deepEqual(h.calls.refunds, [price]);
+      assert.equal(h.calls.usage, 0);
+      assert.equal(h.calls.successes, 0);
+      assert.equal(h.calls.releases, 1);
+      if (failure === 'provider') assert.equal(h.calls.submissions.length, 1, 'accepted jobs must not be resubmitted');
+    }
   }
 }
 
 async function main() {
   await checkP3();
+  await checkStandard();
   await checkThirtyOneSecondsRejectedBeforeCharge();
   await checkFailuresRefundTheExistingPackagePrice();
   console.log('Kling MC P3 remains on Edanbot: model routing, HAR payload, 30s cap, package price and refunds passed.');
