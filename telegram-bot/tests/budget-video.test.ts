@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BUDGET_VIDEO_MODELS, BudgetVideoApi, type BudgetVideoInput, type BudgetVideoModel, type VideoReference } from '../src/budget-video-api';
+import { BUDGET_VIDEO_MAX_PROMPT_CHARS, BUDGET_VIDEO_MODELS, BudgetVideoApi, type BudgetVideoInput, type BudgetVideoModel, type VideoReference } from '../src/budget-video-api';
 import { createBudgetVideoBot, executeBudgetVideoOrder } from '../src/budget-video-bot';
 import { readFileSync } from 'node:fs';
 
@@ -279,6 +279,7 @@ async function wizard() {
     for (const withImage of [false, true]) {
     let session: any = { mode: 'idle', dbUserId: 7 }, runs = 0;
     const replies: string[] = [], requests: BudgetVideoInput[] = [];
+    let promptDownloads = 0;
     const ctx: any = { from: { id: 1 }, chat: { id: 1 }, message: {},
       async reply(text: string) { replies.push(text); return { message_id: 1 }; },
       async editMessageText(text: string) { replies.push(text); },
@@ -287,6 +288,12 @@ async function wizard() {
       session: () => session, set: (_id, patch) => { session = { ...session, ...patch }; },
       async download() { return image; },
       async downloadVideo(_ctx, _fileId, mime) { return { ...video, mime }; },
+      async downloadPrompt(_ctx, fileId, maxBytes) {
+        promptDownloads++;
+        assert.equal(fileId, 'prompt-file');
+        assert.equal(maxBytes, BUDGET_VIDEO_MAX_PROMPT_CHARS * 4 + 3);
+        return Buffer.from('Full prompt imported from TXT');
+      },
       async run(_ctx, dbId, request) { assert.equal(dbId, 7); runs++; requests.push(request); },
       error(error) { throw error; },
     });
@@ -319,10 +326,16 @@ async function wizard() {
       await bot.callback(ctx, `bvideo_skip:${id}`);
     }
     assert.equal(session.mode, 'budget_video_prompt');
-    ctx.message = { text: 'Make a cinematic scene' };
+    ctx.message = model === 'muse' || model === 'muse2'
+      ? { document: { file_id: 'prompt-file', file_name: 'prompt.txt', mime_type: 'text/plain', file_size: 30 } }
+      : { text: 'Make a cinematic scene' };
     await Promise.all([bot.message(ctx), bot.message(ctx)]);
     assert.equal(runs, 1, 'Concurrent prompts submit only one order');
     assert.equal(session.mode, 'idle'); assert.equal(requests[0].model, model);
+    assert.equal(requests[0].prompt, model === 'muse' || model === 'muse2'
+      ? 'Full prompt imported from TXT' : 'Make a cinematic scene');
+    assert.equal(promptDownloads, model === 'muse' || model === 'muse2' ? 1 : 0,
+      'MUSE TXT uploads are read once even when Telegram delivers a duplicate update');
     assert.equal(requests[0].images.length, model === 'vela' ? (withImage ? 2 : 1) : (withImage ? 1 : 0));
     }
   }
@@ -334,6 +347,7 @@ async function wizard() {
       session: () => session, set: (_id, patch) => { session = { ...session, ...patch }; },
       async download() { return image; },
       async downloadVideo(_ctx, _fileId, mime) { return { ...video, mime }; },
+      async downloadPrompt() { return Buffer.from('Unused'); },
       async run(_ctx, _dbId, input) { request = input; },
       error(error) { throw error; },
     });
@@ -359,6 +373,7 @@ async function wizard() {
       session: () => session, set: (_id, patch) => { session = { ...session, ...patch }; },
       async download() { return image; },
       async downloadVideo(_ctx, _fileId, mime) { return { ...video, mime }; },
+      async downloadPrompt() { return Buffer.from('Unused'); },
       async run(_ctx, _dbId, input) { request = input; },
       error(error) { throw error; },
     });

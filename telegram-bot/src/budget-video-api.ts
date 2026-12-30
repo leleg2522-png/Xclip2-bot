@@ -11,6 +11,7 @@ export const BUDGET_VIDEO_MODELS = {
   deapi_ltx: { label: 'LTX 2.5 · Paket Hemat', duration: 10, quality: 'native', price: 500, imageRequired: false, endFrame: false, maxImages: 1, maxVideos: 0 },
   deapi_h3: { label: 'MiniMax H3 Turbo · Paket Hemat', duration: 10, quality: 'native', price: 500, imageRequired: false, endFrame: false, maxImages: 1, maxVideos: 0 },
 } as const;
+export const BUDGET_VIDEO_MAX_PROMPT_CHARS = 20_000;
 export type BudgetVideoModel = keyof typeof BUDGET_VIDEO_MODELS;
 export type VideoRatio = '9:16' | '16:9' | '1:1';
 export interface VideoImage { bytes: Buffer; mime: string }
@@ -30,7 +31,7 @@ function snapgenVideoFailure(history: any): Error {
 
 export function validateBudgetVideo(input: BudgetVideoInput) {
   if (!isBudgetVideoModel(input.model) || !['9:16', '16:9', '1:1'].includes(input.ratio)
-    || !input.prompt.trim() || input.prompt.length > 20_000) throw Error('VIDEO_INPUT_INVALID');
+    || !input.prompt.trim() || input.prompt.length > BUDGET_VIDEO_MAX_PROMPT_CHARS) throw Error('VIDEO_INPUT_INVALID');
   const config = BUDGET_VIDEO_MODELS[input.model];
   if ((config.imageRequired && !input.images.length) || input.images.length > config.maxImages
     || input.images.some(i => !i.bytes.length || i.bytes.length > 10 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(i.mime))) {

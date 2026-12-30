@@ -4533,6 +4533,13 @@ const budgetVideoBot = createBudgetVideoBot({
     if (!bytes.length || bytes.length > MAX_TELEGRAM_VIDEO_REFERENCE_BYTES) throw Error('VIDEO_REFERENCE_SIZE_INVALID');
     return { bytes, mime };
   },
+  downloadPrompt: async (ctx, fileId, maxBytes) => {
+    const link = await retryTelegramFileRead<{ href: string }>(() => ctx.telegram.getFileLink(fileId));
+    const response = await telegramHttp.get(link.href, {
+      responseType: 'arraybuffer', timeout: 30_000, maxContentLength: maxBytes,
+    });
+    return Buffer.from(response.data);
+  },
   run: async (ctx, dbUserId, input, statusId) => {
     const config = BUDGET_VIDEO_MODELS[input.model], chatId = ctx.chat.id, userId = ctx.from.id;
     await executeBudgetVideoOrder(input, {

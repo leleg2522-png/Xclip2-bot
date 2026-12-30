@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Markup } from 'telegraf';
-import { BUDGET_VIDEO_MODELS, isBudgetVideoModel, type BudgetVideoInput, type BudgetVideoModel, type VideoImage, type VideoReference, type VideoRatio } from './budget-video-api';
+import { BUDGET_VIDEO_MAX_PROMPT_CHARS, BUDGET_VIDEO_MODELS, isBudgetVideoModel, type BudgetVideoInput, type BudgetVideoModel, type VideoImage, type VideoReference, type VideoRatio } from './budget-video-api';
+import { decodeSeedance25Txt, validateSeedance25TxtDocument } from './seedance25-prompt';
 
 export const MAX_TELEGRAM_VIDEO_REFERENCE_BYTES = 20 * 1024 * 1024;
 export type BudgetVideoMode = 'budget_video_ratio' | 'budget_video_media' | 'budget_video_image' | 'budget_video_video' | 'budget_video_end' | 'budget_video_prompt';
@@ -12,6 +13,7 @@ export function createBudgetVideoBot(deps: {
   set(id: number, data: any): void;
   download(ctx: any, fileId: string): Promise<VideoImage>;
   downloadVideo(ctx: any, fileId: string, mime: string): Promise<VideoReference>;
+  downloadPrompt(ctx: any, fileId: string, maxBytes: number): Promise<Buffer>;
   run(ctx: any, dbUserId: number, input: BudgetVideoInput, statusId: number): Promise<void>;
   error(error: unknown): void;
 }) {
@@ -44,7 +46,7 @@ export function createBudgetVideoBot(deps: {
     const [action, token] = data.split(':');
     const draft = active(id, token);
     if (!draft) return ctx.reply('Tombol ini sudah tidak aktif. Gunakan /menu.');
-    if (draft.loading) return ctx.reply('Foto masih diperiksa. Tunggu sebentar.');
+    if (draft.loading) return ctx.reply('Input masih diperiksa. Tunggu sebentar.');
     if (action.startsWith('bvideo_ratio_') && deps.session(id).mode === 'budget_video_ratio') {
       const ratio = ({ '916':'9:16', '169':'16:9', '11':'1:1' } as const)[action.slice('bvideo_ratio_'.length) as '916'];
       if (!ratio) return;
@@ -74,22 +76,22 @@ export function createBudgetVideoBot(deps: {
     }
     if (action === 'bvideo_media_prompt' && draft.model === 'muse2' && deps.session(id).mode === 'budget_video_media') {
       deps.set(id, { mode: 'budget_video_prompt' });
-      return ctx.editMessageText('Kirim prompt videonya sebagai pesan teks (maksimal 20.000 karakter). /menu untuk batal.');
+      return ctx.editMessageText('Kirim prompt videonya sebagai pesan teks atau file .txt UTF-8 (maksimal 20.000 karakter). /menu untuk batal.');
     }
     if (action === 'bvideo_images_done' && deps.session(id).mode === 'budget_video_image'
       && draft.model === 'muse2' && draft.images.length > 0) {
       deps.set(id, { mode: 'budget_video_prompt' });
-      return ctx.reply('Foto referensi selesai. Kirim prompt video (maksimal 20.000 karakter). /menu untuk batal.');
+      return ctx.reply('Foto referensi selesai. Kirim prompt teks atau file .txt UTF-8 (maksimal 20.000 karakter). /menu untuk batal.');
     }
     if (action === 'bvideo_videos_done' && deps.session(id).mode === 'budget_video_video'
       && draft.model === 'muse2' && draft.videos.length > 0) {
       deps.set(id, { mode: 'budget_video_prompt' });
-      return ctx.reply('Video referensi selesai. Kirim prompt video (maksimal 20.000 karakter). /menu untuk batal.');
+      return ctx.reply('Video referensi selesai. Kirim prompt teks atau file .txt UTF-8 (maksimal 20.000 karakter). /menu untuk batal.');
     }
     if (action === 'bvideo_skip' && (deps.session(id).mode === 'budget_video_end'
       || (deps.session(id).mode === 'budget_video_image' && !draft.images.length && !BUDGET_VIDEO_MODELS[draft.model].imageRequired))) {
       deps.set(id, { mode: 'budget_video_prompt' });
-      return ctx.editMessageText('Kirim prompt videonya sebagai pesan teks (maksimal 20.000 karakter). /menu untuk batal.');
+      return ctx.editMessageText('Kirim prompt teks atau file .txt UTF-8 (maksimal 20.000 karakter). /menu untuk batal.');
     }
     return ctx.reply('Pilihan sudah tidak aktif. Ikuti langkah yang sedang berjalan.');
   }
@@ -97,7 +99,7 @@ export function createBudgetVideoBot(deps: {
     const id = ctx.from.id, session = deps.session(id), draft = session.budgetVideo;
     if (!draft) return ctx.reply('Draft tidak ditemukan. Gunakan /menu.');
     const msg = ctx.message;
-    if (draft.loading) return ctx.reply('Foto masih diperiksa. Tunggu sebentar.');
+    if (draft.loading) return ctx.reply('Input masih diperiksa. Tunggu sebentar.');
     if (session.mode === 'budget_video_video' && draft.model === 'muse2') {
       const candidate = msg.video ?? msg.document;
       const mime = msg.video?.mime_type ?? msg.document?.mime_type;
@@ -107,7 +109,7 @@ export function createBudgetVideoBot(deps: {
       if ((candidate.file_size ?? 0) > MAX_TELEGRAM_VIDEO_REFERENCE_BYTES) return ctx.reply('Ukuran video maksimal 20 MB melalui bot Telegram.');
       if (draft.videos.length >= BUDGET_VIDEO_MODELS.muse2.maxVideos) {
         deps.set(id, { mode: 'budget_video_prompt' });
-        return ctx.reply('Batas 5 video referensi tercapai. Kirim prompt videonya.');
+        return ctx.reply('Batas 5 video referensi tercapai. Kirim prompt teks atau file .txt UTF-8.');
       }
       deps.set(id, { budgetVideo: { ...draft, loading: true } });
       let video: VideoReference;
@@ -122,7 +124,7 @@ export function createBudgetVideoBot(deps: {
       deps.set(id, { mode: hasMore ? 'budget_video_video' : 'budget_video_prompt', budgetVideo: next });
       return ctx.reply(hasMore
         ? `Video diterima (${next.videos.length}/5). Kirim video lain atau tekan Selesai Unggah Video.`
-        : 'Batas 5 video referensi tercapai. Kirim prompt videonya.',
+        : 'Batas 5 video referensi tercapai. Kirim prompt teks atau file .txt UTF-8.',
       hasMore ? controls(next, false, false, true) : undefined);
     }
     if (session.mode === 'budget_video_image' || session.mode === 'budget_video_end') {
@@ -146,12 +148,42 @@ export function createBudgetVideoBot(deps: {
       deps.set(id, { mode: wantEnd || wantsMoreImages ? (wantEnd ? 'budget_video_end' : 'budget_video_image') : 'budget_video_prompt', budgetVideo: next });
       return ctx.reply(wantEnd ? 'Foto awal diterima. Kirim foto akhir opsional, atau pilih Tanpa Foto Akhir.'
         : wantsMoreImages ? `Foto diterima (${next.images.length}/${config.maxImages}). Kirim foto lain atau tekan Selesai Unggah Foto.`
-        : 'Foto diterima. Kirim prompt videonya (maksimal 20.000 karakter). /menu untuk batal.',
+        : 'Foto diterima. Kirim prompt teks atau file .txt UTF-8 (maksimal 20.000 karakter). /menu untuk batal.',
       wantEnd ? controls(next, true) : wantsMoreImages ? controls(next, false, true) : undefined);
     }
     if (session.mode !== 'budget_video_prompt') return ctx.reply('Pilih rasio terlebih dahulu.');
-    const prompt = typeof msg.text === 'string' ? msg.text.trim() : '';
-    if (!prompt || prompt.length > 20_000) return ctx.reply('Kirim prompt teks 1–20.000 karakter.');
+    let prompt: string;
+    if (typeof msg.text === 'string') {
+      prompt = msg.text.trim();
+      if (!prompt || prompt.length > BUDGET_VIDEO_MAX_PROMPT_CHARS) {
+        return ctx.reply('Kirim prompt teks 1–20.000 karakter atau file .txt UTF-8.');
+      }
+    } else if (msg.document) {
+      const doc = msg.document;
+      try {
+        validateSeedance25TxtDocument(doc, BUDGET_VIDEO_MAX_PROMPT_CHARS);
+      } catch (error: any) {
+        return ctx.reply(error.message);
+      }
+      deps.set(id, { budgetVideo: { ...draft, loading: true } });
+      let buffer: Buffer;
+      try {
+        buffer = await deps.downloadPrompt(ctx, doc.file_id, BUDGET_VIDEO_MAX_PROMPT_CHARS * 4 + 3);
+      } catch {
+        if (!active(id, draft.id)) return;
+        deps.set(id, { budgetVideo: { ...draft, loading: false } });
+        return ctx.reply('File .txt tidak bisa dibaca atau diunduh. Kirim ulang sebagai UTF-8, maksimal 20.000 karakter.');
+      }
+      if (!active(id, draft.id) || deps.session(id).mode !== 'budget_video_prompt') return;
+      try {
+        prompt = decodeSeedance25Txt(buffer, BUDGET_VIDEO_MAX_PROMPT_CHARS);
+      } catch (error: any) {
+        deps.set(id, { budgetVideo: { ...draft, loading: false } });
+        return ctx.reply(error.message);
+      }
+    } else {
+      return ctx.reply('Kirim prompt teks atau file .txt UTF-8 berisi 1–20.000 karakter.');
+    }
     if (!session.dbUserId || !draft.ratio) return ctx.reply('Akun atau draft belum siap. Gunakan /menu.');
     const input: BudgetVideoInput = { model: draft.model, ratio: draft.ratio, prompt, images: draft.images, videos: draft.videos };
     // Clear synchronously before the first await: duplicate prompts cannot submit twice.
