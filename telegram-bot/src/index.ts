@@ -428,8 +428,8 @@ const MODEL_PRICES = {
   kling45_flora: 16000, // Kling 4.5, fixed per-video, 45 seconds, native 480p.
   seedance25_edan_480: 10000, // Separate P3 30s/480p source with mandatory Renderful 1080p delivery.
   posbot_seedance25: POSBOT_SEEDANCE25_PRICE, // Seedance 2.5 P3 R2V, 30 seconds.
-  kling_p4: 2500,      // Kling MC V3 Pro P4 (Alriz MC)
-  kling_v3_standard: 2500, // Kling MC V3 Pro P5 (Alriz native)
+  kling_p4: 4000,      // Kling MC V3 Pro P4 (Alriz MC)
+  kling_v3_standard: 4000, // Kling MC V3 Pro P5 (Alriz native)
   heygen: 2500,
   xclip_motion: 3500,
   banana21: 600,

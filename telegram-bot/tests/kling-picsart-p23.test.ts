@@ -44,7 +44,7 @@ function harness(failure?: 'provider' | 'delivery') {
     Buffer,
     KLING_MOTION_EDAN,
     generateKlingMotionEdan,
-    MODEL_PRICES: { kling_mc: 3500, kling_p2: 4000, kling_p3: 4000, kling_mc_std: 3000, kling_p4: 2500 },
+    MODEL_PRICES: { kling_mc: 3500, kling_p2: 4000, kling_p3: 4000, kling_mc_std: 3000, kling_p4: 4000 },
     KLING_P4: { label: 'Kling MC V3 Pro P4' },
     KLING_MAX_REF_SECONDS: 16,
     KLING_P2_P3_MAX_REF_SECONDS: 30,

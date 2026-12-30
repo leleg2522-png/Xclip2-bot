@@ -13,11 +13,12 @@ up to a 30-second reference and 4 MB per image/video; the user recalls seeing
 metadata before quoting internal cost. P2 remains Rp4,000. P3 stays on
 Edanbot's primary `kling-motion-26-pro` model, separate from P2. P4 and P5
 share Alriz `mc-kling-2.6-pro` through the database key pool, but keep their
-separate labels and prices (Rp2,500 each). Keep P5's public name
+separate labels and prices (Rp4,000 each). Keep P5's public name
 **Kling MC V3 Pro P5** and deliver Alriz's native result without Renderful.
 
 **Why:** The user selected SeaVi for P2, kept its Rp4,000 price, selected a
-4 MB input cap, and chose an encrypted key pool. The uploaded docs list 3
+4 MB input cap, and chose an encrypted key pool. Later, the user set both P4
+and P5 prices to Rp4,000. The uploaded docs list 3
 tokens for the 30-second 2.6 Pro model, while the user's dashboard may show 2;
 account metadata is the source to resolve that discrepancy.
 

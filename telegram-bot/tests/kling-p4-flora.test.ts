@@ -6,7 +6,7 @@ import ts from 'typescript';
 import { KLING_P4, klingP4VideoError, generateKlingP4Flora, type KlingP4Api } from '../src/kling-p4-flora';
 
 const source = fs.readFileSync(path.resolve(__dirname, '../src/index.ts'), 'utf8');
-assert.match(source, /kling_p4:\s*2500/);
+assert.match(source, /kling_p4:\s*4000/);
 assert.match(source, /mode_klingp4:\s*'klingp4'/);
 for (const mode of ['image', 'video', 'prompt']) {
   assert.ok(source.includes(`'klingp4_wait_${mode}'`));
@@ -109,14 +109,14 @@ const compiled = ts.transpileModule(wrapper, {
 async function testRoute() {
   const calls: unknown[][] = [];
   const ctx = vm.createContext({
-    MODEL_PRICES: { kling_p4: 2500 }, KLING_P4,
+    MODEL_PRICES: { kling_p4: 4000 }, KLING_P4,
     runKlingAlrizMc: async (...args: unknown[]) => { calls.push(args); },
   });
   vm.runInContext(compiled, ctx);
   await ctx.runKlingP4(1, 2, 3, 4, 'image', 'video', 10, 'prompt');
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[
     1, 2, 3, 4, 'image', 'video', 10, 'prompt',
-    { label: KLING_P4.label, price: 2500, resolutionLabel: 'native' },
+    { label: KLING_P4.label, price: 4000, resolutionLabel: 'native' },
   ]]);
 }
 
@@ -139,7 +139,7 @@ async function testWizard() {
   };
   const sandbox = vm.createContext({
     ctx, KLING_P4, klingP4VideoError,
-    MODEL_PRICES: { kling_p4: 2500 },
+    MODEL_PRICES: { kling_p4: 4000 },
     getSession: () => session,
     setSession: (_id: number, data: any) => Object.assign(session, data),
     requireLogin: async () => true,
@@ -174,7 +174,7 @@ async function testWizard() {
   );
   await open();
   assert.equal(session.mode, 'klingp4_wait_image');
-  assert.ok(messages.at(-1)!.includes('Rp2.500'));
+  assert.ok(messages.at(-1)!.includes('Rp4.000'));
   ctx.message = { photo: [{ file_id: 'photo_id', width: 800, height: 800, file_size: 1000 }] };
   await photo();
   assert.equal(session.mode, 'klingp4_wait_video');
