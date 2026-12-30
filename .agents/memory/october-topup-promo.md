@@ -14,11 +14,11 @@ count as paid top-ups. Preserve historical payment and activation records; do
 not delete them to stop the discount. If the owner later asks to resume the
 promotion, confirm whether existing paid-top-up eligibility should carry over.
 
-Separate product pricing: Kling 2.1 Pro on the Picsart route is Rp2,300 for all
+Separate product pricing: Kling 2.1 Pro on the Picsart route is Rp2,500 for all
 users. Kling 2.1 P2 on Alriz and every other model remain outside this price
 change; this does not reactivate the global Rp1,500 top-up promotion.
 
-**Why:** The owner raised the Kling 2.1 Pro price from Rp1,999 to Rp2,300 for
+**Why:** The owner raised the Kling 2.1 Pro price from Rp2,300 to Rp2,500 for
 everyone, only on the Picsart route.
 
 **How to apply:** Keep this price separate from the disabled top-up campaign;

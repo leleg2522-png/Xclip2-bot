@@ -478,7 +478,7 @@ const MODEL_PRICES = {
   picsart_seedance_25: VENICE_SEEDANCE25_PRICE, // Venice Seedance 2.5 route, separate from the OneOver price.
   picsart_seedance_25_flash: 6000, // Seedance 2.5 Flash: native 480p → mandatory Renderful 1080p
   oneover_seedance_25: 6000, // Seedance 2.5 I2V (OneOver) — promo
-  kling_21_pro: 2300,  // Kling 2.1 Pro Picsart, 10s image-to-video.
+  kling_21_pro: 2500,  // Kling 2.1 Pro Picsart, 10s image-to-video.
   kling_21_p2: 1500,   // Public Kling 2.1 P2; Newtake Kling 2.5 Turbo Pro 1080p backend
 } as const;
 type ModelKey = keyof typeof MODEL_PRICES;

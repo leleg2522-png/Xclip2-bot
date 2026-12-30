@@ -32,14 +32,14 @@ function functionCode(name: string): string {
 
 const active = { active: true, eligible: true };
 const prices = {
-  heygen: 2500, picsart_minimax_h3: 4000, kling_21_pro: 2300,
+  heygen: 2500, picsart_minimax_h3: 4000, kling_21_pro: 2500,
   picsart_seedance_2_mini: 3500, picsart_i2v: 3000,
 };
 
 async function testBilling(model: string, eligible: boolean, insufficient = false) {
   const charges: number[] = [], refunds: number[] = [];
   let released = 0, downloads = 0;
-  const normal = model === 'kling_v21_pro' ? 2300 : model === 'heygen' ? 2500 : model === 'minimax_h3' ? 4000
+  const normal = model === 'kling_v21_pro' ? 2500 : model === 'heygen' ? 2500 : model === 'minimax_h3' ? 4000
     : model === 'pixverse_v6' ? 3000 : 3500;
   const expected = eligible ? 1500 : normal;
   const context = vm.createContext({
