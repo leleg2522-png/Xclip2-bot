@@ -1,33 +1,18 @@
 ---
 name: Kling Motion package routing and Edanbot
-description: P2 uses SeaVi, P3 Edanbot, and P4/P5 Alriz MC; preserve separate packages and verify account-specific SeaVi pricing.
+description: P2/P3 use Edanbot and P4/P5 Alriz MC; preserve separate packages.
 ---
 
 # Current Kling Motion routing
 
-P1 uses Picsart Motion Control (`v26`) and remains limited to 16-second
-reference videos. P2 uses SeaVi's `mc26pro_server25` model through the
-encrypted Railway DB pool. The uploaded SeaVi docs list 3 tokens per generate,
-up to a 30-second reference and 4 MB per image/video; the user recalls seeing
-2 tokens in the dashboard, so verify the account's `/models/mc26pro_server25`
-metadata before quoting internal cost. P2 remains Rp4,000. P3 stays on
-Edanbot's primary `kling-motion-26-pro` model, separate from P2. P4 and P5
-share Alriz `mc-kling-2.6-pro` through the database key pool, but keep their
-separate labels and prices (Rp4,000 each). Keep P5's public name
-**Kling MC V3 Pro P5** and deliver Alriz's native result without Renderful.
+P1 uses Picsart Motion Control (`v26`), 16-second references. P2 and P3 both use
+Edanbot's `kling-motion-26-pro` with the shared cookie pool; keep their separate
+labels and prices. P4/P5 use Alriz `mc-kling-2.6-pro`.
 
-**Why:** The user selected SeaVi for P2, kept its Rp4,000 price, selected a
-4 MB input cap, and chose an encrypted key pool. Later, the user set both P4
-and P5 prices to Rp4,000. The uploaded docs list 3
-tokens for the 30-second 2.6 Pro model, while the user's dashboard may show 2;
-account metadata is the source to resolve that discrepancy.
+**Why:** The user asked to move the P2 and P3 backend to Edanbot (P2 was on
+SeaVi; SeaVi's 4 MB input cap went with it).
 
-**How to apply:** Keep P2 on SeaVi `mc26pro_server25`, using encrypted keys
-from the Railway DB and temporarily hosted media URLs. Check model metadata
-and balance with GET requests only; do not use a paid generation to verify
-token cost. Keep P3 on Edanbot, P4/P5 on Alriz, and preserve package-specific
-labels, prices, and customer-facing copy. Do not change P1 or Xclip Motion's
-separate finishing policy.
+**How to apply:** Do not route P2 back to SeaVi or P4/P5 through Edanbot unless asked.
 
 ## Alriz credential management
 
@@ -75,7 +60,7 @@ from a mocked generation test or replay an already accepted paid job to check.
 
 **Hard rule:** never let any user-facing string (reply/caption/error/filename) leak `edanbot`/`roboneo`/`wavespeed`/`openart`/`meitu`/`meitudata`, and never send the raw `result_url` as a link — always re-upload bytes.
 
-Edanbot serves Kling Motion P3, a separate Kling v3 Pro image-to-video
+Edanbot serves Kling Motion P2/P3, a separate Kling v3 Pro image-to-video
 product, and Seedance flows. Kling Motion P1 remains on Picsart; P4/P5 use
 Alriz.
 
@@ -84,8 +69,7 @@ uploaded HAR confirms a distinct Edanbot Kling Motion model and input contract.
 
 **How to apply:** Keep Edanbot cookie-pool and direct no-proxy handling for
 Edanbot-backed products, with separate request builders and model identifiers.
-Use the verified Edanbot Motion contract and primary model for P3. P2 now has
-its own SeaVi contract and encrypted pool. Do not route P4/P5 through Edanbot.
+Use the verified Edanbot Motion contract and primary model for P2 and P3. Do not route P4/P5 through Edanbot.
 
 ## Kling Motion V3 Standard
 
@@ -103,7 +87,7 @@ polling flow; never expose the provider name in customer-facing messages.
 ## Edanbot API flow
 - Auth: `EDANBOT_COOKIE` secret. It is the value of a Flask **signed** `session=` cookie. Normalize: prepend `session=` if missing (users often paste only the value → 401 without the prefix).
 - **Never route edanbot via Decodo proxy:** on Railway the proxy answers 407 (proxy auth) for these calls. Use a plain no-proxy axios client. The cookie is signed, not IP-bound, so direct calls work from any IP.
-- Upload and poll through the same cookie-backed API, but keep each product's verified payload separate. Kling Motion P3 uses `kling-motion-26-pro` with `prompt`, `image_url`, `video_url`, `reference_video_duration`, `character_orientation`, and `keep_original_sound`. Kling Motion P2 uses SeaVi's separate `mc26pro_server25` REST contract. Kling v3 Pro I2V uses its own model payload.
+- Upload and poll through the same cookie-backed API, but keep each product's verified payload separate. Kling Motion P3 uses `kling-motion-26-pro` with `prompt`, `image_url`, `video_url`, `reference_video_duration`, `character_orientation`, and `keep_original_sound`. Kling Motion P2 shares this payload. Kling v3 Pro I2V uses its own model payload.
 - Headers: cookie + `user-agent`, `referer: https://edanbot.digital/dashboard`, `origin: https://edanbot.digital`.
 
 ## Multi-user safety

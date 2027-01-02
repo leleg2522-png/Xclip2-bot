@@ -11,8 +11,9 @@ const p2From = source.indexOf('async function runKlingP2(');
 const p3From = source.indexOf('async function runKlingP3(', p2From);
 const p2Wrapper = source.slice(p2From, p3From);
 const p3Wrapper = source.slice(p3From, source.indexOf('// ─── Background: Picsart Image-to-Video', p3From));
-assert.match(p2Wrapper, /generateSeaviKlingP2/);
-assert.doesNotMatch(p2Wrapper, /runKlingMotionEdan/);
+assert.match(p2Wrapper, /runKlingMotionEdan/);
+assert.match(p2Wrapper, /KLING_MOTION_EDAN\.primaryModel/);
+assert.doesNotMatch(p2Wrapper, /Seavi/i);
 assert.match(p3Wrapper, /runKlingMotionEdan/);
 assert.doesNotMatch(p2Wrapper + p3Wrapper, /runKlingMotionControl|picsart\.generateKlingMotionControl/);
 assert.match(p2Wrapper, /MODEL_PRICES\.kling_p2/);
@@ -31,9 +32,6 @@ async function wizard(variant: 'p2' | 'p3', document: boolean) {
   };
   const context = vm.createContext({
     ctx, MODEL_PRICES: { kling_p2: 4000, kling_p3: 4000 }, KLING_P2_P3_MAX_REF_SECONDS: 30,
-    SEAVI_KLING_P2: { maxImageBytes: 4 * 1024 * 1024, maxVideoBytes: 4 * 1024 * 1024,
-      minReferenceSeconds: 3, maxReferenceSeconds: 30 },
-    seaviKlingP2Available: async () => true,
     klingV3StandardVideoError,
     getSession: () => session, setSession: (_id: number, patch: any) => Object.assign(session, patch),
     requireLogin: async () => true, formatRupiah: (price: number) => `Rp${price}`,
@@ -52,6 +50,7 @@ async function wizard(variant: 'p2' | 'p3', document: boolean) {
   assert.equal(session.mode, `kling${variant}_wait_image`);
   assert.match(messages.at(-1)!, /Resolusi mengikuti hasil asli model/);
   assert.match(messages.at(-1)!, /3–30 detik/);
+  assert.match(messages.at(-1)!, /15MB/);
   assert.match(messages.at(-1)!, /4000/);
   ctx.message = document
     ? { document: { file_size: 1000, mime_type: 'image/png' } }
@@ -78,7 +77,6 @@ async function wizard(variant: 'p2' | 'p3', document: boolean) {
     { duration: 2, file_size: 1000 },
     { duration: 31, file_size: 1000 },
     { duration: 10, file_size: 16 * 1024 * 1024 },
-    ...(variant === 'p2' ? [{ duration: 10, file_size: 5 * 1024 * 1024 }] : []),
   ];
   for (const invalid of invalidVideos) {
     ctx.message = document
@@ -91,14 +89,14 @@ async function wizard(variant: 'p2' | 'p3', document: boolean) {
   if (variant === 'p2') {
     session.mode = 'klingp2_wait_image';
     ctx.message = document
-      ? { document: { file_size: 5 * 1024 * 1024, mime_type: 'image/png' } }
-      : { photo: [{ width: 600, height: 900, file_size: 5 * 1024 * 1024 }] };
+      ? { document: { file_size: 11 * 1024 * 1024, mime_type: 'image/png' } }
+      : { photo: [{ width: 600, height: 900, file_size: 11 * 1024 * 1024 }] };
     await execute(
       `  if (session.mode === 'klingp2_wait_image') {`,
       "  if (session.mode === 'klingp3_wait_prompt')",
       "const fileUrl='https://telegram.test/old-photo-url', fileId='large-photo';"
     );
-    assert.equal(session.mode, 'klingp2_wait_image', 'P2 must reject images larger than 4 MB');
+    assert.equal(session.mode, 'klingp2_wait_image', 'P2 must reject images larger than 10 MB');
     ctx.message = acceptedImageMessage;
     await execute(
       `  if (session.mode === 'klingp2_wait_image') {`,
@@ -127,6 +125,6 @@ async function main() {
     await wizard(variant, false);
     await wizard(variant, true);
   }
-  console.log('P2/P3 routing: P2 SeaVi only, P3 remains Edanbot, prices/names, input caps, document input, and duplicate-prompt safety passed.');
+  console.log('P2/P3 routing: P2 and P3 on Edanbot, prices/names, input caps, document input, and duplicate-prompt safety passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
