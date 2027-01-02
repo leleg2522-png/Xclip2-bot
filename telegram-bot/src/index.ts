@@ -480,8 +480,8 @@ const MODEL_PRICES = {
   oneover_seedance_25: 6000, // Seedance 2.5 I2V (OneOver) — promo
   kling_21_pro: 2500,  // Kling 2.1 Pro Picsart, 10s image-to-video.
   kling_21_p2: 1500,   // Public Kling 2.1 P2; Kling 2.1, 10s, delivered without audio.
-  kling45_16: 3500,    // Kling 4.5, 16s 480p image-to-video.
-  kling_mc_p6: 4000,   // Kling Motion Control P6, 3–30s reference.
+  kling45_16: 2500,    // Kling 4.5, 16s 480p image-to-video.
+  kling_mc_p6: 1999,   // Kling Motion Control P6, 3–30s reference.
 } as const;
 type ModelKey = keyof typeof MODEL_PRICES;
 
