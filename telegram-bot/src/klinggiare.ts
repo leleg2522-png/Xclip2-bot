@@ -15,7 +15,7 @@ const MAX_ACTIVE_PARALLEL = 10;
 export const KLINGGIARE_MODELS = {
   k21: { label: 'Kling 2.1 P2', price: 1_500, detail: '10 detik · tanpa audio' },
   k45: { label: 'Kling 4.5', price: 2_500, detail: '16 detik · 480p' },
-  mc: { label: 'Kling Motion Control P6', price: 1_999, detail: '3–30 detik · 720p' },
+  mc: { label: 'Kling Motion Control P6 Slow', price: 1_999, detail: '3–30 detik · 720p' },
 } as const;
 export type KlinggiareModel = keyof typeof KLINGGIARE_MODELS;
 export const KLINGGIARE_MC = { minSeconds: 3, maxSeconds: 30, maxVideoBytes: 20 * 1024 * 1024 };

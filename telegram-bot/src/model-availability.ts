@@ -62,7 +62,7 @@ export const MODEL_CONTROL_ITEMS: readonly ModelControlItem[] = [
   { key: 'video_kling21', label: 'Kling 2.1 Pro', group: 'Video', callbacks: ['mode_kling21'] },
   { key: 'video_kling21_p2', label: 'Kling 2.1 P2', group: 'Video', callbacks: ['mode_kling21p2'] },
   { key: 'video_kling45_16', label: 'Kling 4.5 · 16 detik · 480p', group: 'Video', callbacks: ['mode_kgg_k45'] },
-  { key: 'video_kling_mc_p6', label: 'Kling Motion Control P6', group: 'Video', callbacks: ['mode_kgg_mc'] },
+  { key: 'video_kling_mc_p6', label: 'Kling Motion Control P6 Slow', group: 'Video', callbacks: ['mode_kgg_mc'] },
   { key: 'video_gemini11', label: 'Gemini Omni Flash 1.1', group: 'Video', callbacks: ['mode_gomni11_flora'] },
   { key: 'video_runway', label: 'Runway Gen-4.5', group: 'Video', callbacks: ['mode_rw'] },
   { key: 'video_sora', label: 'Sora 2', group: 'Video', callbacks: ['mode_sora'] },
