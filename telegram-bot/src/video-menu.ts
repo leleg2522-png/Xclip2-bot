@@ -37,7 +37,7 @@ export function videoFamilyForCallback(data: string): VideoFamilyId | undefined 
   if (data === 'mode_bvideo_deapi_ltx') return 'ltx';
   if (data === 'mode_bvideo_deapi_h3') return 'minimax';
   if (data === 'menu_kling_list' || data.startsWith('mode_pi2v_kling_')
-    || ['mode_kling21', 'mode_kling21p2'].includes(data)) return 'kling';
+    || ['mode_kling21', 'mode_kling21p2', 'mode_kgg_k45', 'mode_kgg_mc'].includes(data)) return 'kling';
   if (data.startsWith('mode_pi2v_seedance_')
     || ['mode_oneover_seedance25', 'mode_seedance25_flash', 'mode_seedance26_flash', 'mode_seedance25_p2',
       'mode_seedance25_flash_p2_15', 'mode_seedance25_flash_p2_30', 'mode_seedance25_p4', 'mode_china_seedance2',

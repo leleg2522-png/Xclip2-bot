@@ -136,7 +136,7 @@ disabledModelKeys.add('video_kling_mc_p2');
 const availableVideoRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert(!availableVideoRows.flat().some((button: any) => button.callback_data === 'mode_klingp2'));
 assert(availableVideoRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
-for (const key of ['video_kling_mc_p1', 'video_kling_mc_p3', 'video_kling_mc_p4', 'video_kling_mc_p5', 'video_kling_mc_std', 'video_xclip_motion']) disabledModelKeys.add(key);
+for (const key of ['video_kling_mc_p1', 'video_kling_mc_p3', 'video_kling_mc_p4', 'video_kling_mc_p5', 'video_kling_mc_p6', 'video_kling_mc_std', 'video_xclip_motion']) disabledModelKeys.add(key);
 const noMotionControlRows = JSON.parse(JSON.stringify(vm.runInContext('videoModelRows()', context)));
 assert(!noMotionControlRows.flat().some((button: any) => button.callback_data === 'menu_kling_list'));
 disabledModelKeys.clear();
@@ -242,7 +242,7 @@ const expected = [
   'mode_pi2v_kling_v4_frames', 'mode_pi2v_kling_omni',
   'mode_china_minimax_h3',
   'mode_pi2v_wan_v3', 'mode_flora_minimax_h3_480',
-  'mode_flora_wan_v3_480', 'mode_flora_seedance_2_480', 'mode_flora_seedance_2_5_480', 'mode_kling21', 'mode_kling21p2',
+  'mode_flora_wan_v3_480', 'mode_flora_seedance_2_480', 'mode_flora_seedance_2_5_480', 'mode_kling21', 'mode_kling21p2', 'mode_kgg_k45',
   'mode_gomni11_flora', 'mode_rw', 'mode_sora', 'mode_veofast', 'mode_veolite', 'mode_veo31',
   'mode_minimax_h3', 'mode_vgenv_h3', 'mode_gomni', 'mode_gomni12',
 ];
@@ -287,7 +287,7 @@ for (const family of VIDEO_FAMILIES) {
   assert.equal(vm.runInContext(`isGenerationEntryCallback(${JSON.stringify(callback)})`, context), false);
 }
 assert.deepEqual(reached.sort(), [...expected].sort(), 'All model entries reachable exactly once');
-assert.deepEqual(counts, { kling: 14, seedance: 19, magi: 1, genjutsu: 1, veo: 3, wan: 6, minimax: 4, xclip: 1,
+assert.deepEqual(counts, { kling: 15, seedance: 19, magi: 1, genjutsu: 1, veo: 3, wan: 6, minimax: 4, xclip: 1,
   gemini: 3, ltx: 3, grok: 1, pixverse: 3, runway: 1, sora: 1, heygen: 1, creatify: 1, vela: 1, muse: 2 });
 assert(!root.rows.flat().some(b => b.callback_data === 'menu_video_family_happyhorse'));
 assert.equal(buildVideoMenuScreen('menu_video_family_happyhorse', modelRows), undefined);

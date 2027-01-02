@@ -131,6 +131,8 @@ import { SmlKeyPool } from './sml-key-pool';
 import { registerSmlAdmin } from './sml-admin';
 import { SeaviKeyPool } from './seavi-key-pool';
 import { registerSeaviAdmin } from './seavi-admin';
+import { KLINGGIARE_MC, KLINGGIARE_MODELS, KlinggiareKeyPool, KlinggiareStore, KlinggiareWorker,
+  klinggiareOrderId, registerKlinggiareAdmin, type KlinggiareInput, type KlinggiareModel } from './klinggiare';
 import { createSmlP4Bot, type SmlP4Mode, type SmlP4Draft } from './sml-p4-bot';
 import { MageDiagnosticError, mageP2Diagnostic } from './mage-p2-diagnostic';
 import { MageKeyPool } from './mage-key-pool';
@@ -477,7 +479,9 @@ const MODEL_PRICES = {
   picsart_seedance_25_flash: 6000, // Seedance 2.5 Flash: native 480p → mandatory Renderful 1080p
   oneover_seedance_25: 6000, // Seedance 2.5 I2V (OneOver) — promo
   kling_21_pro: 2500,  // Kling 2.1 Pro Picsart, 10s image-to-video.
-  kling_21_p2: 1500,   // Public Kling 2.1 P2; Newtake Kling 2.5 Turbo Pro 1080p backend
+  kling_21_p2: 1500,   // Public Kling 2.1 P2; Kling 2.1, 10s, delivered without audio.
+  kling45_16: 3500,    // Kling 4.5, 16s 480p image-to-video.
+  kling_mc_p6: 4000,   // Kling Motion Control P6, 3–30s reference.
 } as const;
 type ModelKey = keyof typeof MODEL_PRICES;
 
@@ -2096,6 +2100,9 @@ type Mode =
   | 'kling21_wait_prompt'
   | 'kling21p2_wait_image'
   | 'kling21p2_wait_prompt'
+  | 'kgg_wait_image'
+  | 'kgg_wait_video'
+  | 'kgg_wait_prompt'
   | 'gomni11_flora_wait_ratio'
   | 'gomni11_flora_wait_image'
   | 'gomni11_flora_wait_prompt'
@@ -2159,6 +2166,7 @@ type GenerationDraftKind =
   | 'audio'
   | 'bytedance_upscale'
   | 'kling21p2'
+  | 'klinggiare'
   | 'gomni11_flora'
   | 'flora_minimax_h3_480'
   | 'flora_wan_v3_480'
@@ -2350,7 +2358,8 @@ interface Session {
   seedance25FlashPendingUploads?: number;
   // Kling 2.1 Pro (10-second image-to-video) wizard state
   kling21ImageUrl?: string;
-  // Public Kling 2.1 P2 (Kling 2.5 Turbo Pro, 10-second image-to-video) wizard state
+  kggDraft?: { model: 'k45' | 'mc'; imageFileId?: string; videoFileId?: string; videoMs?: number };
+  // Public Kling 2.1 P2 (10-second image-to-video) wizard state
   kling21P2ImageUrl?: string;
   // Flora Gemini Omni Flash 1.1 (10-second 1080p image-to-video) wizard state
   gomni11FloraRatio?: '9:16' | '16:9';
@@ -2494,6 +2503,7 @@ const GENERATION_DRAFT_MODES = new Set<Mode>([
   'oneover_wait_image', 'oneover_wait_prompt', 'seedance25_flash_wait_media', 'seedance25_flash_wait_prompt',
   'kling21_wait_image', 'kling21_wait_prompt',
   'kling21p2_wait_image', 'kling21p2_wait_prompt',
+  'kgg_wait_image', 'kgg_wait_video', 'kgg_wait_prompt',
   'gomni11_flora_wait_ratio', 'gomni11_flora_wait_image', 'gomni11_flora_wait_prompt',
   'flora_minimax_h3_480_wait_ratio', 'flora_minimax_h3_480_wait_image', 'flora_minimax_h3_480_wait_prompt',
   'flora_wan_v3_480_wait_ratio', 'flora_wan_v3_480_wait_image', 'flora_wan_v3_480_wait_prompt',
@@ -2524,6 +2534,8 @@ function generationDraftKindForStart(data: string): GenerationDraftKind | undefi
     mode_klingv3std: 'klingv3std',
     mode_kling21: 'kling21',
     mode_kling21p2: 'kling21p2',
+    mode_kgg_k45: 'klinggiare',
+    mode_kgg_mc: 'klinggiare',
     mode_gomni11_flora: 'gomni11_flora',
     mode_flora_minimax_h3_480: 'flora_minimax_h3_480',
     mode_flora_wan_v3_480: 'flora_wan_v3_480',
@@ -3192,7 +3204,7 @@ const genjutsuFlow = createGenjutsuFlow({
 
 function isKlingMotionControlAvailable(): boolean {
   return [
-    'video_kling_mc_p1', 'video_kling_mc_p2', 'video_kling_mc_p3',
+    'video_kling_mc_p1', 'video_kling_mc_p2', 'video_kling_mc_p3', 'video_kling_mc_p6',
     'video_kling_mc_p4', 'video_kling_mc_p5', 'video_kling_mc_std', 'video_xclip_motion',
   ].some(key => modelAvailability.isEnabled(key));
 }
@@ -3263,6 +3275,7 @@ function videoModelRows(seedanceP2Price: number = MODEL_PRICES.seedance25_p2) {
     [Markup.button.callback('Seedance 2.5 Uncensored • 1K • 10/15/30 detik', 'mode_flora_seedance_2_5_480')],
     [Markup.button.callback('🎬 Kling 2.1 Pro (10 detik)', 'mode_kling21')],
     [Markup.button.callback('🎬 Kling 2.1 P2 (10 detik)', 'mode_kling21p2')],
+    [Markup.button.callback(`🎬 Kling 4.5 · 16 detik · 480p · ${formatRupiah(MODEL_PRICES.kling45_16)}`, 'mode_kgg_k45')],
     [Markup.button.callback('✨ Gemini Omni Flash 1.1 • 10 detik • 1080p', 'mode_gomni11_flora')],
     [Markup.button.callback('🚀 Runway Gen-4.5', 'mode_rw')],
     [Markup.button.callback('🎥 Sora 2 (OpenAI)', 'mode_sora')],
@@ -3930,7 +3943,9 @@ function hargaText(
       ? line('video_pixverse_v7_fusion', `PixVerse V7 Fusion (25 detik · 480p) — ${formatRupiah(MODEL_PRICES.picsart_pixverse_v7_fusion)}`)
       : '',
     line('video_kling21', `Kling 2.1 Pro (10 detik) — ${formatRupiah(promoPrice('kling_v21_pro', MODEL_PRICES.kling_21_pro))}`),
-    line('video_kling21_p2', `Kling 2.1 P2 (10 detik) — ${formatRupiah(MODEL_PRICES.kling_21_p2)}`),
+    line('video_kling21_p2', `Kling 2.1 P2 (10 detik, tanpa audio) — ${formatRupiah(MODEL_PRICES.kling_21_p2)}`),
+    line('video_kling45_16', `Kling 4.5 (16 detik · 480p) — ${formatRupiah(MODEL_PRICES.kling45_16)}`),
+    line('video_kling_mc_p6', `Kling Motion Control P6 (3–30 detik) — ${formatRupiah(MODEL_PRICES.kling_mc_p6)}`),
     line('video_gemini11', `Gemini Omni Flash 1.1 (10 detik · 1080p) — ${formatRupiah(MODEL_PRICES.gemini_omni_11_flora)}`),
     line('video_minimax_uncensored', `MiniMax H3 Uncensored (15 detik · hingga 1K) — ${formatRupiah(MODEL_PRICES.flora_minimax_h3_480)}`),
     line('video_wan_uncensored', `Wan 3.0 Uncensored (30 detik · hingga 1K) — ${formatRupiah(MODEL_PRICES.flora_wan_v3_480)}`),
@@ -4657,6 +4672,13 @@ bot.use(async (ctx, next) => {
     || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
   if (!await requireLogin(ctx)) return;
   return seedance12Bot.message(ctx);
+});
+
+bot.use(async (ctx, next) => {
+  if (!ctx.from || !ctx.message || !getSession(ctx.from.id).mode.startsWith('kgg_')
+    || ('text' in ctx.message && ctx.message.text.startsWith('/'))) return next();
+  if (!await requireLogin(ctx)) return;
+  return klinggiareMessage(ctx);
 });
 
 const mageP2Client = new MageSeedance25(undefined); // CDN downloads need no API key.
@@ -6401,6 +6423,7 @@ bot.on('callback_query', async (ctx) => {
           [Markup.button.callback(`🎭 ${KLING_P4.label} · native · ${formatRupiah(MODEL_PRICES.kling_p4)}`, 'mode_klingp4')],
           [Markup.button.callback(`🕺 Xclip Motion · 1080p · ${formatRupiah(MODEL_PRICES.xclip_motion)}`, 'mode_har_xclip_motion')],
           [Markup.button.callback(`🎭 ${ALRIZ_KLING_P5.label} · 1K · ${formatRupiah(MODEL_PRICES.kling_v3_standard)}`, 'mode_klingv3std')],
+          [Markup.button.callback(`🎭 Kling Motion Control P6 · 3–30 detik · ${formatRupiah(MODEL_PRICES.kling_mc_p6)}`, 'mode_kgg_mc')],
           [Markup.button.callback('Kembali ke Kling', 'menu_video_family_kling')],
           [Markup.button.callback('Daftar Model Video', 'menu_video')],
           [Markup.button.callback('Menu Utama', 'back_main')],
@@ -6418,6 +6441,10 @@ bot.on('callback_query', async (ctx) => {
       '*Langkah 1:* Kirim *foto acuan* untuk video kamu.',
       { parse_mode: 'Markdown' }
     );
+  }
+
+  if (data === 'mode_kgg_k45' || data === 'mode_kgg_mc') {
+    return startKlinggiare(ctx, data === 'mode_kgg_mc' ? 'mc' : 'k45');
   }
 
   if (data === 'mode_kling21p2') {
@@ -16193,7 +16220,85 @@ async function runKling21Pro(
 
 }
 
-// ─── Background: Kling 2.1 P2 (Newtake Kling 2.5 Turbo Pro backend) ──────────
+// ─── Kling 2.1 P2, Kling 4.5 16s, Motion Control P6 (restart-safe order queue) ───
+const klinggiareKeys = new KlinggiareKeyPool(db, process.env.SESSION_SECRET);
+const klinggiareStore = new KlinggiareStore(db);
+const klinggiareLocalOrders = new Set<string>();
+let klinggiareReady = false;
+registerKlinggiareAdmin(bot, klinggiareKeys, requireAdmin);
+
+const KLINGGIARE_PRICE: Record<KlinggiareModel, number> = {
+  k21: MODEL_PRICES.kling_21_p2, k45: MODEL_PRICES.kling45_16, mc: MODEL_PRICES.kling_mc_p6,
+};
+
+const klinggiareWorker = new KlinggiareWorker({
+  store: klinggiareStore,
+  keys: klinggiareKeys,
+  loadImage: async fileId => {
+    const link = /^https?:\/\//i.test(fileId) ? fileId
+      : (await retryTelegramFileRead<{ href: string }>(() => bot.telegram.getFileLink(fileId))).href;
+    const source = await downloadBuffer(link);
+    const { data, info } = await sharp(source.buf, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize(2000, 2000, { fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 92 })
+      .toBuffer({ resolveWithObject: true });
+    return { bytes: data, mime: 'image/jpeg', width: info.width, height: info.height };
+  },
+  loadVideo: async fileId => {
+    const link = await retryTelegramFileRead<{ href: string }>(() => bot.telegram.getFileLink(fileId));
+    const video = await downloadBuffer(link.href);
+    return { bytes: video.buf, mime: detectVideoType(video.buf, link.href).mime };
+  },
+  download: async url => (await downloadBuffer(url)).buf,
+  deliver: async (order, bytes) => {
+    const model = KLINGGIARE_MODELS[order.model];
+    const caption = `${model.label} · ${model.detail}\n\n/menu untuk buat lagi`;
+    if (bytes.length <= 48 * 1024 * 1024) {
+      await retryTelegramRateLimit(() => bot.telegram.sendVideo(Number(order.chat_id),
+        { source: bytes, filename: 'video.mp4' }, { caption, supports_streaming: true }));
+    } else {
+      const link = await publishMedia(bytes, true);
+      await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(order.chat_id),
+        `Video selesai. Segera simpan karena tautan berlaku sementara:\n${link}\n\n${caption}`));
+    }
+  },
+  refunded: async order => {
+    await retryTelegramRateLimit(() => bot.telegram.sendMessage(Number(order.chat_id),
+      `❌ ${KLINGGIARE_MODELS[order.model].label} tidak berhasil. Saldo ${formatRupiah(order.price)} dikembalikan penuh.\n/menu untuk kembali.`));
+  },
+  settled: (order, delivered) => {
+    if (klinggiareLocalOrders.delete(order.id)) releaseGenerating(order.user_id);
+    if (delivered) markGenSuccess(Number(order.chat_id));
+  },
+});
+
+async function klinggiareAvailable(): Promise<boolean> {
+  try { return klinggiareReady && await klinggiareKeys.availableCount() > 0; }
+  catch { return false; }
+}
+
+async function queueKlinggiare(chatId: number, dbUserId: number, statusMsgId: number, input: KlinggiareInput) {
+  const { label, detail } = KLINGGIARE_MODELS[input.model];
+  const price = KLINGGIARE_PRICE[input.model];
+  const edit = (text: string) => bot.telegram.editMessageText(chatId, statusMsgId, undefined, text).catch(() => {});
+  if (!await klinggiareAvailable()) {
+    await edit(`${label} sementara tidak tersedia. Saldo belum dipotong.`);
+    return;
+  }
+  const orderId = klinggiareOrderId();
+  const charge = await beginCharge(dbUserId, price, MAX_PARALLEL_GENERATIONS_PER_USER,
+    () => klinggiareStore.create(orderId, dbUserId, chatId, price, input));
+  if (!charge.ok) {
+    await edit(chargeFailMsg(charge.reason, price));
+    return;
+  }
+  klinggiareLocalOrders.add(orderId);
+  await edit(`⏳ ${label} · ${detail} masuk antrean. Hasil dikirim otomatis.\n` +
+    'Jika generate atau pengiriman gagal, saldo dikembalikan penuh.');
+  void klinggiareWorker.tick().catch(() => {});
+}
 
 async function runKling21P2(
   chatId: number,
@@ -16203,73 +16308,77 @@ async function runKling21P2(
   imageUrl: string,
   prompt: string
 ) {
-  const LABEL = 'Kling 2.1 P2';
-  const config = newtakeModel('kling21_p2');
-  if (!newtakeVideoReady || !newtakeVideoStore || !newtakeVideoWorker
-    || !await newtakeAccountPool.hasPower(config.maxPower).catch(() => false)) {
-    await bot.telegram.editMessageText(
-      chatId, statusMsgId, undefined, `${LABEL} sementara tidak tersedia. Saldo belum dipotong.`,
-    ).catch(() => {});
-    return;
+  await queueKlinggiare(chatId, dbUserId, statusMsgId, { model: 'k21', prompt, imageFileId: imageUrl });
+}
+
+async function startKlinggiare(ctx: any, model: 'k45' | 'mc') {
+  const userId = ctx.from.id;
+  const { label, detail } = KLINGGIARE_MODELS[model];
+  if (!await klinggiareAvailable()) {
+    setSession(userId, { mode: 'idle', generationDraft: false, generationDraftKind: undefined });
+    return ctx.reply(`${label} sementara tidak tersedia. Saldo belum dipotong.`);
   }
-  if ((generating.get(dbUserId) ?? 0) >= MAX_PARALLEL_GENERATIONS_PER_USER) {
-    await bot.telegram.editMessageText(
-      chatId, statusMsgId, undefined, chargeFailMsg('busy', config.price),
-    ).catch(() => {});
-    return;
+  setSession(userId, { mode: 'kgg_wait_image', kggDraft: { model } });
+  return ctx.editMessageText(
+    `🎬 ${label} (${detail})\n\nHarga: ${formatRupiah(KLINGGIARE_PRICE[model])} per video\n\n` +
+    (model === 'mc' ? 'Langkah 1: kirim foto karakter (seluruh badan terlihat).' : 'Langkah 1: kirim foto acuan.'),
+  );
+}
+
+async function klinggiareMessage(ctx: any) {
+  const userId = ctx.from.id;
+  const session = getSession(userId);
+  const draft = session.kggDraft;
+  if (!draft) {
+    setSession(userId, { mode: 'idle' });
+    return ctx.reply('⚠️ Sesi tidak lengkap. Ulangi dari /menu.');
   }
-  generating.set(dbUserId, (generating.get(dbUserId) ?? 0) + 1);
-  let tracked = false;
-  const orderId = crypto.randomUUID();
-  try {
-    const source = await downloadBuffer(imageUrl);
-    const { data, info } = await sharp(source.buf, { limitInputPixels: 25_000_000 })
-      .rotate()
-      .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' })
-      .jpeg({ quality: 85 })
-      .toBuffer({ resolveWithObject: true });
-    if (!data.length || data.length > 2_000_000) throw Error('NEWTAKE_IMAGE_TOO_LARGE');
-    const input: NewtakeVideoInput = {
-      model: 'kling21_p2',
-      duration: 10,
-      prompt,
-      ratio: 'auto',
-      images: [{ bytes: data.toString('base64'), width: info.width, height: info.height }],
-    };
-    validateNewtakeVideo(input);
-    let result: 'created' | 'existing' | 'busy' | 'insufficient' | 'error';
+  const message = ctx.message;
+  const document = message.document;
+  if (session.mode === 'kgg_wait_image') {
+    const image = message.photo?.at(-1) ?? (/^image\/(jpeg|png|webp)$/.test(document?.mime_type ?? '') ? document : undefined);
+    if (!image) return ctx.reply('📸 Kirim foto (JPG, PNG, atau WebP).');
+    if ((image.file_size ?? 0) > 10 * 1024 * 1024) return ctx.reply('❌ Foto maksimal 10MB.');
+    const next = { ...draft, imageFileId: image.file_id };
+    if (draft.model === 'mc') {
+      setSession(userId, { mode: 'kgg_wait_video', kggDraft: next });
+      return ctx.reply('✅ Foto diterima.\n\nLangkah 2: kirim video referensi gerakan (3–30 detik, maksimal 20MB).');
+    }
+    setSession(userId, { mode: 'kgg_wait_prompt', kggDraft: next });
+    return ctx.reply('✅ Foto diterima.\n\nLangkah terakhir: kirim prompt teks.');
+  }
+  if (session.mode === 'kgg_wait_video') {
+    const video = message.video ?? (document?.mime_type?.startsWith('video/') ? document : undefined);
+    if (!video) return ctx.reply('🎞️ Kirim video referensi gerakan.');
+    if ((video.file_size ?? 0) > KLINGGIARE_MC.maxVideoBytes) return ctx.reply('❌ Video maksimal 20MB.');
+    let seconds: number;
     try {
-      result = await newtakeVideoStore.create(orderId, dbUserId, chatId, config.price, input);
+      const link = await retryTelegramFileRead<{ href: string }>(() => bot.telegram.getFileLink(video.file_id));
+      seconds = await inspectSeedance25Media((await downloadBuffer(link.href)).buf, 'video');
     } catch {
-      const saved = await newtakeVideoStore.get(orderId);
-      if (!saved || saved.user_id !== dbUserId) throw Error('KLING21_P2_ORDER_NOT_CONFIRMED');
-      result = 'existing';
+      return ctx.reply('❌ Video tidak bisa dibaca. Kirim file MP4 lain.');
     }
-    if (result !== 'created' && result !== 'existing') {
-      await bot.telegram.editMessageText(
-        chatId, statusMsgId, undefined,
-        chargeFailMsg(result === 'error' ? 'error' : result, config.price),
-      ).catch(() => {});
-      return;
+    if (seconds < KLINGGIARE_MC.minSeconds || seconds > KLINGGIARE_MC.maxSeconds) {
+      return ctx.reply('❌ Durasi video harus 3–30 detik.');
     }
-    newtakeLocalJobs.add(orderId);
-    tracked = true;
-    await bot.telegram.editMessageText(
-      chatId, statusMsgId, undefined,
-      `${LABEL} · 10 detik · 1080p masuk antrean.\n` +
-      `Harga ${formatRupiah(config.price)}. Jika generate atau pengiriman gagal, saldo dikembalikan penuh.\n` +
-      `Kode: ${orderId}`,
-    ).catch(() => {});
-    void newtakeVideoWorker.tick().catch(() => {});
-  } catch (err: any) {
-    console.error(`[kling21-p2] user=${userId} queue failed; details withheld`);
-    await bot.telegram.editMessageText(
-      chatId, statusMsgId, undefined, `${LABEL} belum berhasil disiapkan. Saldo belum dipotong.`,
-    ).catch(() => {});
-  } finally {
-    if (!tracked) releaseGenerating(dbUserId);
+    // The user may have cancelled or restarted while the video was being read.
+    if (getSession(userId).mode !== 'kgg_wait_video' || getSession(userId).kggDraft !== draft) return;
+    setSession(userId, { mode: 'kgg_wait_prompt',
+      kggDraft: { ...draft, videoFileId: video.file_id, videoMs: Math.round(seconds * 1000) } });
+    return ctx.reply('✅ Video diterima.\n\nLangkah 3: kirim prompt teks, atau ketik - untuk tanpa prompt.');
   }
+  const text = typeof message.text === 'string' ? message.text.trim() : '';
+  if (!text || (draft.model !== 'mc' && text === '-')) return ctx.reply('✍️ Kirim prompt teks.');
+  const cooldownMs = getCooldownRemainingMs(userId);
+  setSession(userId, { mode: 'idle', kggDraft: undefined });
+  if (cooldownMs > 0) {
+    return ctx.reply(`⏳ Lagi cooldown. Tunggu ${formatCooldown(cooldownMs)} lagi.`);
+  }
+  const status = await ctx.reply('⏳ Menyiapkan order...');
+  await queueKlinggiare(ctx.chat.id, session.dbUserId!, status.message_id, {
+    model: draft.model, prompt: text === '-' ? '' : text, imageFileId: draft.imageFileId!,
+    videoFileId: draft.videoFileId, videoMs: draft.videoMs,
+  });
 }
 
 // ─── Background: Gemini Omni Flash 1.1 (Flora, 1080p I2V) ───────────────────
@@ -17673,6 +17782,17 @@ app.listen(PORT, () => {
     console.log('API Finder encrypted key pool ready');
   } catch {
     console.error('API Finder key pool unavailable; new orders disabled, details withheld');
+  }
+  try {
+    await klinggiareKeys.ensureSchema();
+    await klinggiareStore.ensureSchema();
+    klinggiareReady = true;
+    const tick = () => void klinggiareWorker.tick().catch(() => console.error('[kgg] recovery pending'));
+    tick();
+    setInterval(tick, 15_000);
+    console.log('Kling order queue ready');
+  } catch {
+    console.error('Kling order queue unavailable, details withheld');
   }
   try {
     await seaviKeyPool.ensureSchema();

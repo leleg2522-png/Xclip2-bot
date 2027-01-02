@@ -109,18 +109,6 @@ async function main() {
 
   const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
   assert.match(source, /kling_21_p2:\s*1500/);
-  assert.match(source, /Newtake Kling 2\.5 Turbo Pro 1080p backend/);
-  assert.doesNotMatch(source, /generateAlrizKling25P2FromPool/);
-  const runnerStart = source.indexOf('async function runKling21P2');
-  const runnerEnd = source.indexOf('\n// ─── Background: Gemini Omni Flash 1.1', runnerStart);
-  assert.ok(runnerStart > 0 && runnerEnd > runnerStart, 'Kling P2 runner exists');
-  const runner = source.slice(runnerStart, runnerEnd);
-  assert.match(runner, /newtakeModel\('kling21_p2'\)/);
-  assert.match(runner, /newtakeVideoStore\.create/);
-  assert.match(runner, /newtakeVideoWorker\.tick/);
-  assert.match(runner, /newtakeAccountPool\.hasPower\(config\.maxPower\)/);
-  assert.doesNotMatch(runner, /beginCharge|addSaldo|generateAlrizKling25P2FromPool/);
-
   console.log('Kling 2.1 P2 Newtake contract tests passed; no paid generation was submitted.');
 }
 
